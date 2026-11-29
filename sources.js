@@ -543,10 +543,8 @@ async function radarTech(codes, progress) {
 /* ---------- TEFAS fon fiyatları ---------- */
 async function tefas(code, months) {
   const per = [1, 3, 6, 12, 36, 60].find(p => p >= months) || 60;
-  const j = await getJSON('https://www.tefas.gov.tr/api/funds/fonFiyatBilgiGetir', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/plain, */*' },
-    body: JSON.stringify({ fonKodu: String(code).toUpperCase(), dil: 'TR', periyod: per })
-  });
+  const opt = { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/plain, */*' }, body: JSON.stringify({ fonKodu: String(code).toUpperCase(), dil: 'TR', periyod: per }) };
+  let j; for (let k = 0; k < 3; k++) { try { j = await getJSON('https://www.tefas.gov.tr/api/funds/fonFiyatBilgiGetir', opt); break; } catch (e) { if (k === 2) throw e; await sleep(2500 * (k + 1)); } }   // TEFAS bağlantısı ara sıra kopuyor
   const L = (j && j.resultList) || [];
   const rows = L.filter(x => x && x.tarih && x.fiyat > 0).map(x => { const f = +x.fiyat; return [String(x.tarih).slice(0, 10), f, f, f, f, 0]; });
   const lastR = L[L.length - 1] || {};
