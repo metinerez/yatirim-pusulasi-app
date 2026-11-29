@@ -85,6 +85,7 @@ async function refresh(why, only) {
   if (res.bench) { data.bench = { main: res.bench }; }
   if (res.cal) { data.cal = { main: res.cal }; }
   if (res.fonlar) { data.fonlar = { main: res.fonlar }; }
+  if (res.secmap) { const old = (data.secmap && data.secmap.main && data.secmap.main.map) || {}; data.secmap = { main: { map: { ...old, ...res.secmap }, at: new Date().toISOString() } }; }
   if (res.macro) {
     const mm = { ...((data.macro || {}).main || {}) };
     if (res.macro.ufe) Object.assign(mm, { ufe: res.macro.ufe, tufe: res.macro.tufe, at: res.macro.at });
@@ -240,6 +241,14 @@ async function selftest() {
     result.yeni = await win.webContents.executeJavaScript("(()=>({fon:document.querySelectorAll('#fsTable tbody tr').length, mine:document.querySelector('#fsMine')?.innerText.slice(0,300), vergi:document.querySelector('#vgFor')?.innerText.slice(0,500), vsum:document.querySelector('#vgSum')?.innerText.slice(0,300), rapor:document.querySelector('#rpBody')?.innerText.slice(0,500), sim:document.querySelector('#simBox')?.innerText.slice(0,300), div:document.querySelector('#divTable')?.innerText.slice(0,300)}))()");
     result.macro = data.macro && data.macro.main ? { ufe: Object.keys(data.macro.main.ufe || {}).length, pka: data.macro.main.pka, cpi: Object.keys((data.settings.cpi || {}).m || {}).length } : null;
     result.fonlar = data.fonlar && data.fonlar.main ? data.fonlar.main.rows.length : null;
+    // Fon içeriği (fon detayı), sektör, senaryo, karar karnesi
+    await win.webContents.executeJavaScript("location.hash='analiz'; scrollTo(0,0); setTimeout(()=>{const s=document.querySelector('#aSel'); s.value='AFT'; s.dispatchEvent(new Event('change'));},300)"); await wait(2500); await shot('23-fon-icerik');
+    await win.webContents.executeJavaScript("location.hash='dolayli'"); await wait(2000); await win.webContents.executeJavaScript("[...document.querySelectorAll('#dBody h3')].find(h=>h.textContent.startsWith('Sektör'))?.scrollIntoView()"); await wait(800); await shot('24-sektor');
+    await win.webContents.executeJavaScript("location.hash='plan'"); await wait(2000); await win.webContents.executeJavaScript("document.querySelector('#scnBox')?.closest('.card')?.scrollIntoView()"); await wait(800); await shot('25-senaryo');
+    await win.webContents.executeJavaScript("document.querySelector('#auBox')?.closest('.card')?.scrollIntoView()"); await wait(800); await shot('26-karne');
+    result.yeni2 = await win.webContents.executeJavaScript("(()=>({fon:document.querySelector('#fonIcerik')?.innerText.slice(0,700)||null, scn:document.querySelector('#scnBox')?.innerText.slice(0,400), au:document.querySelector('#auBox')?.innerText.slice(0,500), bm:document.querySelector('#bmNote')?.innerText.slice(0,300), sek:[...document.querySelectorAll('#dBody .card')].find(c=>c.innerText.startsWith('Sektör'))?.innerText.slice(0,400)||null}))()");
+    result.secmap = data.secmap && data.secmap.main ? { n: Object.keys(data.secmap.main.map).length, ornek: Object.entries(data.secmap.main.map).slice(0, 5) } : null;
+    { const html = fs.readFileSync(path.join(__dirname, 'renderer', 'index.html'), 'utf8'); const bad = []; for (const m of html.matchAll(/<section data-v="(\w+)">([\s\S]*?)<\/section>/g)) { const o = (m[2].match(/<div\b/g) || []).length, c = (m[2].match(/<\/div>/g) || []).length; if (o !== c) bad.push(`${m[1]} ${o}/${c}`); } result.htmlDenge = bad.length ? bad : 'tamam'; }
     await win.webContents.executeJavaScript("location.hash='dolayli'"); await wait(1500);
     // Bildirim detayı paneli: ilk KAP bildirimine tıkla
     result.detailClick = await win.webContents.executeJavaScript("(()=>{const a=[...document.querySelectorAll('[data-det]')].find(x=>x.offsetParent); if(!a) return 'görünür bağlantı yok'; a.click(); return a.dataset.det;})()");

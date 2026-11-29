@@ -450,6 +450,32 @@ async function tcmbSurvey() {
   return out;
 }
 
+
+/* ---------- Fon içindeki şirketlere sektör etiketi (Yahoo arama; ISIN ya da adla) ---------- */
+const SEC_TR = { Technology: 'Teknoloji', 'Communication Services': 'İletişim', 'Consumer Cyclical': 'Tüketim (döngüsel)', 'Consumer Defensive': 'Tüketim (temel)', Healthcare: 'Sağlık', 'Financial Services': 'Finans', Industrials: 'Sanayi', Energy: 'Enerji', 'Basic Materials': 'Temel malzeme', 'Real Estate': 'Gayrimenkul', Utilities: 'Kamu hizmetleri' };
+async function sectorLookup(items, known, progress, max = 120) {
+  const out = {}; let n = 0;
+  const nk = s => String(s || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+  for (const it of items) {
+    if (n >= max) break;
+    const code = String(it.code || '').toUpperCase().trim(), key = code || 'N:' + nk(it.name);
+    if (known[key] || out[key]) continue;
+    if (code.startsWith('TR')) continue;                     // Türk payları radar sektöründen
+    const q = /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(code) ? code : String(it.name || '').replace(/\b(INC|CORP|CORPORATION|LTD|PLC|N\.?V\.?|S\.?A\.?|AG|CO|HOLDINGS?|CLASS [A-C]|COMMON STOCK|ORD|SHS)\b\.?/gi, ' ').replace(/\s+/g, ' ').trim();
+    if (!q || q.length < 3) continue;
+    n++;
+    try {
+      progress && n % 10 === 1 && progress(`Fon içerikleri: sektör etiketleri (${n})`);
+      const j = await getJSON(`https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=3&newsCount=0&listsCount=0`);
+      const x = ((j && j.quotes) || []).find(r => r.quoteType === 'EQUITY' && (r.sector || r.sectorDisp)) || ((j && j.quotes) || []).find(r => r.quoteType === 'ETF');
+      if (x) out[key] = x.quoteType === 'ETF' ? { s: x.symbol, sec: 'Fon / ETF', ind: x.longname || x.shortname || '' } : { s: x.symbol, sec: SEC_TR[x.sectorDisp || x.sector] || x.sectorDisp || x.sector, ind: x.industryDisp || x.industry || '' };
+      else out[key] = { sec: null, miss: 1 };
+    } catch (e) { out[key] = { sec: null, miss: 1 }; }
+    await sleep(150);
+  }
+  return out;
+}
+
 /* ---------- TEFAS fon kataloğu: tüm yatırım fonlarının dönem getirileri ve risk değeri ---------- */
 async function tefasCatalog() {
   const per = { donemGetiri1a: '1', donemGetiri3a: '1', donemGetiri6a: '1', donemGetiri1y: '1', donemGetiriyb: '1', donemGetiri3y: '1', donemGetiri5y: '1' };
@@ -687,6 +713,14 @@ async function refreshAll(data, progress, only) {
       }
     } catch (e) { errors.push(`KAP fon: ${e.message || e}`); }
   }
+  // Fon içeriklerindeki yabancı şirketlere sektör etiketi (önbellekli; her güncellemede en fazla 120 yeni)
+  let secmap = null;
+  try {
+    const known = (data.secmap && data.secmap.main && data.secmap.main.map) || {}, items = [];
+    for (const [id, a] of funds) { const h = (patches[id] && patches[id].hold) ? patches[id].hold[patches[id].hold.length - 1] : lastHold(a); if (h) items.push(...h.items.slice().sort((x, y) => y.w - x.w)); }
+    const found = items.length ? await sectorLookup(items, known, progress) : {};
+    if (Object.keys(found).length) secmap = found;
+  } catch (e) { errors.push(`Sektör etiketleri: ${e.message || e}`); }
   // TCMB fiyat endeksleri ve TEFAS fon kataloğu: yalnız tam güncellemede
   let macro = null, fonlar = null;
   if (!want) {
@@ -705,6 +739,10 @@ async function refreshAll(data, progress, only) {
       const c = r => r.map(x => [x[0], x[4]]);
       const [usd, gold, xu] = await Promise.all([yahoo('USDTRY=X', '5y'), gramMetal('GC=F', '5y'), yahoo('XU100.IS', '5y')]);
       bench = { at: new Date().toISOString(), usd: c(usd), gold: c(gold), xu100: c(xu) };
+      // ABD endeksleri TL'ye çevrilerek (her gün o günün dolar kuruyla)
+      const fxm = new Map(bench.usd); let lastFx = null;
+      const inTL = r => r.map(x => { const f = fxm.get(x[0]); if (f) lastFx = f; return lastFx ? [x[0], x[4] * lastFx] : null; }).filter(Boolean);
+      for (const [k, t] of [['ndx', '^NDX'], ['spx', '^GSPC']]) { try { lastFx = null; bench[k] = inTL(await yahoo(t, '5y')); } catch (e) { errors.push(`${t}: ${e.message || e}`); } }
     } catch (e) { errors.push(`Karşılaştırma serileri: ${e.message || e}`); }
   }
   // Fırsat radarı: günlük tam güncellemede ya da radar düğmesiyle
@@ -718,7 +756,7 @@ async function refreshAll(data, progress, only) {
       updated.push('fırsat radarı');
     } catch (e) { errors.push(`Fırsat radarı: ${e.message || e}`); radar = null; }
   }
-  return { patches, errors, updated, news, radar, bench, cal, macro, fonlar };
+  return { patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap };
 }
 
 module.exports = { refreshAll, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };

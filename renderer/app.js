@@ -311,7 +311,7 @@ function benchmarks() {
   const P = portfolio(), F = txFlows(), td = today(); if (!F.length) return null;
   const rows = [{ k: 'Senin portföyün', v: P.value, x: xirr([...F, { d: td, a: P.value }]), me: 1 }];
   const B = S.bench || {};
-  for (const [k, ser] of [['Dolar (USD/TL)', B.usd], ['Gram altın', B.gold], ['BIST 100', B.xu100]]) {
+  for (const [k, ser] of [['Dolar (USD/TL)', B.usd], ['Gram altın', B.gold], ['BIST 100', B.xu100], ['Nasdaq 100 (TL bazında)', B.ndx], ['S&P 500 (TL bazında)', B.spx]]) {
     if (!ser || !ser.length) { rows.push({ k, na: 1 }); continue; }
     let u = 0; for (const f of F) { const p = at(ser, f.d); if (p) u += -f.a / p; }
     const v = u * at(ser, td); rows.push({ k, v, x: xirr([...F, { d: td, a: v }]) });
@@ -321,17 +321,19 @@ function benchmarks() {
   rows.push({ k: `Mevduat (net %${fmt(r * 100, 1)})`, v: dep, x: xirr([...F, { d: td, a: dep }]) });
   const ser = totalSeries(), last = ser && ser.pts[ser.pts.length - 1];
   if (last && last.need) rows.push({ k: 'Enflasyon (TÜFE)', v: last.need, x: xirr([...F, { d: td, a: last.need }]), cpi: 1 });
-  return { rows, P };
+  const net = -F.reduce((s, f) => s + f.a, 0); rows.forEach(r => { if (!r.na && net > 0) r.tr = r.v / net - 1; });
+  return { rows, P, net };
 }
 function rBench() {
   const b = benchmarks();
   $('#bmAt').textContent = S.bench && S.bench.at ? '· seriler ' + new Date(S.bench.at).toLocaleDateString('tr-TR') : '';
   if (!b) { $('#bmTable').innerHTML = '<tbody><tr><td class="mut">İşlem girildiğinde hesaplanır.</td></tr></tbody>'; return; }
   const me = b.rows[0];
-  $('#bmTable').innerHTML = `<thead><tr><th>Aynı alımlar şuraya yapılsaydı</th><th class="n">Bugünkü değer</th><th class="n">Yıllık getiri (XIRR)</th><th class="n">Seninkiyle fark</th></tr></thead><tbody>${b.rows.map(r => r.na ? `<tr><td>${esc(r.k)}</td><td colspan="3" class="mut sm">seri henüz çekilmedi (bir sonraki tam güncellemede gelir)</td></tr>` :
-    `<tr${r.me ? ' style="font-weight:700"' : ''}><td>${esc(r.k)}</td><td class="n">${fm(r.v)}</td><td class="n">${r.x != null ? fpct(r.x) : '—'}</td><td class="n">${r.me ? '' : `<span class="${cls(me.v - r.v)}">${fm(me.v - r.v)}</span>`}</td></tr>`).join('')}</tbody>`;
+  $('#bmTable').innerHTML = `<thead><tr><th>Aynı alımlar şuraya yapılsaydı</th><th class="n">Bugünkü değer</th><th class="n">Toplam getiri</th><th class="n">Yıllık getiri (XIRR)</th><th class="n">Seninkiyle fark</th></tr></thead><tbody>${b.rows.map(r => r.na ? `<tr><td>${esc(r.k)}</td><td colspan="3" class="mut sm">seri henüz çekilmedi (bir sonraki tam güncellemede gelir)</td></tr>` :
+    `<tr${r.me ? ' style="font-weight:700"' : ''}><td>${esc(r.k)}</td><td class="n">${fm(r.v)}</td><td class="n">${r.tr != null ? `<span class="${cls(r.tr)}">${fpct(r.tr)}</span>` : '—'}</td><td class="n">${r.x != null ? fpct(r.x) : '—'}</td><td class="n">${r.me ? '' : `<span class="${cls(me.v - r.v)}">${fm(me.v - r.v)}</span>`}</td></tr>`).join('')}</tbody>`;
   const best = b.rows.filter(r => !r.me && !r.na && !r.cpi).sort((x, y) => y.v - x.v)[0];
-  $('#bmNote').innerHTML = best ? (me.v >= best.v ? 'Portföyün bu dönemde karşılaştırılan seçeneklerin hepsinden iyi gitmiş.' : `Bu dönemde en iyi seçenek <b>${esc(best.k)}</b> olurdu. Kısa dönem karşılaştırmalar yanıltıcı olabilir; anlamlı sonuç için en az 2–3 yıla bak.`) + ' Komisyonlar dahil, vergiler hariç.' : '';
+  const opp = best && me.tr != null && best.tr != null ? `<p class="note sm" style="margin:0 0 10px;color:var(--ink)"><b>Fırsat maliyeti:</b> portföyün toplamda ${fpct(me.tr)} getirdi. Aynı parayı aynı günlerde <b>${esc(best.k)}</b>'a koysaydın ${fpct(best.tr)} olurdu: ${me.v >= best.v ? `<span class="up">alternatiflerin hepsinin önündesin</span>` : `<span class="dn">${fmt(Math.abs(best.tr - me.tr) * 100, 1)} puan, yani ${fm(best.v - me.v)} geridesin</span>`}.${b.rows.find(r => r.cpi && r.v) ? ` Enflasyonu ${me.v >= b.rows.find(r => r.cpi).v ? '<span class="up">geçtin</span>' : '<span class="dn">geçemedin</span>'}.` : ''}</p>` : '';
+  $('#bmNote').innerHTML = opp + (best ? (me.v >= best.v ? 'Portföyün bu dönemde karşılaştırılan seçeneklerin hepsinden iyi gitmiş.' : `Bu dönemde en iyi seçenek <b>${esc(best.k)}</b> olurdu. Kısa dönem karşılaştırmalar yanıltıcı olabilir; anlamlı sonuç için en az 2–3 yıla bak.`) + ' Komisyonlar dahil, vergiler hariç.' : '');
 }
 const targets = () => ({ fon: 0, hisse: 0, emtia: 0, coin: 0, ...(S.settings.targets || {}) });
 function dcaPlan(P, amount) {      // satış yapmadan, yeni parayı hedefe en çok yaklaştıracak şekilde dağıt
@@ -439,7 +441,7 @@ function rAlarms() {
   const rows = []; for (const a of list) (a.alarms || []).forEach((x, i) => rows.push({ a, x, i }));
   $('#alTable').innerHTML = !rows.length ? '<tbody><tr><td class="mut sm">Alarm yok.</td></tr></tbody>' : `<thead><tr><th>Varlık</th><th>Koşul</th><th class="n">Seviye</th><th class="n">Şimdi</th><th>Durum</th><th></th></tr></thead><tbody>${rows.map(({ a, x, i }) => `<tr><td><b>${esc(a.sym)}</b></td><td class="sm">${x.dir === 'ust' ? 'üstüne çıkarsa' : 'altına düşerse'}</td><td class="n">${fp(x.px)}</td><td class="n">${lastOf(a).v ? fp(lastOf(a).v) : '—'}</td><td class="sm">${x.fired ? `<span class="up">tetiklendi ${dtr(x.fired)}</span>` : 'bekliyor'}</td><td><button class="ghost sm" data-aldel="${esc(a.sym)}|${i}">Sil</button></td></tr>`).join('')}</tbody>`;
 }
-function rPlan() { rBench(); rTargets(); rSim(); rDiv(); rRisk(); rJournal(); rAlarms(); $('#depRate').value = S.settings.depRate || ''; }
+function rPlan() { rBench(); rTargets(); rSim(); rDiv(); rRisk(); rScen(); rJournal(); rAudit(); rAlarms(); $('#depRate').value = S.settings.depRate || ''; }
 // ana sayfadaki "dikkat" kutusu
 const staleDays = a => { const L = lastOf(a); if (!L.d || a.noAuto) return null; const d = Math.floor(dayDiff(L.d, today())); return d > (a.type === 'coin' ? 2 : 4) ? d : null; };
 function rDikkat() {
@@ -863,11 +865,11 @@ function rAnaliz() {
   { const t = a?.type; $('#aBack').href = '#' + (CLS_HASH[t] || 'ana'); $('#aBack').textContent = '← ' + (CLS_AD[t] || 'Ana sayfa'); document.querySelectorAll('#nav a').forEach(x => x.classList.toggle('on', x.dataset.t === CLS_HASH[t])); }
   if (!a) { body.innerHTML = `<div class="empty">Henüz varlık yok. <a href="#veri">Excel yükle</a> ya da <a href="#fonlar">işlem ekle</a>.</div>`; return; }
   const s = sig(a), t = s.comb?.t;
-  if (!t) { body.innerHTML = `<div class="empty">${esc(a.sym)} için ${a.px?.length || 0} günlük fiyat var; teknik analiz için en az 30 gün gerekli. <a href="#veri">Fiyat geçmişi ekle</a>.</div>${insightGrid(a)}`; return; }
+  if (!t) { body.innerHTML = `<div class="empty">${esc(a.sym)} için ${a.px?.length || 0} günlük fiyat var; teknik analiz için en az 30 gün gerekli. <a href="#veri">Fiyat geçmişi ekle</a>.</div>${a.type === 'fon' ? '<div style="margin-top:22px">' + fundHoldCard(a) + '</div>' : ''}${insightGrid(a)}`; return; }
   const comb = s.comb, f = comb.f, st = s.st || {}, tx = Object.values(S.txns).filter(x => x.sym === a.sym);
   const pos = C.positions(tx)[0];
   const real = st.cagr != null && infl() ? (1 + st.cagr) / (1 + infl()) - 1 : null;
-  body.innerHTML = `
+  body.innerHTML = `${a.type === 'fon' ? fundHoldCard(a) : ''}
   <div class="grid g3">
     <div class="card"><span class="sm mut">${esc(a.sym)} · ${dtr(t.date)} kapanışı ${esc(fp(t.last))}</span>
       <div class="row" style="margin:8px 0 14px;gap:14px"><span class="big">${comb.label}</span><span class="sm mut">skor ${comb.score > 0 ? '+' : ''}${comb.score} / 100</span></div>
@@ -1278,6 +1280,136 @@ function rRapor() {
 document.addEventListener('change', e => { if (e.target.id === 'rpAy') rRapor(); });
 document.addEventListener('click', e => { if (e.target.id === 'rpPrint') window.print(); });
 
+/* ================= Sektör/tema, fon içeriği, senaryo kurucu, karar karnesi ================= */
+// Bir gerçek-maruziyet satırının sektörü ve teması
+function secOf(r) {
+  const k = String(r.key || ''), cat = r.cat || '';
+  if (!/^Hisse/.test(cat)) return { sec: cat === 'Fon / BYF' ? 'Fon / ETF' : cat.replace(/^Hisse.*/, 'Hisse') || 'Diğer', th: null, eq: false };
+  let t = null;
+  if (/^TRA[A-Z0-9]{9}$/.test(k)) t = S.radar?.rows?.[k.slice(3, 8)] ? k.slice(3, 8) : k.slice(3, 7);
+  else if (S.radar?.rows?.[k]) t = k;
+  if (t && S.radar?.rows?.[t]) return { sec: S.radar.rows[t].sek || 'Türkiye · diğer', th: /Banka/i.test(S.radar.rows[t].sek || '') ? 'Banka' : null, eq: true, tr: true };
+  const a = S.assets[k], m = S.secmap?.map?.[k];
+  if (m && m.sec) { const ind = m.ind || ''; return { sec: m.sec, ind, th: /semiconductor/i.test(ind) ? 'Yarı iletken' : /software/i.test(ind) ? 'Yazılım' : /internet/i.test(ind) ? 'İnternet' : /bank/i.test(ind) ? 'Banka' : null, eq: true }; }
+  if (a && a.type === 'hisse' && a.ins?.y) return { sec: 'Hisse · yurt dışı', th: null, eq: true };
+  return { sec: /Türkiye/.test(cat) ? 'Türkiye · sektör bilinmiyor' : 'Yurt dışı · sektör bilinmiyor', th: null, eq: true };
+}
+function sectorAgg(rows) {
+  const sec = {}, th = {}; let eq = 0, tot = 0;
+  for (const r of rows) { const v = r.total; tot += v; const s = secOf(r); if (!s.eq) continue; eq += v; sec[s.sec] = (sec[s.sec] || 0) + v; if (s.th) th[s.th] = (th[s.th] || 0) + v; }
+  const so = Object.entries(sec).sort((a, b) => b[1] - a[1]), to = Object.entries(th).sort((a, b) => b[1] - a[1]);
+  const tech = (sec['Teknoloji'] || 0) + (sec['İletişim'] || 0);
+  return { sec: so, th: to, eq, tot, tech };
+}
+function sectorCard(rows, title, scope) {
+  const g = sectorAgg(rows); if (!g.eq) return '';
+  return `<div class="card"><h3>${title}</h3>
+    <p class="sm" style="margin-top:0">${scope} <b>%${fmt(g.tech / g.tot * 100, 1)}</b>'i teknoloji ve iletişim şirketlerinde${g.th.length ? '; ' + g.th.slice(0, 3).map(([k, v]) => `<b>%${fmt(v / g.tot * 100, 1)}</b>'i ${esc(k.toLocaleLowerCase('tr-TR'))}`).join(', ') : ''}.</p>
+    ${bars(g.sec.slice(0, 12), g.tot)}
+    <p class="xs mut" style="margin:10px 0 0">Oranlar toplam${scope.includes('fon') ? ' fon' : ' portföy'} değerine göre; yalnız hisseler sınıflandırıldı. Yabancı şirketlerin sektörü Yahoo'dan, BIST şirketlerininki İş Yatırım'dan.${g.sec.some(([k]) => /bilinmiyor/.test(k)) ? ' "Bilinmiyor" olanlar sonraki güncellemelerde etiketlenir.' : ''}</p></div>`;
+}
+// Fon detayı: içindeki hisseler ve varlıklar
+function fundHoldCard(a) {
+  const h = C.latestHold(a);
+  if (!h) return `<div class="card" style="margin-bottom:22px"><h3>Fonun içinde ne var?</h3><p class="sm mut" style="margin:0">Bu fonun KAP portföy dağılım raporu henüz çekilmedi.${DESK ? ` <button type="button" class="ghost sm" data-hfetch="${esc(a.sym)}">KAP'tan şimdi getir</button>` : ''}</p></div>`;
+  const lt1 = C.lookThrough([{ sym: a.sym, value: 1 }], S.assets), rows = lt1.rows.filter(r => r.key !== 'DIGER');
+  const P = portfolio(), my = P.pos.find(p => p.sym === a.sym && p.qty > 0)?.value || 0;
+  const ch = C.holdChange(a), chM = new Map(), added = new Set((ch?.added || []).map(i => C.holdKey(i)));
+  (ch?.moved || []).forEach(i => chM.set(C.holdKey(i), i.d));
+  const top10 = rows.slice(0, 10).reduce((s, r) => s + r.total, 0), eqW = rows.filter(r => /^Hisse/.test(r.cat)).reduce((s, r) => s + r.total, 0);
+  const others = P.pos.filter(p => p.qty > 0 && p.sym !== a.sym && C.latestHold(S.assets[p.sym])).map(p => [p.sym, C.overlap(h, C.latestHold(S.assets[p.sym]))]).filter(x => x[1] > .05).sort((x, y) => y[1] - x[1]);
+  const keyOf = r => r.key;
+  return `<div class="card" style="margin-bottom:22px" id="fonIcerik"><div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><h3 style="margin:0">Fonun içinde ne var?</h3><span class="xs mut">KAP portföy dağılım raporu · ${dtr(h.date)}${h.idx ? (DESK ? ` · <a href="#" data-det="${esc(h.idx)}">raporu aç</a>` : ` · <a href="https://www.kap.org.tr/tr/Bildirim/${esc(h.idx)}" target="_blank" rel="noopener">raporu aç</a>`) : ''}</span></div>
+    <p class="sm" style="margin:10px 0 14px">Fonun <b>%${fmt(eqW * 100, 1)}</b>'i hisse senedinde; en büyük 10 kalem fonun <b>%${fmt(top10 * 100, 1)}</b>'i${top10 > .6 ? ' (yoğun bir fon)' : ''}.${my ? ` Senin bu fondaki ${fm(my)}'lik payın aşağıdaki oranlarla dağılıyor.` : ''}${others.length ? ` Diğer fonlarınla örtüşme: ${others.map(([k, o]) => `<b>${esc(k)}</b> %${fmt(o * 100, 0)}`).join(', ')}.` : ''}</p>
+    <div class="scroll"><table><thead><tr><th>#</th><th>Varlık</th><th>Sektör</th><th class="n">Fondaki ağırlık</th>${my ? '<th class="n">Senin payına düşen</th>' : ''}${ch ? `<th class="n">${dtr(ch.from)} raporuna göre</th>` : ''}</tr></thead><tbody>${rows.slice(0, 30).map((r, i) => { const s = secOf(r), d = chM.get(keyOf(r)); return `<tr${S.assets[r.key] ? ` class="click" data-go="${esc(r.key)}"` : ''}><td class="xs mut">${i + 1}</td><td><b>${esc(r.name)}</b>${r.key && !r.key.startsWith('N:') && r.key !== r.name ? ` <span class="xs mut">${esc(r.key)}</span>` : ''}</td><td class="sm">${esc(s.eq ? s.sec : r.cat)}${s.th ? ` <span class="xs mut">· ${esc(s.th)}</span>` : ''}</td><td class="n"><b>%${fmt(r.total * 100, 2)}</b></td>${my ? `<td class="n">${fm(my * r.total)}</td>` : ''}${ch ? `<td class="n xs">${added.has(keyOf(r)) ? '<span class="up">yeni girdi</span>' : d != null ? `<span class="${cls(d)}">${d > 0 ? '+' : '−'}${fmt(Math.abs(d) * 100, 1)} puan</span>` : '<span class="mut">—</span>'}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>
+    ${rows.length > 30 ? `<p class="xs mut">İlk 30 kalem; toplam ${rows.length} kalem.</p>` : ''}
+    ${ch && ch.removed.length ? `<p class="sm" style="margin:10px 0 0"><span class="dn">Çıkanlar:</span> ${ch.removed.slice(0, 8).map(i => esc(i.name || i.code)).join(', ')}</p>` : ''}
+    <div class="grid g2" style="margin-top:16px">${sectorCard(lt1.rows, 'Sektör dağılımı', 'Fonun')}<div class="card"><h3>Ülke ve varlık sınıfı</h3>${bars(lt1.byCc.slice(0, 8), lt1.total)}<div style="margin-top:12px">${bars(lt1.byCat.slice(0, 6), lt1.total)}</div></div></div></div>`;
+}
+document.addEventListener('click', async e => { const b = e.target.closest('[data-hfetch]'); if (!b) return; b.disabled = true; b.textContent = 'Getiriliyor…'; try { await pRefresh([b.dataset.hfetch]); } catch (err) { toast('Getirilemedi: ' + (err.message || err)); } });
+
+/* ---- Kendi senaryonu kur (stres testi) ---- */
+const SC_DEF = { rate: -100, dxy: -5, gold: 15, semi: -20, ndx: 0, spx: 0, bist: 0, crypto: 0, usdtry: 0 };
+const SC_F = [['rate', 'ABD faizi (baz puan)', 'bp'], ['dxy', 'Dolar endeksi (DXY) %', ''], ['gold', 'Altın (ons, dolar) %', ''], ['semi', 'Yarı iletken hisseleri %', ''], ['ndx', 'Nasdaq / teknoloji %', ''], ['spx', 'Diğer yabancı hisseler %', ''], ['bist', 'BIST hisseleri %', ''], ['crypto', 'Kripto %', ''], ['usdtry', 'Dolar/TL %', '']];
+// Varsayımlar (açıkça yazılı): 100 baz puan faiz düşüşü ve %1 DXY düşüşünün etkisi
+const SC_SENS = { semi: { rate: 6, dxy: .3 }, tech: { rate: 6, dxy: .3 }, useq: { rate: 4, dxy: .3 }, gold: { rate: 3, dxy: .8 }, crypto: { rate: 5, dxy: 1 }, treq: { rate: 1, dxy: .5 }, fxbond: { rate: 5, dxy: 0 }, trfi: { rate: 0, dxy: 0 } };
+const SC_AD = { semi: 'Yarı iletken (yurt dışı)', tech: 'Teknoloji / iletişim (yurt dışı)', useq: 'Diğer yabancı hisseler', gold: 'Altın ve kıymetli maden', crypto: 'Kripto', treq: 'BIST hisseleri', fxbond: 'Döviz cinsi tahvil / eurobond', trfi: 'TL tahvil, repo, nakit, mevduat', other: 'Diğer / sınıflanmamış' };
+function scBucket(r) {
+  const c = r.cat || '', s = secOf(r);
+  if (/Kripto/.test(c)) return 'crypto'; if (/Altın|maden/i.test(c)) return 'gold';
+  if (/^Hisse/.test(c)) { if (s.tr || /Türkiye/.test(c)) return 'treq'; if (s.th === 'Yarı iletken') return 'semi'; if (/Teknoloji|İletişim/.test(s.sec)) return 'tech'; return 'useq'; }
+  if (/Borçlanma|Tahvil|Bono|Eurobond|Kira sertifika/i.test(c)) return r.cc && r.cc !== 'TR' || /Eurobond|döviz/i.test(r.name || '') ? 'fxbond' : 'trfi';
+  if (/Nakit|Repo|Mevduat|Para piyasası|Ters repo|Takasbank/i.test(c)) return 'trfi';
+  if (/Fon|BYF|ETF/.test(c)) return r.cc && r.cc !== 'TR' ? 'useq' : 'treq';
+  return 'other';
+}
+function scRun(f) {
+  const { lt } = lookThroughNow(); if (!lt.total) return null;
+  const B = {}; for (const r of lt.rows) { const k = scBucket(r); B[k] = (B[k] || 0) + r.total; }
+  const loc = { semi: f.semi || f.ndx * 1.4, tech: f.ndx, useq: f.spx, gold: f.gold, crypto: f.crypto, treq: f.bist, fxbond: 0, trfi: 0, other: 0 };
+  const usd = new Set(['semi', 'tech', 'useq', 'gold', 'crypto', 'fxbond']);
+  const out = Object.entries(B).map(([k, v]) => {
+    const sn = SC_SENS[k] || { rate: 0, dxy: 0 }; const r = (loc[k] + sn.rate * (-f.rate / 100) + sn.dxy * (-f.dxy)) / 100;
+    const tl = usd.has(k) ? (1 + r) * (1 + f.usdtry / 100) - 1 : r; return { k, v, r, tl, imp: v * tl };
+  }).sort((a, b) => Math.abs(b.imp) - Math.abs(a.imp));
+  return { out, tot: lt.total, imp: out.reduce((s, x) => s + x.imp, 0) };
+}
+function rScen() {
+  const box = $('#scnBox'); if (!box) return;
+  const f = { ...SC_DEF, ...(S.settings.scn || {}) };
+  if (!$('#scnForm').dataset.ok) {
+    $('#scnForm').innerHTML = SC_F.map(([k, l]) => `<div><label for="scn_${k}">${l}</label><input id="scn_${k}" data-scn="${k}" inputmode="decimal" style="width:110px" value="${f[k]}"></div>`).join('') + `<div style="align-self:flex-end"><button type="button" class="ghost sm" id="scnReset">Örnek senaryo</button> <button type="button" class="ghost sm" id="scnZero">Sıfırla</button></div>`;
+    $('#scnForm').dataset.ok = 1;
+  }
+  const R = scRun(f); if (!R) { box.innerHTML = '<p class="sm mut">Pozisyon girildiğinde hesaplanır.</p>'; return; }
+  box.innerHTML = `<p style="margin:0 0 12px;font-size:18px">Bu varsayımlarla portföyün tahminen <b class="${cls(R.imp)}">${fm(R.imp)} (${fpct(R.imp / R.tot)})</b> ${R.imp >= 0 ? 'kazanır' : 'kaybeder'}.</p>
+    <div class="scroll"><table><thead><tr><th>Grup (fon içleri dahil)</th><th class="n">Tutar</th><th class="n">Pay</th><th class="n">Varsayılan değişim (TL)</th><th class="n">Etki</th></tr></thead><tbody>${R.out.filter(x => x.v > 1).map(x => `<tr><td>${SC_AD[x.k]}</td><td class="n">${fm(x.v)}</td><td class="n">%${fmt(x.v / R.tot * 100, 1)}</td><td class="n ${cls(x.tl)}">${fpct(x.tl)}</td><td class="n ${cls(x.imp)}">${fm(x.imp)}</td></tr>`).join('')}</tbody></table></div>
+    <details style="margin-top:10px"><summary class="xs mut">Varsayımlar</summary><p class="xs mut" style="margin:6px 0 0">100 baz puanlık ABD faiz düşüşü: teknoloji ve yarı iletken +%6, diğer yabancı hisse +%4, altın +%3, kripto +%5, döviz tahvili +%5, BIST +%1. Dolar endeksindeki %1'lik düşüş: altın +%0,8, kripto +%1, BIST +%0,5, yabancı hisse +%0,3. Yarı iletken şoku boş bırakılırsa Nasdaq şokunun 1,4 katı alınır. Dolar bazlı varlıklar ayrıca Dolar/TL değişimiyle TL'ye çevrilir. TL faizlerinin tahvil fiyatlarına etkisi hesaba katılmadı. Bu bir tahmin değil, varsayımlara dayalı kaba bir stres testidir; gerçekte varlıklar birbirini farklı etkiler.</p></details>`;
+}
+document.addEventListener('input', e => { const k = e.target.dataset?.scn; if (!k) return; const v = C.num(e.target.value); S.settings.scn = { ...SC_DEF, ...(S.settings.scn || {}), [k]: isFinite(v) ? v : 0 }; clearTimeout(rScen.t); rScen.t = setTimeout(() => { putSettings(); }, 600); rScen(); });
+document.addEventListener('click', e => { if (e.target.id === 'scnReset' || e.target.id === 'scnZero') { S.settings.scn = e.target.id === 'scnZero' ? Object.fromEntries(Object.keys(SC_DEF).map(k => [k, 0])) : { ...SC_DEF }; $('#scnForm').dataset.ok = ''; putSettings(); rScen(); } });
+
+/* ---- Karar karnesi: geçmiş alımların denetimi ---- */
+function decisionAudit() {
+  const td = today(), B = S.bench || {}, dep = depNet();
+  const alts = [['Dolar', B.usd], ['Gram altın', B.gold], ['BIST 100', B.xu100], ['Nasdaq 100', B.ndx]].filter(x => x[1] && x[1].length);
+  const cpiUp = C.cpiMonths(S.cpi).slice(-1)[0];
+  const buys = Object.values(S.txns).filter(t => t.side === 'AL' && t.d && S.assets[t.sym]).map(t => {
+    const a = S.assets[t.sym], px = lastOf(a).v; if (!px) return null;
+    const amt = +t.qty * +t.price + (+t.fee || 0), val = +t.qty * px, ret = val / amt - 1, days = dayDiff(t.d, td);
+    const A = alts.map(([k, s]) => { const p0 = at(s, t.d), p1 = at(s, td); return p0 && p1 ? { k, r: p1 / p0 - 1 } : null; }).filter(Boolean);
+    A.push({ k: 'Mevduat', r: Math.pow(1 + dep, days / 365) - 1 });
+    const cpi = cpiUp ? (C.cpiFactor(S.cpi, t.d, cpiUp) ?? null) : null;
+    const best = A.slice().sort((x, y) => y.r - x.r)[0];
+    const p30 = priceFn(t.sym).f(new Date(Date.parse(t.d) - 30 * 864e5).toISOString().slice(0, 10)), run = p30 ? +t.price / p30 - 1 : null;
+    return { t, a, amt, val, ret, days, A, best, cpi: cpi != null ? cpi - 1 : null, run, chase: run != null && run > .15, rev: t.rev && t.rev <= td };
+  }).filter(Boolean).sort((x, y) => y.t.d.localeCompare(x.t.d));
+  const old = buys.filter(b => b.days >= 30), avg = L => L.length ? L.reduce((s, b) => s + b.ret, 0) / L.length : null, pat = [];
+  if (old.length >= 4) {
+    const ch = old.filter(b => b.chase), nc = old.filter(b => !b.chase && b.run != null);
+    if (ch.length >= 2) pat.push(`${old.length} alımının <b>${ch.length}</b>'i fiyat son 30 günde %15'ten fazla yükseldikten sonra yapılmış${nc.length ? `; bu alımların ortalama getirisi ${fpct(avg(ch))}, diğerlerinin ${fpct(avg(nc))}` : ''}.${avg(ch) < avg(nc) ? ' <b>Yükselişi kovalamak sana pahalıya mal olmuş.</b>' : ''}`);
+    const nn = old.filter(b => !(b.t.note || '').trim()); if (nn.length / old.length >= .5) pat.push(`Alımlarının <b>%${fmt(nn.length / old.length * 100, 0)}</b>'inde "neden" yazılmamış; gerekçesiz alımları sonradan değerlendirmek zor.`);
+    const ck = old.filter(b => b.t.chk && b.t.chk.length >= 4), cl = old.filter(b => b.t.chk && b.t.chk.length < 4); if (ck.length >= 2 && cl.length >= 2) pat.push(`Kontrol listesini 4–5 maddeyle geçtiğin alımların ortalama getirisi ${fpct(avg(ck))}, geçemediklerinin ${fpct(avg(cl))}.`);
+    const bm = old.filter(b => b.cpi != null), beat = bm.filter(b => b.ret > b.cpi); if (bm.length >= 4) pat.push(`Alımlarının <b>${beat.length}/${bm.length}</b>'i bugüne kadar enflasyonu geçmiş; ${old.filter(b => b.best && b.ret >= b.best.r).length}/${old.length}'i karşılaştırılan en iyi alternatifi (dolar, altın, BIST 100, Nasdaq, mevduat) geçmiş.`);
+  }
+  // Kârdakini erken satıp zarardakini tutma eğilimi
+  const sells = Object.values(S.txns).filter(t => t.side === 'SAT' && t.d);
+  if (sells.length >= 3) {
+    let win = 0; for (const s of sells) { const prev = Object.values(S.txns).filter(t => t.sym === s.sym && t.side === 'AL' && t.d <= s.d); const q = prev.reduce((a, t) => a + +t.qty, 0), c = prev.reduce((a, t) => a + +t.qty * +t.price, 0); if (q && +s.price > c / q) win++; }
+    const P = portfolio(), losers = P.pos.filter(p => p.qty > 0 && p.cost > 0 && p.value < p.cost * .9);
+    if (win / sells.length >= .7 && losers.length) pat.push(`Satışlarının <b>%${fmt(win / sells.length * 100, 0)}</b>'i kârdayken yapılmış, buna karşılık ${losers.length} pozisyon %10'dan fazla zararda tutuluyor (${losers.slice(0, 4).map(p => esc(p.sym)).join(', ')}). Kazananı erken satıp kaybedeni bekletmek yaygın bir hatadır; zarardakileri ilk aldığın gerekçeyle yeniden değerlendir.`);
+  }
+  return { buys, pat };
+}
+function rAudit() {
+  const box = $('#auBox'); if (!box) return;
+  const { buys, pat } = decisionAudit();
+  if (!buys.length) { box.innerHTML = '<p class="sm mut">Alım işlemi girildiğinde hesaplanır.</p>'; return; }
+  box.innerHTML = `${pat.length ? `<h4 style="margin:0 0 6px">Öne çıkan kalıplar</h4><ul class="why">${pat.map(x => `<li>${x}</li>`).join('')}</ul>` : `<p class="sm mut" style="margin-top:0">Kalıp aramak için en az 30 günlük 4 alım gerekiyor.</p>`}
+    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Alım</th><th class="n">Tutar → bugün</th><th class="n">Getiri</th><th class="n">TÜFE</th><th>En iyi alternatif</th><th>Gerekçe ve beklenti</th></tr></thead><tbody>${buys.slice(0, 20).map(b => `<tr><td><b>${esc(b.t.sym)}</b><br><span class="xs mut">${dtr(b.t.d)}${b.chase ? ' · <span class="dn">yükselişten sonra</span>' : ''}</span></td><td class="n">${fm(b.amt)}<br><span class="xs">${fm(b.val)}</span></td><td class="n ${cls(b.ret)}"><b>${fpct(b.ret)}</b></td><td class="n">${b.cpi != null ? `<span class="${b.ret >= b.cpi ? 'up' : 'dn'}">${fpct(b.cpi)}</span>` : '—'}</td><td class="sm">${b.best ? `${esc(b.best.k)} ${fpct(b.best.r)}<br><span class="xs ${cls(b.ret - b.best.r)}">${b.ret >= b.best.r ? 'önündesin' : fmt(Math.abs(b.ret - b.best.r) * 100, 1) + ' puan geride'}</span>` : '—'}</td><td class="sm" style="min-width:220px">${b.t.note ? `<span class="mut">Neden:</span> ${esc(b.t.note)}` : '<span class="mut">gerekçe yazılmamış</span>'}${b.t.exit ? `<br><span class="mut">Çıkış:</span> ${esc(b.t.exit)}` : ''}${b.rev ? '<br><span class="dn xs">gözden geçirme tarihi geldi</span>' : ''}</td></tr>`).join('')}</tbody></table></div>
+    <p class="xs mut" style="margin:8px 0 0">Getiri, o alımda aldığın adetlerin bugünkü değeriyle hesaplanır (sonradan satsan bile). Alternatifler aynı tutarın aynı gün o varlığa yatırılmasıdır. "Beklentin neden gerçekleşmedi" sorusunu gerekçeni okuyarak yorumlayan yapay zekâ değerlendirmesi ileride eklenecek.</p>`;
+}
+
 /* ---------------- Mali tablolar ---------------- */
 let editP = null;
 function rMali() {
@@ -1368,6 +1500,7 @@ function rDolayli() {
     <div class="card"><h3>Varlık sınıfı (fon içleri dahil)</h3>${bars(lt.byCat, lt.total)}</div>
     <div class="card"><h3>Ülke</h3>${bars(lt.byCc, lt.total)}<p class="note" style="margin:12px 0 0">Portföyün yaklaşık <b>%${fmt(fx / lt.total * 100, 0)}</b>'i yurt dışı ya da dolar bazlı varlıklarda: TL değer kaybettiğinde bu kısım TL karşılığında kazandırır, TL güçlendiğinde kaybettirir.</p></div>
   </div>
+  <div style="margin-top:22px">${sectorCard(lt.rows, 'Sektör ve tema (fon içleri dahil)', 'Portföyünün')}</div>
   ${conc.length ? `<p class="note" style="margin-top:16px">Tek bir varlığa %10'dan fazla maruz kalıyorsun: ${conc.map(r => `<b>${esc(r.name)}</b> %${fmt(r.w * 100, 1)}${Object.keys(r.via).length > 1 ? ` (${Object.keys(r.via).length} fon üzerinden)` : ''}`).join(', ')}. Fon üzerinden gelen kısım da dahil; farklı fonlar alsan da aynı hisseye yoğunlaşmış olabilirsin.</p>` : ''}
   <h2 style="margin-top:28px">Varlık bazında gerçek dağılım</h2>
   <div class="scroll"><table class="stack"><thead><tr><th>Varlık</th><th>Sınıf</th><th class="n">Doğrudan</th><th>Fonlar üzerinden</th><th class="n">Toplam</th><th class="n">Portföy payı</th></tr></thead><tbody>
@@ -1681,6 +1814,7 @@ window.addEventListener('hashchange', route); route();
   db.collection('assets').onSnapshot(s => { const o = {}; s.docs.forEach(d => { const v = d.data(); if (v && v.sym) o[v.sym] = JSON.parse(JSON.stringify(v)); }); S.assets = o; done('a', s); render(); if (window.checkSignals) setTimeout(window.checkSignals, 60); }, fail);
   db.collection('txns').onSnapshot(s => { const o = {}; s.docs.forEach(d => { const v = d.data(); if (v && v.id) o[v.id] = { ...v }; }); S.txns = o; done('t', s); render(); }, fail);
   db.collection('bench').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.bench = d ? d.data() : null; if (view === 'plan') render(); }, () => { });
+  db.collection('secmap').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.secmap = d ? d.data() : null; if (['analiz', 'dolayli', 'plan'].includes(view)) render(); }, () => { });
   db.collection('fonlar').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.fonlar = d ? d.data() : null; if (view === 'fonsec') render(); }, () => { });
   db.collection('macro').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.macro = d ? d.data() : null; if (['vergi', 'fonsec', 'rapor', 'analiz', 'mali'].includes(view)) render(); }, () => { });
   db.collection('cal').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.cal = d ? d.data() : null; if (view === 'ana' || view === 'analiz') render(); }, () => { });
