@@ -274,8 +274,8 @@ async function selftest() {
     result.yeni2 = await win.webContents.executeJavaScript("(()=>({fon:document.querySelector('#fonIcerik')?.innerText.slice(0,700)||null, scn:document.querySelector('#scnBox')?.innerText.slice(0,400), au:document.querySelector('#auBox')?.innerText.slice(0,500), bm:document.querySelector('#bmNote')?.innerText.slice(0,300), sek:[...document.querySelectorAll('#dBody .card')].find(c=>c.innerText.startsWith('Sektör'))?.innerText.slice(0,400)||null}))()");
     result.secmap = data.secmap && data.secmap.main ? { n: Object.keys(data.secmap.main.map).length, ornek: Object.entries(data.secmap.main.map).slice(0, 5) } : null;
     { const html = fs.readFileSync(path.join(__dirname, 'renderer', 'index.html'), 'utf8'); const bad = []; for (const m of html.matchAll(/<section data-v="(\w+)">([\s\S]*?)<\/section>/g)) { const o = (m[2].match(/<div\b/g) || []).length, c = (m[2].match(/<\/div>/g) || []).length; if (o !== c) bad.push(`${m[1]} ${o}/${c}`); } result.htmlDenge = bad.length ? bad : 'tamam'; }
-    // Telefon görünümü: özet dosyası ve mobil sayfa
-    await wait(5000);
+    // Telefon görünümü: özet dosyası ve mobil sayfa (arka plan fon tahminleri bitsin)
+    await win.webContents.executeJavaScript("location.hash='ana'"); await wait(30000);
     try {
       const mf = path.join(app.getPath('userData'), 'pusula-mobil.json'), mj = fs.existsSync(mf) ? fs.readFileSync(mf, 'utf8') : null;
       result.mobil = mj ? { boyut: mj.length, fon: Object.keys(JSON.parse(mj).funds || {}), poz: (JSON.parse(mj).pos || []).length } : null;

@@ -1905,7 +1905,7 @@ if (DESK) {
       for (const s of held) { const a = S.assets[s], c = a && sig(a).comb; if (c) cur[s] = c.label; }
       if (prev) for (const [s, l] of Object.entries(cur)) if (prev[s] && prev[s] !== l) window.pusula.notify(`${s}: ${l}`, `Sinyal ${prev[s]} → ${l} olarak değişti.`);
       prev = cur;
-      checkAlarms(); checkNews();
+      checkAlarms(); checkNews(); queueMobile(); clearTimeout(estT); estT = setTimeout(() => fundEstAll(), 15000);
     } catch (e) { console.error(e); }
   };
 }
