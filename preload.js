@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('pusula', {
   save: d => ipcRenderer.invoke('save', d),
   refresh: only => ipcRenderer.invoke('refresh', only),
   detail: index => ipcRenderer.invoke('detail', index),
+  liveMoves: syms => ipcRenderer.invoke('live-moves', syms),
   updateStatus: () => ipcRenderer.invoke('update-status'),
   updateInstall: () => ipcRenderer.invoke('update-install'),
   updateCheck: () => ipcRenderer.invoke('update-check'),

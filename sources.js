@@ -553,6 +553,27 @@ async function tefas(code, months) {
   return { rows: dedupe(rows), name: lastR.fonUnvan || '', rank: lastR.kategoriDerece ? { k: +lastR.kategoriDerece, n: +lastR.kategoriFonSay || null, d: String(lastR.tarih || '').slice(0, 10) } : null };
 }
 
+// TEFAS fon künyesi: büyüklük, yatırımcı sayısı, pay adedi, pazar payı, valör, işlem saatleri, risk
+async function tefasInfo(code) {
+  const H = { 'Content-Type': 'application/json', Accept: '*/*', Origin: 'https://www.tefas.gov.tr' }, b = JSON.stringify({ fonKodu: String(code).toUpperCase(), dil: 'TR' });
+  const [i, p] = await Promise.all([getJSON('https://www.tefas.gov.tr/api/funds/fonBilgiGetir', { method: 'POST', headers: H, body: b }), getJSON('https://www.tefas.gov.tr/api/funds/fonProfilBilgiGetir', { method: 'POST', headers: H, body: b }).catch(() => null)]);
+  const x = (i && i.resultList && i.resultList[0]) || {}, y = (p && p.resultList && p.resultList[0]) || {};
+  if (!x.fonKodu) return null;
+  return { at: new Date().toISOString(), px: +x.sonFiyat || null, g1: x.gunlukGetiri != null ? +x.gunlukGetiri / 100 : null, pay: +x.payAdet || null, size: +x.portBuyukluk || null, inv: +x.yatirimciSayi || null, share: x.pazarPayi != null ? +x.pazarPayi : null, cat: x.fonKategori || null, rk: +x.kategoriDerece || null, rn: +x.kategoriFonSay || null,
+    risk: +y.riskDegeri || null, vAl: y.fonSatisValor ?? null, vSat: y.fonGeriAlisValor ?? null, saat: y.basIsSaat && y.sonIsSaat ? `${y.basIsSaat}–${y.sonIsSaat}` : null, kap: y.kapLink || null, isin: y.isinKodu || null, durum: y.tefasDurum || null, gK: y.girisKomisyonu ?? null, cK: y.cikisKomisyonu ?? null };
+}
+// Fon içindeki hisselerin son işlem günü hareketi (Yahoo spark; toplu)
+async function liveMoves(syms) {
+  const out = {}, L = [...new Set(syms.filter(Boolean))];
+  for (let i = 0; i < L.length; i += 20) {
+    const part = L.slice(i, i + 20);
+    const j = await getJSON(`https://query2.finance.yahoo.com/v8/finance/spark?symbols=${part.map(encodeURIComponent).join(',')}&range=5d&interval=1d`);
+    for (const [k, v] of Object.entries(j || {})) { const c = (v && v.close || []).filter(x => x != null), t = v && v.timestamp || []; if (c.length >= 2) out[k] = { r: c[c.length - 1] / c[c.length - 2] - 1, c: c[c.length - 1], d: t.length ? new Date(t[t.length - 1] * 1000).toISOString().slice(0, 10) : null }; }
+    await sleep(200);
+  }
+  return out;
+}
+
 /* ---------- Mali tablolar (İş Yatırım MaliTablo, kaynak: KAP finansal raporları) ---------- */
 const FINMAP = {
   rev: ['3C'], gp: ['3D'], op: ['3DF'], ni: ['3Z'], ca: ['1A'], inv: ['1AF'], cash: ['1AA'], ta: ['1BL'],
@@ -655,6 +676,10 @@ async function refreshAll(data, progress, only) {
         const have = a.px && a.px.length > 30 ? a.px[a.px.length - 1][0] : null;
         const months = have ? Math.ceil((now - Date.parse(have)) / (30 * 864e5)) + 1 : 60;
         const r = await tefas(a.src || a.sym, months); rows = r.rows; if (!a.name && r.name) patch.name = r.name; if (r.rank) patch.rank = r.rank;
+        // Fon künyesi ve günlük anlık görüntü (yatırımcı sayısı, büyüklük, pay adedi): günde bir
+        if (/^[A-Z0-9]{3}$/.test(a.src || a.sym) && (want || !a.tf || now - Date.parse(a.tf.at) > 18 * 3600e3)) {
+          try { const inf = await tefasInfo(a.src || a.sym); if (inf) { patch.tf = inf; const d = rows.length ? rows[rows.length - 1][0] : new Date().toISOString().slice(0, 10); const H = (a.tfh || []).filter(x => x.d !== d); H.push({ d, inv: inf.inv, size: inf.size, pay: inf.pay, px: inf.px }); patch.tfh = H.sort((p, q) => p.d.localeCompare(q.d)).slice(-180); } } catch (e) { }
+        }
       }
       if (rows && rows.length) {
         const px = mergePx(a.px, rows), l = px[px.length - 1];
@@ -764,4 +789,4 @@ async function refreshAll(data, progress, only) {
   return { patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap };
 }
 
-module.exports = { refreshAll, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };
+module.exports = { refreshAll, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };

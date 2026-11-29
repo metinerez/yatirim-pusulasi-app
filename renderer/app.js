@@ -865,11 +865,11 @@ function rAnaliz() {
   { const t = a?.type; $('#aBack').href = '#' + (CLS_HASH[t] || 'ana'); $('#aBack').textContent = '← ' + (CLS_AD[t] || 'Ana sayfa'); document.querySelectorAll('#nav a').forEach(x => x.classList.toggle('on', x.dataset.t === CLS_HASH[t])); }
   if (!a) { body.innerHTML = `<div class="empty">Henüz varlık yok. <a href="#veri">Excel yükle</a> ya da <a href="#fonlar">işlem ekle</a>.</div>`; return; }
   const s = sig(a), t = s.comb?.t;
-  if (!t) { body.innerHTML = `<div class="empty">${esc(a.sym)} için ${a.px?.length || 0} günlük fiyat var; teknik analiz için en az 30 gün gerekli. <a href="#veri">Fiyat geçmişi ekle</a>.</div>${a.type === 'fon' ? '<div style="margin-top:22px">' + fundHoldCard(a) + '</div>' : ''}${insightGrid(a)}`; return; }
+  if (!t) { body.innerHTML = `<div class="empty">${esc(a.sym)} için ${a.px?.length || 0} günlük fiyat var; teknik analiz için en az 30 gün gerekli. <a href="#veri">Fiyat geçmişi ekle</a>.</div>${a.type === 'fon' ? '<div style="margin-top:22px">' + fundDailyCard(a) + fundHoldCard(a) + '</div>' : ''}${insightGrid(a)}`; if (a.type === 'fon') fundLiveFill(a); return; }
   const comb = s.comb, f = comb.f, st = s.st || {}, tx = Object.values(S.txns).filter(x => x.sym === a.sym);
   const pos = C.positions(tx)[0];
   const real = st.cagr != null && infl() ? (1 + st.cagr) / (1 + infl()) - 1 : null;
-  body.innerHTML = `${a.type === 'fon' ? fundHoldCard(a) : ''}
+  body.innerHTML = `${a.type === 'fon' ? fundDailyCard(a) + fundHoldCard(a) : ''}
   <div class="grid g3">
     <div class="card"><span class="sm mut">${esc(a.sym)} · ${dtr(t.date)} kapanışı ${esc(fp(t.last))}</span>
       <div class="row" style="margin:8px 0 14px;gap:14px"><span class="big">${comb.label}</span><span class="sm mut">skor ${comb.score > 0 ? '+' : ''}${comb.score} / 100</span></div>
@@ -912,6 +912,7 @@ function rAnaliz() {
       ${t.sup.map(x => `<span class="up">Destek</span><span>${esc(fp(x.v))} <span class="xs mut">${fpct(x.v / t.last - 1)}</span></span>`).join('')}
     </div><p class="xs mut" style="margin:10px 0 0">${(a.px || []).length} günlük veri, ${dtr(a.px[0][0])} – ${dtr(t.date)}. ${S.settings.rf ? `Risksiz faiz %${esc(S.settings.rf)}.` : 'Sharpe için risksiz faizi Ayarlar\'dan gir.'}</p></div>
   </div>${insightGrid(a)}`;
+  if (a.type === 'fon') fundLiveFill(a);
   drawPrice($('#fP'), a, t, tx); drawSub($('#fR svg'), a, t, 'rsi'); drawSub($('#fM svg'), a, t, 'macd');
 }
 $('#aSel').addEventListener('change', e => { selA = e.target.value; render(); });
@@ -1408,6 +1409,52 @@ function rAudit() {
   box.innerHTML = `${pat.length ? `<h4 style="margin:0 0 6px">Öne çıkan kalıplar</h4><ul class="why">${pat.map(x => `<li>${x}</li>`).join('')}</ul>` : `<p class="sm mut" style="margin-top:0">Kalıp aramak için en az 30 günlük 4 alım gerekiyor.</p>`}
     <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Alım</th><th class="n">Tutar → bugün</th><th class="n">Getiri</th><th class="n">TÜFE</th><th>En iyi alternatif</th><th>Gerekçe ve beklenti</th></tr></thead><tbody>${buys.slice(0, 20).map(b => `<tr><td><b>${esc(b.t.sym)}</b><br><span class="xs mut">${dtr(b.t.d)}${b.chase ? ' · <span class="dn">yükselişten sonra</span>' : ''}</span></td><td class="n">${fm(b.amt)}<br><span class="xs">${fm(b.val)}</span></td><td class="n ${cls(b.ret)}"><b>${fpct(b.ret)}</b></td><td class="n">${b.cpi != null ? `<span class="${b.ret >= b.cpi ? 'up' : 'dn'}">${fpct(b.cpi)}</span>` : '—'}</td><td class="sm">${b.best ? `${esc(b.best.k)} ${fpct(b.best.r)}<br><span class="xs ${cls(b.ret - b.best.r)}">${b.ret >= b.best.r ? 'önündesin' : fmt(Math.abs(b.ret - b.best.r) * 100, 1) + ' puan geride'}</span>` : '—'}</td><td class="sm" style="min-width:220px">${b.t.note ? `<span class="mut">Neden:</span> ${esc(b.t.note)}` : '<span class="mut">gerekçe yazılmamış</span>'}${b.t.exit ? `<br><span class="mut">Çıkış:</span> ${esc(b.t.exit)}` : ''}${b.rev ? '<br><span class="dn xs">gözden geçirme tarihi geldi</span>' : ''}</td></tr>`).join('')}</tbody></table></div>
     <p class="xs mut" style="margin:8px 0 0">Getiri, o alımda aldığın adetlerin bugünkü değeriyle hesaplanır (sonradan satsan bile). Alternatifler aynı tutarın aynı gün o varlığa yatırılmasıdır. "Beklentin neden gerçekleşmedi" sorusunu gerekçeni okuyarak yorumlayan yapay zekâ değerlendirmesi ileride eklenecek.</p>`;
+}
+
+/* ---- Fon detayı: günlük hareketler, künye, içerikten tahmini günlük hareket ---- */
+const fbn = v => v == null ? '—' : v >= 1e9 ? fmt(v / 1e9, 2) + ' mlr TL' : v >= 1e6 ? fmt(v / 1e6, 1) + ' mn TL' : fm(v);
+function fundDailyCard(a) {
+  const px = (a.px || []).map(r => [r[0], r[4]]).filter(r => r[1] > 0); if (px.length < 2 && !a.tf) return '';
+  const tf = a.tf || {}, H = a.tfh || [], fr = fonRows().find(r => r.kod === a.sym);
+  const L = px.slice(-16), rows = []; for (let i = L.length - 1; i > 0; i--) rows.push({ d: L[i][0], p: L[i][1], r: L[i][1] / L[i - 1][1] - 1 });
+  const last = rows[0], ago = n => { const t = px[px.length - 1 - n]; return t ? px[px.length - 1][1] / t[1] - 1 : null; };
+  const hBy = Object.fromEntries(H.map(x => [x.d, x]));
+  const old30 = H.find(x => dayDiff(x.d, H[H.length - 1]?.d || today()) <= 31) || null, cur = H[H.length - 1];
+  const invCh = old30 && cur && old30 !== cur && old30.inv ? cur.inv - old30.inv : null;
+  const flow = old30 && cur && old30 !== cur && old30.pay && cur.pay && cur.px ? (cur.pay - old30.pay) * cur.px : null;
+  const up = rows.filter(r => r.r > 0).length, mx = Math.max(...rows.map(r => Math.abs(r.r)), .001);
+  const k = (l, v, sub) => `<div><span class="xs mut">${l}</span><b>${v}</b>${sub ? `<span class="xs mut">${sub}</span>` : ''}</div>`;
+  return `<div class="card" style="margin-bottom:22px" id="fonGunluk"><div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><h3 style="margin:0">Günlük hareketler ve fon künyesi</h3><span class="xs mut">TEFAS${tf.at ? ' · ' + new Date(tf.at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : ''}</span></div>
+    <div class="rpk" style="margin-top:12px">
+      ${k('Son fiyat', last ? fmt(last.p, 6) : (tf.px ? fmt(tf.px, 6) : '—'), last ? `${dtr(last.d)} · <span class="${cls(last.r)}">${fpct(last.r)}</span>` : '')}
+      ${k('1 hafta · 1 ay', `<span class="${cls(ago(5))}">${fpct(ago(5))}</span> · <span class="${cls(ago(21))}">${fpct(ago(21))}</span>`, fr ? `yıl başı ${fpct(fr.gyb != null ? fr.gyb / 100 : null)} · 1 yıl ${fpct(fr.g1y != null ? fr.g1y / 100 : null)}` : '')}
+      ${k('Fon büyüklüğü', fbn(tf.size), tf.share != null ? `pazar payı %${fmt(tf.share, 2)}` : '')}
+      ${k('Yatırımcı sayısı', tf.inv ? fmt(tf.inv, 0) : '—', invCh != null ? `<span class="${cls(invCh)}">${invCh >= 0 ? '+' : '−'}${fmt(Math.abs(invCh), 0)}</span> (${dtr(old30.d)}'den beri)` : 'değişim birkaç gün sonra görünür')}
+      ${flow != null ? k('Net para girişi', `<span class="${cls(flow)}">${fbn(flow)}</span>`, `${dtr(old30.d)}'den beri, pay adedi değişimine göre`) : ''}
+      ${k('Kategori sırası', tf.rk ? `${tf.rk} / ${tf.rn}` : (a.rank ? `${a.rank.k} / ${a.rank.n}` : '—'), esc(tf.cat || ''))}
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div><h4 style="margin:0 0 6px">Son ${rows.length} işlem günü <span class="xs mut">(${up} gün artı)</span></h4><table class="sm"><tbody>${rows.map(r => `<tr><td>${dtr(r.d)}</td><td class="n">${fmt(r.p, 6)}</td><td style="width:40%"><div style="display:flex;${r.r < 0 ? 'justify-content:flex-end;' : ''}width:50%;${r.r >= 0 ? 'margin-left:50%' : ''}"><i style="display:block;height:8px;border-radius:3px;width:${Math.abs(r.r) / mx * 100}%;background:var(${r.r >= 0 ? '--up' : '--dn'})"></i></div></td><td class="n ${cls(r.r)}">${fpct(r.r)}</td>${hBy[r.d]?.inv ? `<td class="n xs mut">${fmt(hBy[r.d].inv, 0)} kişi</td>` : '<td></td>'}</tr>`).join('')}</tbody></table></div>
+      <div><h4 style="margin:0 0 6px">İçindeki hisselere göre tahmini hareket</h4><div id="fLive" class="sm mut">${C.latestHold(a) ? (DESK ? 'Hesaplanıyor…' : 'Masaüstü uygulamasında hesaplanır.') : 'Fon içeriği gelince hesaplanır.'}</div>
+        <h4 style="margin:18px 0 6px">Alım-satım bilgileri</h4><div class="lv">${tf.vAl != null ? `<span>Alımda fiyat / valör</span><span>T+${tf.vAl} <span class="xs mut">(talimattan ${tf.vAl} iş günü sonra pay hesabında)</span></span>` : ''}${tf.vSat != null ? `<span>Satışta para hesapta</span><span>T+${tf.vSat}</span>` : ''}${tf.saat ? `<span>TEFAS işlem saatleri</span><span>${esc(tf.saat)}</span>` : ''}${tf.risk ? `<span>Risk değeri</span><span>${tf.risk} / 7</span>` : ''}${tf.gK || tf.cK ? `<span>Giriş / çıkış komisyonu</span><span>${esc(String(tf.gK ?? '—'))} / ${esc(String(tf.cK ?? '—'))}</span>` : ''}${tf.kap ? `<span>Fon belgeleri</span><span><a href="${esc(tf.kap)}" target="_blank" rel="noopener">KAP fon sayfası</a></span>` : ''}</div></div>
+    </div>
+    <p class="xs mut" style="margin:10px 0 0">Yatırımcı sayısı ve büyüklük TEFAS'tan günde bir kaydedilir; geçmişleri uygulama kullandıkça birikir.</p></div>`;
+}
+async function fundLiveFill(a) {
+  const box = $('#fLive'), h = C.latestHold(a); if (!box || !h || !DESK) return;
+  const lt1 = C.lookThrough([{ sym: a.sym, value: 1 }], S.assets), rows = lt1.rows.filter(r => /^Hisse/.test(r.cat)).slice(0, 40);
+  const map = rows.map(r => { const s = secOf(r); let y = null; if (s.tr) { const k = r.key; y = (/^TRA/.test(k) ? (S.radar?.rows?.[k.slice(3, 8)] ? k.slice(3, 8) : k.slice(3, 7)) : k) + '.IS'; } else { const m = S.secmap?.map?.[r.key]; y = m?.s || (S.assets[r.key]?.mkt === 'US' ? (S.assets[r.key].src || r.key) : null); } return { r, y, fx: !s.tr }; }).filter(x => x.y);
+  if (!map.length) { box.textContent = 'İçerikteki hisseler için piyasa sembolü bulunamadı.'; return; }
+  let mv; try { mv = await window.pusula.liveMoves([...map.map(x => x.y), 'USDTRY=X']); } catch (e) { box.textContent = 'Piyasa verisi alınamadı.'; return; }
+  if (selA !== a.sym || !$('#fLive')) return;
+  const fx = mv['USDTRY=X']?.r || 0; let est = 0, cov = 0; const con = [];
+  for (const x of map) { const m = mv[x.y]; if (!m) continue; const rr = x.fx ? (1 + m.r) * (1 + fx) - 1 : m.r; est += x.r.total * rr; cov += x.r.total; con.push({ n: x.r.name, s: x.y, w: x.r.total, r: m.r, c: x.r.total * rr, d: m.d }); }
+  if (!cov) { $('#fLive').textContent = 'Piyasa verisi bulunamadı.'; return; }
+  con.sort((p, q) => Math.abs(q.c) - Math.abs(p.c)); const dts = [...new Set(con.map(c => c.d).filter(Boolean))].sort();
+  $('#fLive').classList.remove('mut');
+  $('#fLive').innerHTML = `<p style="margin:0 0 8px;font-size:17px">Tahmini: <b class="${cls(est)}">${fpct(est)}</b> <span class="xs mut">(fonun %${fmt(cov * 100, 0)}'lik hisse kısmından)</span></p>
+    <div class="lv">${con.slice(0, 8).map(c => `<span>${esc(c.n)} <span class="xs mut">%${fmt(c.w * 100, 1)}</span></span><span><span class="${cls(c.r)}">${fpct(c.r)}</span> <span class="xs mut">→ ${c.c >= 0 ? '+' : '−'}${fmt(Math.abs(c.c) * 100, 2)} puan</span></span>`).join('')}</div>
+    <p class="xs mut" style="margin:8px 0 0">İçindeki hisselerin son işlem günü kapanışlarına${fx ? ` ve dolar/TL değişimine (${fpct(fx)})` : ''} göre kaba tahmin (${dts.length ? dts.map(dtr).join(', ') : ''}). Fonun resmi fiyatı TEFAS'ta ertesi gün açıklanır; yabancı hisse fonlarında fiyat genellikle bir önceki günün kapanışlarıyla hesaplanır, nakit ve diğer kalemler dahil değildir.</p>`;
 }
 
 /* ---------------- Mali tablolar ---------------- */

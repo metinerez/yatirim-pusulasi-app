@@ -123,6 +123,13 @@ ipcMain.handle('detail', async (e, index) => {
   if (detCache.has(index)) return detCache.get(index);
   const d = await sources.kapDetail(index); detCache.set(index, d); return d;
 });
+// Fon içindeki hisselerin son günlük hareketi (fon detayında tahmini günlük hareket için)
+const liveCache = new Map();
+ipcMain.handle('live-moves', async (e, syms) => {
+  if (!Array.isArray(syms)) return {}; syms = syms.filter(x => typeof x === 'string' && /^[A-Za-z0-9.^=\-]{1,20}$/.test(x)).slice(0, 80);
+  const key = syms.slice().sort().join(','), c = liveCache.get(key); if (c && Date.now() - c.t < 10 * 60e3) return c.v;
+  const v = await sources.liveMoves(syms); liveCache.set(key, { t: Date.now(), v }); return v;
+});
 // Genel güvenlik: hiçbir pencere uzak sayfaya gitmesin, yeni pencere açmasın, izin (kamera, konum…) istemesin
 app.on('web-contents-created', (e, wc) => {
   wc.on('will-attach-webview', ev => ev.preventDefault());
@@ -242,7 +249,9 @@ async function selftest() {
     result.macro = data.macro && data.macro.main ? { ufe: Object.keys(data.macro.main.ufe || {}).length, pka: data.macro.main.pka, cpi: Object.keys((data.settings.cpi || {}).m || {}).length } : null;
     result.fonlar = data.fonlar && data.fonlar.main ? data.fonlar.main.rows.length : null;
     // Fon içeriği (fon detayı), sektör, senaryo, karar karnesi
-    await win.webContents.executeJavaScript("location.hash='analiz'; scrollTo(0,0); setTimeout(()=>{const s=document.querySelector('#aSel'); s.value='AFT'; s.dispatchEvent(new Event('change'));},300)"); await wait(2500); await shot('23-fon-icerik');
+    await win.webContents.executeJavaScript("location.hash='analiz'; scrollTo(0,0); setTimeout(()=>{const s=document.querySelector('#aSel'); s.value='AFT'; s.dispatchEvent(new Event('change'));},300)"); await wait(6000); await shot('23-fon-gunluk');
+    result.fonGunluk = await win.webContents.executeJavaScript("document.querySelector('#fonGunluk')?.innerText.slice(0,1500)||null");
+    await win.webContents.executeJavaScript("document.querySelector('#fonIcerik')?.scrollIntoView()"); await wait(800); await shot('23-fon-icerik');
     await win.webContents.executeJavaScript("location.hash='dolayli'"); await wait(2000); await win.webContents.executeJavaScript("[...document.querySelectorAll('#dBody h3')].find(h=>h.textContent.startsWith('Sektör'))?.scrollIntoView()"); await wait(800); await shot('24-sektor');
     await win.webContents.executeJavaScript("location.hash='plan'"); await wait(2000); await win.webContents.executeJavaScript("document.querySelector('#scnBox')?.closest('.card')?.scrollIntoView()"); await wait(800); await shot('25-senaryo');
     await win.webContents.executeJavaScript("document.querySelector('#auBox')?.closest('.card')?.scrollIntoView()"); await wait(800); await shot('26-karne');
