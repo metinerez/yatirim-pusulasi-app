@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f6f5c">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'">
+<title>Yatırım Pusulası</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ef,#14171a);--card:light-dark(#fffdf8,#1d2125);--soft:light-dark(#efece4,#262b30);--ink:light-dark(#22262a,#e6e3dc);--mut:light-dark(#6b6f73,#9aa0a5);--line:light-dark(#e3dfd5,#30363c);--up:light-dark(#1f7a4d,#5cc28c);--dn:light-dark(#b23b3b,#ef7d7d);--acc:light-dark(#1f6f5c,#5bbfa4)}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+header h1{font-size:17px;margin:0;flex:1}header small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+main{padding:14px 14px calc(84px + env(safe-area-inset-bottom))}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;border:0;background:none;color:var(--mut);font:600 12px system-ui;padding:10px 4px 12px;min-height:56px}nav button.on{color:var(--acc)}nav button span{display:block;font-size:19px;line-height:1.2}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 10px}h3{font-size:14px;margin:14px 0 6px;color:var(--mut)}
+.big{font-size:28px;font-weight:700;letter-spacing:-.5px}.up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut)}.xs{font-size:12px}.sm{font-size:13.5px}
+.kp{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kp>div{background:var(--soft);border-radius:10px;padding:10px 12px}.kp b{display:block;font-size:17px}
+.row{display:flex;align-items:center;gap:10px}.sp{justify-content:space-between}
+.li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}.li:last-child{border-bottom:0}
+.li .l{min-width:0}.li .l b{display:block}.li .l span{display:block;color:var(--mut);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58vw}.li .r{text-align:right;white-space:nowrap}
+.tap{cursor:pointer}.tap:active{background:var(--soft)}
+.bar{display:grid;grid-template-columns:minmax(0,1.3fr) 2fr 52px;gap:8px;align-items:center;font-size:13px;margin:5px 0}.bar i{display:block;height:8px;border-radius:4px;background:var(--acc)}.bar>div{background:var(--soft);border-radius:4px}.bar span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar span:last-child{text-align:right}
+table{width:100%;border-collapse:collapse;font-size:13px}td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}td.n{text-align:right;white-space:nowrap}
+button.b{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 14px;font:600 14px system-ui;min-height:44px}button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11.5px;font-weight:700;background:var(--soft)}
+ul{margin:0;padding-left:18px}li{margin-bottom:6px}
+.back{border:0;background:none;color:var(--acc);font:600 15px system-ui;padding:6px 0 12px}
+.empty{text-align:center;padding:30px 10px}.empty p{color:var(--mut)}
+a{color:var(--acc)}
+.warn{background:light-dark(#fff3d6,#3a3220);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px}
+</style>
+</head>
+<body>
+<header><h1>Yatırım Pusulası<small id="at">telefon görünümü</small></h1><button class="b" id="pick" type="button">Yenile</button><input type="file" id="file" accept="application/json,.json" hidden></header>
+<main id="main"></main>
+<nav id="nav" hidden>
+  <button data-t="ozet" class="on"><span>◎</span>Özet</button>
+  <button data-t="fon"><span>▤</span>Fonlar</button>
+  <button data-t="var"><span>≡</span>Varlıklar</button>
+  <button data-t="tak"><span>◷</span>Takvim</button>
+</nav>
+<script>
+'use strict';
+const KEY = 'pusula-mobil-v1';
+let D = null, tab = 'ozet', fsel = null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const tl = v => v == null ? '—' : (v < 0 ? '−' : '') + '₺' + nf(Math.abs(v));
+const pc = (v, d = 1) => v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + '%' + nf(Math.abs(v * 100), d);
+const cl = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
+const dt = s => s ? String(s).slice(0, 10).split('-').reverse().join('.') : '';
+const big = v => v == null ? '—' : v >= 1e9 ? nf(v / 1e9, 2) + ' mlr TL' : v >= 1e6 ? nf(v / 1e6, 1) + ' mn TL' : tl(v);
+const bars = L => L.map(([k, w]) => `<div class="bar"><span>${esc(k)}</span><div><i style="width:${Math.max(1, Math.min(100, w * 100)).toFixed(1)}%"></i></div><span>%${nf(w * 100, 1)}</span></div>`).join('');
+
+function load() { try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j && j.v === 1) D = j; } catch (e) { } }
+function save(j) { try { localStorage.setItem(KEY, JSON.stringify(j)); } catch (e) { } }
+$('#pick').onclick = () => $('#file').click();
+$('#file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const j = JSON.parse(await f.text()); if (!j || j.v !== 1 || !j.sum) throw new Error('Bu dosya pusula-mobil.json değil.'); D = j; save(j); fsel = null; render(); }
+  catch (err) { alert('Dosya okunamadı: ' + (err.message || err)); }
+  e.target.value = '';
+};
+document.addEventListener('click', e => {
+  const t = e.target.closest('nav button'); if (t) { tab = t.dataset.t; fsel = null; render(); scrollTo(0, 0); return; }
+  const f = e.target.closest('[data-f]'); if (f) { tab = 'fon'; fsel = f.dataset.f; render(); scrollTo(0, 0); return; }
+  if (e.target.closest('.back')) { fsel = null; render(); }
+});
+
+function render() {
+  const m = $('#main');
+  if (!D) {
+    $('#nav').hidden = true; $('#at').textContent = 'telefon görünümü';
+    m.innerHTML = `<div class="empty"><img src="icon.png" alt="" width="72" height="72"><h2 style="margin-top:12px">Verini aç</h2>
+      <p>Bilgisayardaki Yatırım Pusulası, seçtiğin bulut klasörüne <b>YatirimPusulasi/pusula-mobil.json</b> dosyasını yazar.</p>
+      <p>Aşağıdaki düğmeye bas, açılan ekranda <b>Drive</b>'ı seç ve bu dosyayı göster. Veri yalnız bu telefonda tutulur; hiçbir sunucuya gönderilmez.</p>
+      <button class="b p" type="button" onclick="document.getElementById('file').click()">Dosyayı seç</button>
+      <p class="xs" style="margin-top:22px">İpucu: Chrome menüsünden "Ana ekrana ekle" ile uygulama gibi açabilirsin.</p></div>`;
+    return;
+  }
+  $('#nav').hidden = false;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  const age = (Date.now() - Date.parse(D.at)) / 36e5;
+  $('#at').textContent = 'veri ' + new Date(D.at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+  const stale = age > 30 ? `<div class="warn">Bu veri ${nf(age / 24, 0)} gün önce kaydedilmiş. Bilgisayarda program açılınca dosya güncellenir; sonra "Yenile" ile yeniden seç.</div>` : '';
+  m.innerHTML = stale + ({ ozet, fon: () => fsel ? fonDetay(fsel) : fonList(), var: varlik, tak: takvim })[tab]();
+}
+
+function ozet() {
+  const s = D.sum, u = s.u, tot = D.cls.reduce((a, c) => a + c.v, 0) || 1;
+  const me = D.bench.find(r => r[4]), best = D.bench.filter(r => !r[4] && r[2] != null && !/Enflasyon/.test(r[0])).sort((a, b) => b[1] - a[1])[0], inf = D.bench.find(r => /Enflasyon/.test(r[0]));
+  return `<div class="card"><div class="mut sm">Portföy değeri</div><div class="big">${tl(s.v)}</div>
+      <div class="sm">${s.day ? `Günlük <b class="${cl(s.day)}">${tl(s.day)}</b> · ` : ''}Kâr/zarar <b class="${cl(u)}">${tl(u)}</b> <span class="${cl(u)}">${s.c ? pc(u / s.c) : ''}</span></div></div>
+    ${D.dikkat.length ? `<div class="card"><h2>Dikkat</h2><ul class="sm">${D.dikkat.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+    <div class="card"><h2>Varlık sınıfları</h2>${D.cls.map(c => `<div class="li"><div class="l"><b>${esc(c.ad)}</b><span>%${nf(c.v / tot * 100, 1)}</span></div><div class="r">${tl(c.v)}<div class="xs ${cl(c.v - c.c)}">${pc(c.c ? c.v / c.c - 1 : null)}</div></div></div>`).join('')}</div>
+    ${me && best ? `<div class="card"><h2>Fırsat maliyeti</h2><p class="sm" style="margin:0 0 8px">Portföyün toplam <b class="${cl(me[2])}">${pc(me[2])}</b>. Aynı parayla aynı günlerde <b>${esc(best[0])}</b> alsaydın <b>${pc(best[2])}</b> olurdu${me[1] >= best[1] ? ' — <span class="up">önündesin</span>' : ` — <span class="dn">${nf(Math.abs(best[2] - me[2]) * 100, 1)} puan geridesin</span>`}.${inf ? ` Enflasyon: ${pc(inf[2])}.` : ''}</p>
+      ${D.bench.map(r => `<div class="li"><div class="l"><b style="font-weight:${r[4] ? 700 : 500}">${esc(r[0])}</b></div><div class="r ${cl(r[2])}">${pc(r[2])}</div></div>`).join('')}</div>` : ''}
+    ${D.lt.sec.length ? `<div class="card"><h2>Sektör ve tema (fon içleri dahil)</h2>${D.lt.th.length ? `<p class="sm" style="margin-top:0">${D.lt.th.map(([k, v]) => `${esc(k)} <b>%${nf(v * 100, 1)}</b>`).join(' · ')}</p>` : ''}${bars(D.lt.sec)}</div>` : ''}
+    <div class="card"><h2>En büyük gerçek maruziyetler</h2>${D.lt.top.slice(0, 12).map(([n, v, w]) => `<div class="li"><div class="l"><b>${esc(n)}</b></div><div class="r">%${nf(w * 100, 1)}<div class="xs mut">${tl(v)}</div></div></div>`).join('')}</div>
+    ${D.lt.cc.length ? `<div class="card"><h2>Ülke</h2>${bars(D.lt.cc)}</div>` : ''}
+    ${D.pka ? `<p class="xs mut">TCMB piyasa katılımcıları anketi (${esc(D.pka.ay || '')}): 12 ay sonrası enflasyon %${nf(D.pka.tufe12, 1)}, dolar ${nf(D.pka.usd12, 2)} TL. Son 12 ay TÜFE ${pc(D.cpi12)}.</p>` : ''}`;
+}
+function fonList() {
+  const L = D.pos.filter(p => p.t === 'fon');
+  if (!L.length) return '<div class="card mut">Portföyünde fon yok.</div>';
+  return `<div class="card"><h2>Fonların</h2>${L.map(p => { const f = D.funds[p.s] || {}; return `<div class="li tap" data-f="${esc(p.s)}"><div class="l"><b>${esc(p.s)}</b><span>${esc(f.n || p.n)}</span></div><div class="r">${tl(p.v)}<div class="xs"><span class="${cl(p.d)}">${pc(p.d, 2)}</span>${f.est ? ` · tahmin <span class="${cl(f.est.e ?? f.est.c)}">${pc(f.est.e ?? f.est.c, 1)}</span>` : ''}</div></div></div>`; }).join('')}</div><p class="xs mut">Ayrıntı için bir fona dokun.</p>`;
+}
+function fonDetay(k) {
+  const p = D.pos.find(x => x.s === k) || {}, f = D.funds[k] || {}, t = f.tf || {}, g = f.g || {};
+  const e = f.est, ev = e ? (e.e ?? e.c) : null;
+  return `<button class="back" type="button">‹ Fonlar</button>
+    <div class="card"><div class="row sp"><div><b style="font-size:19px">${esc(k)}</b><div class="xs mut">${esc(f.n || '')}</div></div>${t.risk ? `<span class="tag">risk ${t.risk}/7</span>` : ''}</div>
+      <div class="kp" style="margin-top:12px">
+        <div><span class="xs mut">Senin payın</span><b>${tl(p.v)}</b><span class="xs ${cl(p.u)}">${tl(p.u)}</span></div>
+        <div><span class="xs mut">Son gün</span><b class="${cl(p.d)}">${pc(p.d, 2)}</b><span class="xs mut">${dt(p.ld)}</span></div>
+        ${ev != null ? `<div><span class="xs mut">Sonraki fiyata tahmin</span><b class="${cl(ev)}">${pc(ev, 1)}</b><span class="xs mut">${dt(e.t)} · içindeki hisselere göre</span></div>` : ''}
+        <div><span class="xs mut">1 ay · yıl başı</span><b><span class="${cl(g.g1a)}">${pc(g.g1a != null ? g.g1a / 100 : null)}</span></b><span class="xs ${cl(g.gyb)}">YB ${pc(g.gyb != null ? g.gyb / 100 : null)} · 1Y ${pc(g.g1y != null ? g.g1y / 100 : null)}</span></div>
+        <div><span class="xs mut">Fon büyüklüğü</span><b>${big(t.size)}</b><span class="xs mut">${t.inv ? nf(t.inv) + ' yatırımcı' : ''}</span></div>
+        <div><span class="xs mut">Kategori sırası</span><b>${t.rk ? t.rk + ' / ' + t.rn : '—'}</b><span class="xs mut">${esc(t.cat || '')}</span></div>
+      </div></div>
+    ${f.rows && f.rows.length ? `<div class="card"><h2>Son ${f.rows.length} işlem günü</h2><table>${f.rows.map(r => `<tr><td>${dt(r[0])}</td><td class="n">${nf(r[1], 6)}</td><td class="n ${cl(r[2])}">${pc(r[2], 2)}</td></tr>`).join('')}</table></div>` : ''}
+    ${f.h ? `<div class="card"><h2>İçinde ne var? <span class="xs mut">KAP · ${dt(f.hd)}</span></h2><table>${f.h.map((r, i) => `<tr><td class="xs mut">${i + 1}</td><td><b>${esc(r[0])}</b><div class="xs mut">${esc(r[2] || '')}</div></td><td class="n"><b>%${nf(r[1] * 100, 2)}</b>${p.v ? `<div class="xs mut">${tl(p.v * r[1])}</div>` : ''}${r[3] === 'yeni' ? '<div class="xs up">yeni</div>' : r[3] != null ? `<div class="xs ${cl(r[3])}">${r[3] > 0 ? '+' : '−'}${nf(Math.abs(r[3]) * 100, 1)} puan</div>` : ''}</td></tr>`).join('')}</table></div>
+      ${f.sec && f.sec.length ? `<div class="card"><h2>Sektör</h2>${bars(f.sec)}</div>` : ''}${f.cc && f.cc.length ? `<div class="card"><h2>Ülke</h2>${bars(f.cc)}</div>` : ''}` : '<div class="card mut sm">Bu fonun KAP portföy raporu henüz çekilmemiş.</div>'}`;
+}
+function varlik() {
+  const T = { fon: 'Fon', hisse: 'Hisse', emtia: 'Emtia', coin: 'Kripto' };
+  return `<div class="card"><h2>Pozisyonlar</h2>${D.pos.map(p => `<div class="li${p.t === 'fon' ? ' tap' : ''}"${p.t === 'fon' ? ` data-f="${esc(p.s)}"` : ''}><div class="l"><b>${esc(p.s)} <span class="tag">${T[p.t] || esc(p.t)}</span>${p.sg ? ` <span class="tag ${/AL/.test(p.sg) ? 'up' : /SAT/.test(p.sg) ? 'dn' : ''}">${esc(p.sg)}</span>` : ''}</b><span>${esc(p.n)}</span></div><div class="r">${tl(p.v)}<div class="xs"><span class="${cl(p.d)}">${pc(p.d, 2)}</span> · <span class="${cl(p.u)}">${tl(p.u)}</span></div></div></div>`).join('')}</div>
+    <p class="xs mut">Sinyaller kurallara dayalı göstergelerdir; yatırım tavsiyesi değildir.</p>`;
+}
+function takvim() {
+  return `<div class="card"><h2>Yaklaşan olaylar</h2>${D.up.length ? D.up.map(([d, s, t]) => `<div class="li"><div class="l"><b>${esc(s)}</b><span>${esc(t)}</span></div><div class="r sm">${dt(d)}</div></div>`).join('') : '<p class="sm mut">Yaklaşan olay yok.</p>'}</div>
+    <div class="card"><h2>Son KAP bildirimleri</h2>${D.news.length ? D.news.map(([d, s, t, u]) => `<div class="li"><div class="l" style="min-width:0"><b>${esc(s)}</b><span style="white-space:normal;max-width:none">${u && /^https:\/\//.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t)}</span></div><div class="r xs mut">${dt(d)}</div></div>`).join('') : '<p class="sm mut">Bildirim yok.</p>'}</div>`;
+}
+load(); render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+</script>
+</body>
+</html>

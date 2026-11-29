@@ -456,6 +456,7 @@ function rDikkat() {
   if (+today().slice(8, 10) <= 7 && Object.keys(S.txns).length) items.push(`${AYADI[+prevYm(ymNow()).slice(5) - 1]} ayının raporu hazır. <a href="#rapor">Aylık rapor</a>`);
   try { const up = upcomingAll(); if (up.length) items.push('Yaklaşan: ' + up.slice(0, 5).map(x => `<b>${esc(x.sym)}</b> ${esc(x.t.toLocaleLowerCase('tr-TR'))} ${dtr(x.d)}`).join(' · ') + (up.length > 5 ? ` +${up.length - 5}` : '') + '.'); } catch (e) { }
   try { const r = riskData(); if (r) r.warns.slice(0, 2).forEach(w => items.push(w)); if (r && r.warns.length > 2) items.push(`+${r.warns.length - 2} risk notu daha. <a href="#plan">Plan ve risk</a>`); } catch (e) { }
+  lastDikkat = items; queueMobile();
   $('#dikkat').hidden = !items.length;
   $('#dikkat').innerHTML = items.length ? `<h3 style="margin-top:0">Dikkat</h3><ul style="margin:0;padding-left:20px">${items.map(x => `<li class="sm" style="margin-bottom:6px">${x}</li>`).join('')}</ul>` : '';
 }
@@ -1472,6 +1473,49 @@ async function fundLiveFill(a) {
     ${done.length ? `<h4 style="margin:14px 0 4px">Önceki tahminler ve gerçekleşen</h4><div class="lv">${done.slice().reverse().map(x => `<span>${dtr(x.t)}</span><span>${x.e != null ? `18:00 <span class="${cls(x.e)}">${fpct(x.e)}</span> · ` : ''}${x.c != null ? `kapanış <span class="${cls(x.c)}">${fpct(x.c)}</span> · ` : ''}gerçek <b class="${cls(x.g)}">${fpct(x.g)}</b></span>`).join('')}</div>
       ${aE || aC ? `<p class="xs" style="margin:6px 0 0">${aE ? `18:00 yöntemi: ortalama sapma ${fmt(aE.mae * 100, 2)} puan, yön ${aE.dir}/${aE.n}. ` : ''}${aC ? `Kapanış yöntemi: ortalama sapma ${fmt(aC.mae * 100, 2)} puan, yön ${aC.dir}/${aC.n}.` : ''}${aE && aC ? ` <b>${aE.mae <= aC.mae ? '18:00 yöntemi' : 'Kapanış yöntemi'} bu fonda daha iyi tutuyor.</b>` : ''}</p>` : ''}` : ''}
     <p class="xs mut" style="margin:8px 0 0">Fikir vermesi için kaba bir hesap. Nakit, tahvil ve fon giderleri hesaba girmez; rapor tarihinden bu yana fonun içeriği değişmiş olabilir. Tahminler saklanır ve TEFAS fiyatı gelince karşılaştırılır.</p>`;
+}
+
+/* ================= Telefon için özet dosyası (pusula-mobil.json) ================= */
+var lastDikkat = [];
+const txt = h => { const d = document.createElement('div'); d.innerHTML = String(h || ''); return d.textContent.replace(/\s+/g, ' ').trim(); };
+function buildMobile() {
+  const P = portfolio(), open = P.pos.filter(p => p.qty > 0), td = today();
+  const dayCh = a => { const px = a?.px; if (!px || px.length < 2) return null; return px[px.length - 1][4] / px[px.length - 2][4] - 1; };
+  const pos = open.map(p => { const a = S.assets[p.sym] || {}; const s = a.px ? sig(a) : null; return { s: p.sym, n: a.name || '', t: p.type, q: +p.qty.toFixed(6), v: Math.round(p.value), c: Math.round(p.cost), u: p.unreal != null ? Math.round(p.unreal) : null, d: dayCh(a), ld: a.lastDate || null, sg: s?.comb?.label || null, w: +p.w.toFixed(4) }; }).sort((x, y) => y.v - x.v);
+  const cls = CLASSES.map(k => { const L = pos.filter(p => p.t === k); return { k, ad: CLS_AD[k], v: L.reduce((s, p) => s + p.v, 0), c: L.reduce((s, p) => s + p.c, 0) }; }).filter(x => x.v > 0);
+  let dayV = 0; for (const p of pos) if (p.d != null) dayV += p.v - p.v / (1 + p.d);
+  const funds = {};
+  for (const p of pos.filter(p => p.t === 'fon')) {
+    const a = S.assets[p.s]; if (!a) continue; const h = C.latestHold(a), tf = a.tf || {};
+    const px = (a.px || []).slice(-16).map(r => [r[0], r[4]]), rows = []; for (let i = px.length - 1; i > 0; i--) rows.push([px[i][0], px[i][1], px[i][1] / px[i - 1][1] - 1]);
+    const f = { n: a.name || '', rows, tf: { size: tf.size, inv: tf.inv, share: tf.share, rk: tf.rk, rn: tf.rn, cat: tf.cat, risk: tf.risk }, est: (a.lest || []).slice(-1)[0] || null };
+    const fr = fonRows().find(r => r.kod === p.s); if (fr) f.g = { g1a: fr.g1a, g3a: fr.g3a, gyb: fr.gyb, g1y: fr.g1y, g3y: fr.g3y };
+    if (h) {
+      const lt1 = C.lookThrough([{ sym: a.sym, value: 1 }], S.assets), ch = C.holdChange(a), mv = new Map((ch?.moved || []).map(i => [C.holdKey(i), i.d])), add = new Set((ch?.added || []).map(i => C.holdKey(i)));
+      f.hd = h.date; f.h = lt1.rows.filter(r => r.key !== 'DIGER').slice(0, 30).map(r => { const s = secOf(r); return [r.name, +(r.total).toFixed(5), s.eq ? s.sec + (s.th ? ' · ' + s.th : '') : r.cat, add.has(r.key) ? 'yeni' : mv.has(r.key) ? +mv.get(r.key).toFixed(4) : null]; });
+      const g = sectorAgg(lt1.rows); f.sec = g.sec.slice(0, 8).map(([k, v]) => [k, +(v / g.tot).toFixed(4)]); f.cc = lt1.byCc.slice(0, 6).map(([k, v]) => [k, +(v / lt1.total).toFixed(4)]);
+    }
+    funds[p.s] = f;
+  }
+  const { lt } = lookThroughNow(), g = sectorAgg(lt.rows);
+  const b = benchmarks();
+  return {
+    v: 1, at: new Date().toISOString(), app: S.version || null,
+    sum: { v: Math.round(P.value), c: Math.round(P.cost), u: Math.round(P.unreal), r: Math.round(P.realized), day: Math.round(dayV), n: pos.length },
+    cls, pos, funds,
+    lt: { top: lt.rows.filter(r => r.key !== 'DIGER').slice(0, 20).map(r => [r.name, Math.round(r.total), +r.w.toFixed(4)]), sec: g.sec.slice(0, 10).map(([k, v]) => [k, +(v / (g.tot || 1)).toFixed(4)]), th: g.th.slice(0, 4).map(([k, v]) => [k, +(v / (g.tot || 1)).toFixed(4)]), cc: lt.byCc.slice(0, 8).map(([k, v]) => [k, +(v / (lt.total || 1)).toFixed(4)]) },
+    bench: b ? b.rows.filter(r => !r.na).map(r => [r.k, Math.round(r.v), r.tr != null ? +r.tr.toFixed(4) : null, r.x != null ? +r.x.toFixed(4) : null, r.me ? 1 : 0]) : [],
+    dikkat: lastDikkat.map(txt).slice(0, 10),
+    up: (() => { try { return upcomingAll().slice(0, 10).map(x => [x.d, x.sym, x.t]); } catch (e) { return []; } })(),
+    news: (S.news || []).filter(n => n && n.t && n.d && n.kat === 'kap').sort((x, y) => y.d.localeCompare(x.d)).slice(0, 25).map(n => [n.d, (n.ilgili || []).join(', '), txt(n.t), n.u || null]),
+    pka: S.macro?.pka ? { ay: S.macro.pka.ay, tufe12: S.macro.pka.tufe12, usd12: S.macro.pka.usd12, faiz: S.macro.pka.faiz } : null,
+    cpi12: cpiN(12)
+  };
+}
+var mobT = null;
+function queueMobile() {
+  if (!DESK || !window.pusula.writeMobile) return;
+  clearTimeout(mobT); mobT = setTimeout(() => { try { window.pusula.writeMobile(JSON.stringify(buildMobile())); } catch (e) { console.warn('mobil özet', e); } }, 4000);
 }
 
 /* ---------------- Mali tablolar ---------------- */

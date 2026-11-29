@@ -1,0 +1,12 @@
+{
+  "name": "Yatırım Pusulası",
+  "short_name": "Pusula",
+  "description": "Yatırım Pusulası portföyünün telefon görünümü (salt okunur)",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "theme_color": "#1f6f5c",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}

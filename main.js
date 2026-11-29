@@ -56,6 +56,22 @@ function extBackup(force) {
     data.settings.main.backupAt = new Date().toISOString();
   } catch (e) { }
 }
+// Telefon için özet: bulut klasörüne pusula-mobil.json (yalnız yedek klasörü seçiliyse)
+let mobAt = 0, mobPend = null, mobTimer = null;
+function mobWrite() {
+  mobTimer = null; const json = mobPend; mobPend = null; if (!json) return;
+  try {
+    const dir = data && data.settings && data.settings.main && data.settings.main.backupDir; if (!dir || !fs.existsSync(dir)) return;
+    mobAt = Date.now(); const sub = path.join(dir, 'YatirimPusulasi'); fs.mkdirSync(sub, { recursive: true });
+    const tmp = path.join(sub, 'pusula-mobil.json.tmp'); fs.writeFileSync(tmp, json); fs.renameSync(tmp, path.join(sub, 'pusula-mobil.json'));
+  } catch (err) { }
+}
+ipcMain.handle('write-mobile', (e, json) => {
+  if (typeof json !== 'string' || json.length > 8e6) return false;
+  try { if (SELFTEST) fs.writeFileSync(path.join(app.getPath('userData'), 'pusula-mobil.json'), json); } catch (err) { }
+  mobPend = json; if (!mobTimer) mobTimer = setTimeout(mobWrite, Math.max(0, 60e3 - (Date.now() - mobAt)));
+  return true;
+});
 ipcMain.handle('pick-backup-dir', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Yedek klasörünü seç (ör. OneDrive)', properties: ['openDirectory', 'createDirectory'] });
   return r.canceled ? null : r.filePaths[0];
@@ -258,6 +274,25 @@ async function selftest() {
     result.yeni2 = await win.webContents.executeJavaScript("(()=>({fon:document.querySelector('#fonIcerik')?.innerText.slice(0,700)||null, scn:document.querySelector('#scnBox')?.innerText.slice(0,400), au:document.querySelector('#auBox')?.innerText.slice(0,500), bm:document.querySelector('#bmNote')?.innerText.slice(0,300), sek:[...document.querySelectorAll('#dBody .card')].find(c=>c.innerText.startsWith('Sektör'))?.innerText.slice(0,400)||null}))()");
     result.secmap = data.secmap && data.secmap.main ? { n: Object.keys(data.secmap.main.map).length, ornek: Object.entries(data.secmap.main.map).slice(0, 5) } : null;
     { const html = fs.readFileSync(path.join(__dirname, 'renderer', 'index.html'), 'utf8'); const bad = []; for (const m of html.matchAll(/<section data-v="(\w+)">([\s\S]*?)<\/section>/g)) { const o = (m[2].match(/<div\b/g) || []).length, c = (m[2].match(/<\/div>/g) || []).length; if (o !== c) bad.push(`${m[1]} ${o}/${c}`); } result.htmlDenge = bad.length ? bad : 'tamam'; }
+    // Telefon görünümü: özet dosyası ve mobil sayfa
+    await wait(5000);
+    try {
+      const mf = path.join(app.getPath('userData'), 'pusula-mobil.json'), mj = fs.existsSync(mf) ? fs.readFileSync(mf, 'utf8') : null;
+      result.mobil = mj ? { boyut: mj.length, fon: Object.keys(JSON.parse(mj).funds || {}), poz: (JSON.parse(mj).pos || []).length } : null;
+      if (mj) {
+        const mw = new BrowserWindow({ width: 412, height: 880, show: false, webPreferences: { contextIsolation: true, sandbox: true } });
+        await mw.loadFile(path.join(__dirname, 'mobile', 'index.html'));
+        await mw.webContents.executeJavaScript(`localStorage.setItem('pusula-mobil-v1', ${JSON.stringify(mj)}); location.reload();`).catch(() => { });
+        await wait(1500);
+        const mshot = async n => { const im = await mw.webContents.capturePage(); fs.writeFileSync(path.join(out, n + '.png'), im.toPNG()); };
+        await mshot('30-mobil-ozet');
+        await mw.webContents.executeJavaScript("document.querySelector('nav button[data-t=fon]').click()"); await wait(500); await mshot('31-mobil-fonlar');
+        await mw.webContents.executeJavaScript("document.querySelector('[data-f]')?.click()"); await wait(500); await mshot('32-mobil-fon-detay');
+        await mw.webContents.executeJavaScript("scrollTo(0, 900)"); await wait(400); await mshot('33-mobil-fon-icerik');
+        result.mobilSayfa = await mw.webContents.executeJavaScript("document.querySelector('main').innerText.slice(0,400)");
+        mw.destroy();
+      }
+    } catch (err) { result.mobilHata = String(err && err.stack || err); }
     await win.webContents.executeJavaScript("location.hash='dolayli'"); await wait(1500);
     // Bildirim detayı paneli: ilk KAP bildirimine tıkla
     result.detailClick = await win.webContents.executeJavaScript("(()=>{const a=[...document.querySelectorAll('[data-det]')].find(x=>x.offsetParent); if(!a) return 'görünür bağlantı yok'; a.click(); return a.dataset.det;})()");
