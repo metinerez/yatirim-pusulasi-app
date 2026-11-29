@@ -560,13 +560,21 @@ async function tefasInfo(code) {
   return { at: new Date().toISOString(), px: +x.sonFiyat || null, g1: x.gunlukGetiri != null ? +x.gunlukGetiri / 100 : null, pay: +x.payAdet || null, size: +x.portBuyukluk || null, inv: +x.yatirimciSayi || null, share: x.pazarPayi != null ? +x.pazarPayi : null, cat: x.fonKategori || null, rk: +x.kategoriDerece || null, rn: +x.kategoriFonSay || null,
     risk: +y.riskDegeri || null, vAl: y.fonSatisValor ?? null, vSat: y.fonGeriAlisValor ?? null, saat: y.basIsSaat && y.sonIsSaat ? `${y.basIsSaat}–${y.sonIsSaat}` : null, kap: y.kapLink || null, isin: y.isinKodu || null, durum: y.tefasDurum || null, gK: y.girisKomisyonu ?? null, cK: y.cikisKomisyonu ?? null };
 }
-// Fon içindeki hisselerin son işlem günü hareketi (Yahoo spark; toplu)
+// Fon içindeki hisselerin günlük hareketi (Yahoo spark, 15 dk'lık veri; toplu)
+// r18: iki işlem gününün 18:00 (BIST kapanışı, 15:00 UTC) fiyatları arası değişim; r: son iki kapanış arası değişim
 async function liveMoves(syms) {
   const out = {}, L = [...new Set(syms.filter(Boolean))];
   for (let i = 0; i < L.length; i += 20) {
     const part = L.slice(i, i + 20);
-    const j = await getJSON(`https://query2.finance.yahoo.com/v8/finance/spark?symbols=${part.map(encodeURIComponent).join(',')}&range=5d&interval=1d`);
-    for (const [k, v] of Object.entries(j || {})) { const c = (v && v.close || []).filter(x => x != null), t = v && v.timestamp || []; if (c.length >= 2) out[k] = { r: c[c.length - 1] / c[c.length - 2] - 1, c: c[c.length - 1], d: t.length ? new Date(t[t.length - 1] * 1000).toISOString().slice(0, 10) : null }; }
+    const j = await getJSON(`https://query2.finance.yahoo.com/v8/finance/spark?symbols=${part.map(encodeURIComponent).join(',')}&range=5d&interval=15m`);
+    for (const [k, v] of Object.entries(j || {})) {
+      const t = (v && v.timestamp) || [], c = (v && v.close) || [], at18 = {}, cls = {};
+      t.forEach((ts, n) => { const x = c[n]; if (x == null) return; const d = new Date(ts * 1000), day = d.toISOString().slice(0, 10); cls[day] = x; if (d.getUTCHours() < 15 || (d.getUTCHours() === 15 && d.getUTCMinutes() === 0)) at18[day] = x; });
+      const D = Object.keys(cls).sort(), E = Object.keys(at18).sort(), o = {};
+      if (D.length >= 2) Object.assign(o, { r: cls[D[D.length - 1]] / cls[D[D.length - 2]] - 1, d: D[D.length - 1] });
+      if (E.length >= 2) Object.assign(o, { r18: at18[E[E.length - 1]] / at18[E[E.length - 2]] - 1, d18: E[E.length - 1], d18p: E[E.length - 2] });
+      if (o.r != null || o.r18 != null) out[k] = o;
+    }
     await sleep(200);
   }
   return out;

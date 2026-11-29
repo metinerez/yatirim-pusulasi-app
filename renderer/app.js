@@ -1447,27 +1447,31 @@ async function fundLiveFill(a) {
   if (!map.length) { box.textContent = 'İçerikteki hisseler için piyasa sembolü bulunamadı.'; return; }
   let mv; try { mv = await window.pusula.liveMoves([...map.map(x => x.y), 'USDTRY=X']); } catch (e) { box.textContent = 'Piyasa verisi alınamadı.'; return; }
   if (selA !== a.sym || !$('#fLive')) return;
-  const fx = mv['USDTRY=X']?.r || 0; let est = 0, cov = 0, wF = 0, wT = 0; const con = [];
-  for (const x of map) { const m = mv[x.y]; if (!m) continue; const rr = x.fx ? (1 + m.r) * (1 + fx) - 1 : m.r; est += x.r.total * rr; cov += x.r.total; if (x.fx) wF += x.r.total; else wT += x.r.total; con.push({ n: x.r.name, s: x.y, w: x.r.total, r: m.r, c: x.r.total * rr, d: m.d, fx: x.fx }); }
-  if (!cov) { $('#fLive').textContent = 'Piyasa verisi bulunamadı.'; return; }
-  con.sort((p, q) => Math.abs(q.c) - Math.abs(p.c));
-  // Hangi TEFAS fiyatına yansır? Yabancı ağırlıklı fonlarda piyasa kapanışı ertesi iş gününün fon fiyatına girer
+  // İki yöntem: (1) 18:00 BIST kapanış saatindeki fiyatlar, (2) piyasa kapanışları. Hangisinin tuttuğu zamanla görülür.
+  const fxm = mv['USDTRY=X'] || {}, run = key => { let e = 0, cov = 0, wF = 0, wT = 0, ds = []; const con = [];
+    for (const x of map) { const m = mv[x.y]; if (!m || m[key] == null) continue; const f = x.fx ? (fxm[key] || 0) : 0, rr = x.fx ? (1 + m[key]) * (1 + f) - 1 : m[key]; e += x.r.total * rr; cov += x.r.total; if (x.fx) wF += x.r.total; else wT += x.r.total; ds.push(m[key === 'r18' ? 'd18' : 'd']); con.push({ n: x.r.name, w: x.r.total, r: m[key], c: x.r.total * rr }); }
+    con.sort((p, q) => Math.abs(q.c) - Math.abs(p.c)); return cov ? { e, cov, wF, wT, con, d: ds.filter(Boolean).sort().pop(), fx: fxm[key] || 0 } : null; };
+  const A = run('r18'), B = run('r');
+  if (!A && !B) { $('#fLive').textContent = 'Piyasa verisi bulunamadı.'; return; }
+  const M = A || B;
+  // TEFAS fiyatı bir önceki iş gününün değerlemesiyle açıklanır: o günün verisi ertesi iş günü tarihli fiyata yansır
   const nextBiz = d => { const t = new Date(d + 'T12:00:00Z'); do { t.setUTCDate(t.getUTCDate() + 1); } while ([0, 6].includes(t.getUTCDay())); return t.toISOString().slice(0, 10); };
-  const mkt = con.filter(c => c.fx === (wF >= wT)).map(c => c.d).filter(Boolean).sort().pop() || con[0].d;
-  const target = wF >= wT ? nextBiz(mkt) : mkt, px = (a.px || []).map(r => [r[0], r[4]]);
-  const ti = px.findIndex(r => r[0] === target), actual = ti > 0 ? px[ti][1] / px[ti - 1][1] - 1 : null;
-  // Tahmin geçmişi: gerçekleşenle karşılaştırmak için sakla
-  const hist = (a.lest || []).filter(x => x.t !== target); hist.push({ t: target, e: +est.toFixed(5) });
-  if (!(a.lest || []).some(x => x.t === target && Math.abs(x.e - est) < 1e-4)) { a.lest = hist.sort((p, q) => p.t.localeCompare(q.t)).slice(-40); putAsset(a).catch(() => { }); }
-  const done = (a.lest || []).map(x => { const i = px.findIndex(r => r[0] === x.t); return i > 0 ? { t: x.t, e: x.e, g: px[i][1] / px[i - 1][1] - 1 } : null; }).filter(Boolean).slice(-8);
-  const mae = done.length >= 3 ? done.reduce((s, x) => s + Math.abs(x.g - x.e), 0) / done.length : null;
-  const same = done.length >= 3 ? done.filter(x => Math.sign(x.g) === Math.sign(x.e)).length : null;
+  const target = nextBiz(M.d), px = (a.px || []).map(r => [r[0], r[4]]);
+  const gOf = t => { const i = px.findIndex(r => r[0] === t); return i > 0 ? px[i][1] / px[i - 1][1] - 1 : null; };
+  const actual = gOf(target);
+  const prev = (a.lest || []).find(x => x.t === target), rec = { t: target, e: A ? +A.e.toFixed(5) : null, c: B ? +B.e.toFixed(5) : null };
+  if (!prev || Math.abs((prev.e ?? 0) - (rec.e ?? 0)) > 1e-4 || Math.abs((prev.c ?? 0) - (rec.c ?? 0)) > 1e-4) { a.lest = [...(a.lest || []).filter(x => x.t !== target), rec].sort((p, q) => p.t.localeCompare(q.t)).slice(-40); putAsset(a).catch(() => { }); }
+  const done = (a.lest || []).map(x => ({ ...x, g: gOf(x.t) })).filter(x => x.g != null).slice(-10);
+  const acc = k => { const L = done.filter(x => x[k] != null); return L.length >= 3 ? { mae: L.reduce((s, x) => s + Math.abs(x.g - x[k]), 0) / L.length, dir: L.filter(x => Math.sign(x.g) === Math.sign(x[k])).length, n: L.length } : null; };
+  const aE = acc('e'), aC = acc('c');
   $('#fLive').classList.remove('mut');
-  $('#fLive').innerHTML = `<p style="margin:0 0 4px;font-size:17px">${actual == null ? `<b>${dtr(target)}</b> fiyatına beklenen etki` : `${dtr(target)} fiyatı için tahmin`}: <b class="${cls(est)}">${fpct(est)}</b></p>
-    <p class="xs mut" style="margin:0 0 10px">${dtr(mkt)} ${wF >= wT ? 'yurt dışı piyasa' : 'Borsa İstanbul'} kapanışlarından · fonun %${fmt(cov * 100, 0)}'lik hisse kısmı${fx ? ` · dolar/TL ${fpct(fx)}` : ''}${actual != null ? ` · <b>gerçekleşen <span class="${cls(actual)}">${fpct(actual)}</span></b>` : ' · TEFAS fiyatı henüz açıklanmadı'}</p>
-    <div class="lv">${con.slice(0, 8).map(c => `<span>${esc(c.n)} <span class="xs mut">%${fmt(c.w * 100, 1)}</span></span><span><span class="${cls(c.r)}">${fpct(c.r)}</span> <span class="xs mut">→ ${c.c >= 0 ? '+' : '−'}${fmt(Math.abs(c.c) * 100, 2)} puan</span></span>`).join('')}</div>
-    ${done.length ? `<h4 style="margin:14px 0 4px">Önceki tahminler ve gerçekleşen</h4><div class="lv">${done.slice().reverse().map(x => `<span>${dtr(x.t)}</span><span>tahmin <span class="${cls(x.e)}">${fpct(x.e)}</span> · gerçek <span class="${cls(x.g)}">${fpct(x.g)}</span></span>`).join('')}</div>${mae != null ? `<p class="xs mut" style="margin:6px 0 0">Ortalama sapma ${fmt(mae * 100, 2)} puan; yön ${same}/${done.length} günde doğru.</p>` : ''}` : ''}
-    <p class="xs mut" style="margin:8px 0 0">Fikir vermesi için kaba bir hesap: fon fiyatı, içindeki hisselerin önceki gün kapanışlarıyla ertesi gün TEFAS'ta açıklanır. Nakit, tahvil ve fon giderleri hesaba girmez; rapor tarihinden bu yana fonun içeriği de değişmiş olabilir.</p>`;
+  $('#fLive').innerHTML = `<p style="margin:0 0 4px;font-size:17px">${actual == null ? `<b>${dtr(target)}</b> fiyatına beklenen etki` : `${dtr(target)} fiyatı için tahmin`}: <b class="${cls(M.e)}">${fpct(M.e)}</b></p>
+    <p class="xs mut" style="margin:0 0 4px">${A ? `${dtr(M.d)} saat 18:00 (BIST kapanışı) fiyatlarıyla, bir önceki işlem gününün aynı saatine göre` : `${dtr(M.d)} kapanışlarıyla`} · fonun %${fmt(M.cov * 100, 0)}'lik hisse kısmı${M.fx ? ` · dolar/TL ${fpct(M.fx)}` : ''}${actual != null ? ` · <b>gerçekleşen <span class="${cls(actual)}">${fpct(actual)}</span></b>` : ' · TEFAS fiyatı henüz açıklanmadı'}</p>
+    ${A && B ? `<p class="xs" style="margin:0 0 10px">Piyasa kapanışlarına göre hesaplansaydı: <span class="${cls(B.e)}">${fpct(B.e)}</span></p>` : ''}
+    <div class="lv">${M.con.slice(0, 8).map(c => `<span>${esc(c.n)} <span class="xs mut">%${fmt(c.w * 100, 1)}</span></span><span><span class="${cls(c.r)}">${fpct(c.r)}</span> <span class="xs mut">→ ${c.c >= 0 ? '+' : '−'}${fmt(Math.abs(c.c) * 100, 2)} puan</span></span>`).join('')}</div>
+    ${done.length ? `<h4 style="margin:14px 0 4px">Önceki tahminler ve gerçekleşen</h4><div class="lv">${done.slice().reverse().map(x => `<span>${dtr(x.t)}</span><span>${x.e != null ? `18:00 <span class="${cls(x.e)}">${fpct(x.e)}</span> · ` : ''}${x.c != null ? `kapanış <span class="${cls(x.c)}">${fpct(x.c)}</span> · ` : ''}gerçek <b class="${cls(x.g)}">${fpct(x.g)}</b></span>`).join('')}</div>
+      ${aE || aC ? `<p class="xs" style="margin:6px 0 0">${aE ? `18:00 yöntemi: ortalama sapma ${fmt(aE.mae * 100, 2)} puan, yön ${aE.dir}/${aE.n}. ` : ''}${aC ? `Kapanış yöntemi: ortalama sapma ${fmt(aC.mae * 100, 2)} puan, yön ${aC.dir}/${aC.n}.` : ''}${aE && aC ? ` <b>${aE.mae <= aC.mae ? '18:00 yöntemi' : 'Kapanış yöntemi'} bu fonda daha iyi tutuyor.</b>` : ''}</p>` : ''}` : ''}
+    <p class="xs mut" style="margin:8px 0 0">Fikir vermesi için kaba bir hesap. Nakit, tahvil ve fon giderleri hesaba girmez; rapor tarihinden bu yana fonun içeriği değişmiş olabilir. Tahminler saklanır ve TEFAS fiyatı gelince karşılaştırılır.</p>`;
 }
 
 /* ---------------- Mali tablolar ---------------- */
