@@ -456,7 +456,7 @@ function rDikkat() {
   if (+today().slice(8, 10) <= 7 && Object.keys(S.txns).length) items.push(`${AYADI[+prevYm(ymNow()).slice(5) - 1]} ayının raporu hazır. <a href="#rapor">Aylık rapor</a>`);
   try { const up = upcomingAll(); if (up.length) items.push('Yaklaşan: ' + up.slice(0, 5).map(x => `<b>${esc(x.sym)}</b> ${esc(x.t.toLocaleLowerCase('tr-TR'))} ${dtr(x.d)}`).join(' · ') + (up.length > 5 ? ` +${up.length - 5}` : '') + '.'); } catch (e) { }
   try { const r = riskData(); if (r) r.warns.slice(0, 2).forEach(w => items.push(w)); if (r && r.warns.length > 2) items.push(`+${r.warns.length - 2} risk notu daha. <a href="#plan">Plan ve risk</a>`); } catch (e) { }
-  lastDikkat = items; queueMobile();
+  lastDikkat = items; queueMobile(); clearTimeout(estT); estT = setTimeout(() => fundEstAll(), 20000);
   $('#dikkat').hidden = !items.length;
   $('#dikkat').innerHTML = items.length ? `<h3 style="margin-top:0">Dikkat</h3><ul style="margin:0;padding-left:20px">${items.map(x => `<li class="sm" style="margin-bottom:6px">${x}</li>`).join('')}</ul>` : '';
 }
@@ -1441,19 +1441,18 @@ function fundDailyCard(a) {
     </div>
     <p class="xs mut" style="margin:10px 0 0">Yatırımcı sayısı ve büyüklük TEFAS'tan günde bir kaydedilir; geçmişleri uygulama kullandıkça birikir.</p></div>`;
 }
-async function fundLiveFill(a) {
-  const box = $('#fLive'), h = C.latestHold(a); if (!box || !h || !DESK) return;
+async function fundEst(a) {
+  const h = C.latestHold(a); if (!h || !DESK) return { err: h ? 'Masaüstü uygulamasında hesaplanır.' : 'Fon içeriği gelince hesaplanır.' };
   const lt1 = C.lookThrough([{ sym: a.sym, value: 1 }], S.assets), rows = lt1.rows.filter(r => /^Hisse/.test(r.cat)).slice(0, 40);
   const map = rows.map(r => { const s = secOf(r); let y = null; if (s.tr) { const k = r.key; y = (/^TRA/.test(k) ? (S.radar?.rows?.[k.slice(3, 8)] ? k.slice(3, 8) : k.slice(3, 7)) : k) + '.IS'; } else { const m = S.secmap?.map?.[r.key]; y = m?.s || (S.assets[r.key]?.mkt === 'US' ? (S.assets[r.key].src || r.key) : null); } return { r, y, fx: !s.tr }; }).filter(x => x.y);
-  if (!map.length) { box.textContent = 'İçerikteki hisseler için piyasa sembolü bulunamadı.'; return; }
-  let mv; try { mv = await window.pusula.liveMoves([...map.map(x => x.y), 'USDTRY=X']); } catch (e) { box.textContent = 'Piyasa verisi alınamadı.'; return; }
-  if (selA !== a.sym || !$('#fLive')) return;
+  if (!map.length) return { err: 'İçerikteki hisseler için piyasa sembolü bulunamadı.' };
+  let mv; try { mv = await window.pusula.liveMoves([...map.map(x => x.y), 'USDTRY=X']); } catch (e) { return { err: 'Piyasa verisi alınamadı.' }; }
   // İki yöntem: (1) 18:00 BIST kapanış saatindeki fiyatlar, (2) piyasa kapanışları. Hangisinin tuttuğu zamanla görülür.
   const fxm = mv['USDTRY=X'] || {}, run = key => { let e = 0, cov = 0, wF = 0, wT = 0, ds = []; const con = [];
     for (const x of map) { const m = mv[x.y]; if (!m || m[key] == null) continue; const f = x.fx ? (fxm[key] || 0) : 0, rr = x.fx ? (1 + m[key]) * (1 + f) - 1 : m[key]; e += x.r.total * rr; cov += x.r.total; if (x.fx) wF += x.r.total; else wT += x.r.total; ds.push(m[key === 'r18' ? 'd18' : 'd']); con.push({ n: x.r.name, w: x.r.total, r: m[key], c: x.r.total * rr }); }
     con.sort((p, q) => Math.abs(q.c) - Math.abs(p.c)); return cov ? { e, cov, wF, wT, con, d: ds.filter(Boolean).sort().pop(), fx: fxm[key] || 0 } : null; };
   const A = run('r18'), B = run('r');
-  if (!A && !B) { $('#fLive').textContent = 'Piyasa verisi bulunamadı.'; return; }
+  if (!A && !B) return { err: 'Piyasa verisi bulunamadı.' };
   const M = A || B;
   // TEFAS fiyatı bir önceki iş gününün değerlemesiyle açıklanır: o günün verisi ertesi iş günü tarihli fiyata yansır
   const nextBiz = d => { const t = new Date(d + 'T12:00:00Z'); do { t.setUTCDate(t.getUTCDate() + 1); } while ([0, 6].includes(t.getUTCDay())); return t.toISOString().slice(0, 10); };
@@ -1465,6 +1464,14 @@ async function fundLiveFill(a) {
   const done = (a.lest || []).map(x => ({ ...x, g: gOf(x.t) })).filter(x => x.g != null).slice(-10);
   const acc = k => { const L = done.filter(x => x[k] != null); return L.length >= 3 ? { mae: L.reduce((s, x) => s + Math.abs(x.g - x[k]), 0) / L.length, dir: L.filter(x => Math.sign(x.g) === Math.sign(x[k])).length, n: L.length } : null; };
   const aE = acc('e'), aC = acc('c');
+  return { A, B, M, target, actual, done, aE, aC };
+}
+async function fundLiveFill(a) {
+  if (!$('#fLive')) return;
+  const R = await fundEst(a);
+  if (selA !== a.sym || !$('#fLive')) return;
+  if (R.err) { $('#fLive').textContent = R.err; return; }
+  const { A, B, M, target, actual, done, aE, aC } = R;
   $('#fLive').classList.remove('mut');
   $('#fLive').innerHTML = `<p style="margin:0 0 4px;font-size:17px">${actual == null ? `<b>${dtr(target)}</b> fiyatına beklenen etki` : `${dtr(target)} fiyatı için tahmin`}: <b class="${cls(M.e)}">${fpct(M.e)}</b></p>
     <p class="xs mut" style="margin:0 0 4px">${A ? `${dtr(M.d)} saat 18:00 (BIST kapanışı) fiyatlarıyla, bir önceki işlem gününün aynı saatine göre` : `${dtr(M.d)} kapanışlarıyla`} · fonun %${fmt(M.cov * 100, 0)}'lik hisse kısmı${M.fx ? ` · dolar/TL ${fpct(M.fx)}` : ''}${actual != null ? ` · <b>gerçekleşen <span class="${cls(actual)}">${fpct(actual)}</span></b>` : ' · TEFAS fiyatı henüz açıklanmadı'}</p>
@@ -1512,7 +1519,13 @@ function buildMobile() {
     cpi12: cpiN(12)
   };
 }
-var mobT = null;
+var mobT = null, estT = null;
+// Elde tutulan fonların tahminini arka planda güncelle (telefon özeti de görsün); en çok 30 dakikada bir
+async function fundEstAll() {
+  if (!DESK) return; if (fundEstAll.at && Date.now() - fundEstAll.at < 30 * 60e3) return; fundEstAll.at = Date.now();
+  for (const p of portfolio('fon').pos.filter(p => p.qty > 0)) { const a = S.assets[p.sym]; if (a && C.latestHold(a)) { try { await fundEst(a); } catch (e) { } } }
+  queueMobile();
+}
 function queueMobile() {
   if (!DESK || !window.pusula.writeMobile) return;
   clearTimeout(mobT); mobT = setTimeout(() => { try { window.pusula.writeMobile(JSON.stringify(buildMobile())); } catch (e) { console.warn('mobil özet', e); } }, 4000);
