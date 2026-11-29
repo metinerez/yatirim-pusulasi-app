@@ -456,21 +456,25 @@ const SEC_TR = { Technology: 'Teknoloji', 'Communication Services': 'İletişim'
 async function sectorLookup(items, known, progress, max = 120) {
   const out = {}; let n = 0;
   const nk = s => String(s || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+  const clean = s => String(s || '').replace(/\b(INC|CORP|CORPORATION|LTD|PLC|N\.?V\.?|S\.?A\.?|AG|CO|HOLDINGS?|CLASS [A-C]|COMMON STOCK|ORD|SHS|ADR)\b\.?/gi, ' ').replace(/[^\p{L}\p{N}&. -]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const search = async q => { const j = await getJSON(`https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=4&newsCount=0&listsCount=0`); const L = (j && j.quotes) || []; return L.find(r => r.quoteType === 'EQUITY' && (r.sector || r.sectorDisp)) || L.find(r => r.quoteType === 'ETF') || null; };
   for (const it of items) {
     if (n >= max) break;
-    const code = String(it.code || '').toUpperCase().trim(), key = code || 'N:' + nk(it.name);
-    if (known[key] || out[key]) continue;
-    if (code.startsWith('TR')) continue;                     // Türk payları radar sektöründen
-    const q = /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(code) ? code : String(it.name || '').replace(/\b(INC|CORP|CORPORATION|LTD|PLC|N\.?V\.?|S\.?A\.?|AG|CO|HOLDINGS?|CLASS [A-C]|COMMON STOCK|ORD|SHS)\b\.?/gi, ' ').replace(/\s+/g, ' ').trim();
-    if (!q || q.length < 3) continue;
+    const code = String(it.code || '').toUpperCase().trim(), key = it.key || code || 'N:' + nk(it.name);
+    const k0 = known[key]; if (out[key] || (k0 && (!k0.miss || Date.now() - Date.parse(k0.at || 0) < 30 * 864e5))) continue;
+    if (/^TR/.test(code) && /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(code)) continue;     // Türk payları radar sektöründen
+    const qs = [];
+    if (it.tk) qs.push(it.tk);
+    if (/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(code)) qs.push(code);
+    const nm = clean(it.name); if (nm.length >= 3 && !qs.includes(nm)) qs.push(nm);
+    if (!qs.length) continue;
     n++;
     try {
-      progress && n % 10 === 1 && progress(`Fon içerikleri: sektör etiketleri (${n})`);
-      const j = await getJSON(`https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=3&newsCount=0&listsCount=0`);
-      const x = ((j && j.quotes) || []).find(r => r.quoteType === 'EQUITY' && (r.sector || r.sectorDisp)) || ((j && j.quotes) || []).find(r => r.quoteType === 'ETF');
+      progress && n % 10 === 1 && progress(`Sektör etiketleri (${n})`);
+      let x = null; for (const q of qs) { x = await search(q); if (x) break; await sleep(120); }
       if (x) out[key] = x.quoteType === 'ETF' ? { s: x.symbol, sec: 'Fon / ETF', ind: x.longname || x.shortname || '' } : { s: x.symbol, sec: SEC_TR[x.sectorDisp || x.sector] || x.sectorDisp || x.sector, ind: x.industryDisp || x.industry || '' };
-      else out[key] = { sec: null, miss: 1 };
-    } catch (e) { out[key] = { sec: null, miss: 1 }; }
+      else out[key] = { sec: null, miss: 1, at: new Date().toISOString() };
+    } catch (e) { out[key] = { sec: null, miss: 1, at: new Date().toISOString() }; }
     await sleep(150);
   }
   return out;
@@ -717,6 +721,7 @@ async function refreshAll(data, progress, only) {
   let secmap = null;
   try {
     const known = (data.secmap && data.secmap.main && data.secmap.main.map) || {}, items = [];
+    for (const a of Object.values(assets)) if (a && a.type === 'hisse' && a.mkt === 'US') items.push({ key: String(a.sym).toUpperCase(), tk: a.src || a.sym, name: a.name || '' });   // doğrudan yabancı hisseler
     for (const [id, a] of funds) { const h = (patches[id] && patches[id].hold) ? patches[id].hold[patches[id].hold.length - 1] : lastHold(a); if (h) items.push(...h.items.slice().sort((x, y) => y.w - x.w)); }
     const found = items.length ? await sectorLookup(items, known, progress) : {};
     if (Object.keys(found).length) secmap = found;

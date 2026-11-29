@@ -332,7 +332,7 @@ function rBench() {
   $('#bmTable').innerHTML = `<thead><tr><th>Aynı alımlar şuraya yapılsaydı</th><th class="n">Bugünkü değer</th><th class="n">Toplam getiri</th><th class="n">Yıllık getiri (XIRR)</th><th class="n">Seninkiyle fark</th></tr></thead><tbody>${b.rows.map(r => r.na ? `<tr><td>${esc(r.k)}</td><td colspan="3" class="mut sm">seri henüz çekilmedi (bir sonraki tam güncellemede gelir)</td></tr>` :
     `<tr${r.me ? ' style="font-weight:700"' : ''}><td>${esc(r.k)}</td><td class="n">${fm(r.v)}</td><td class="n">${r.tr != null ? `<span class="${cls(r.tr)}">${fpct(r.tr)}</span>` : '—'}</td><td class="n">${r.x != null ? fpct(r.x) : '—'}</td><td class="n">${r.me ? '' : `<span class="${cls(me.v - r.v)}">${fm(me.v - r.v)}</span>`}</td></tr>`).join('')}</tbody>`;
   const best = b.rows.filter(r => !r.me && !r.na && !r.cpi).sort((x, y) => y.v - x.v)[0];
-  const opp = best && me.tr != null && best.tr != null ? `<p class="note sm" style="margin:0 0 10px;color:var(--ink)"><b>Fırsat maliyeti:</b> portföyün toplamda ${fpct(me.tr)} getirdi. Aynı parayı aynı günlerde <b>${esc(best.k)}</b>'a koysaydın ${fpct(best.tr)} olurdu: ${me.v >= best.v ? `<span class="up">alternatiflerin hepsinin önündesin</span>` : `<span class="dn">${fmt(Math.abs(best.tr - me.tr) * 100, 1)} puan, yani ${fm(best.v - me.v)} geridesin</span>`}.${b.rows.find(r => r.cpi && r.v) ? ` Enflasyonu ${me.v >= b.rows.find(r => r.cpi).v ? '<span class="up">geçtin</span>' : '<span class="dn">geçemedin</span>'}.` : ''}</p>` : '';
+  const opp = best && me.tr != null && best.tr != null ? `<p class="note sm" style="margin:0 0 10px;color:var(--ink)"><b>Fırsat maliyeti:</b> portföyün toplamda ${fpct(me.tr)} getirdi. Aynı parayla aynı günlerde <b>${esc(best.k)}</b> alsaydın ${fpct(best.tr)} olurdu: ${me.v >= best.v ? `<span class="up">alternatiflerin hepsinin önündesin</span>` : `<span class="dn">${fmt(Math.abs(best.tr - me.tr) * 100, 1)} puan, yani ${fm(best.v - me.v)} geridesin</span>`}.${b.rows.find(r => r.cpi && r.v) ? ` Enflasyonu ${me.v >= b.rows.find(r => r.cpi).v ? '<span class="up">geçtin</span>' : '<span class="dn">geçemedin</span>'}.` : ''}</p>` : '';
   $('#bmNote').innerHTML = opp + (best ? (me.v >= best.v ? 'Portföyün bu dönemde karşılaştırılan seçeneklerin hepsinden iyi gitmiş.' : `Bu dönemde en iyi seçenek <b>${esc(best.k)}</b> olurdu. Kısa dönem karşılaştırmalar yanıltıcı olabilir; anlamlı sonuç için en az 2–3 yıla bak.`) + ' Komisyonlar dahil, vergiler hariç.' : '');
 }
 const targets = () => ({ fon: 0, hisse: 0, emtia: 0, coin: 0, ...(S.settings.targets || {}) });
@@ -1289,7 +1289,7 @@ function secOf(r) {
   if (/^TRA[A-Z0-9]{9}$/.test(k)) t = S.radar?.rows?.[k.slice(3, 8)] ? k.slice(3, 8) : k.slice(3, 7);
   else if (S.radar?.rows?.[k]) t = k;
   if (t && S.radar?.rows?.[t]) return { sec: S.radar.rows[t].sek || 'Türkiye · diğer', th: /Banka/i.test(S.radar.rows[t].sek || '') ? 'Banka' : null, eq: true, tr: true };
-  const a = S.assets[k], m = S.secmap?.map?.[k];
+  const a = S.assets[k], m = S.secmap?.map?.[k] || (a && a.mkt === 'US' ? Object.values(S.secmap?.map || {}).find(x => x.s === (a.src || a.sym)) : null);
   if (m && m.sec) { const ind = m.ind || ''; return { sec: m.sec, ind, th: /semiconductor/i.test(ind) ? 'Yarı iletken' : /software/i.test(ind) ? 'Yazılım' : /internet/i.test(ind) ? 'İnternet' : /bank/i.test(ind) ? 'Banka' : null, eq: true }; }
   if (a && a.type === 'hisse' && a.ins?.y) return { sec: 'Hisse · yurt dışı', th: null, eq: true };
   return { sec: /Türkiye/.test(cat) ? 'Türkiye · sektör bilinmiyor' : 'Yurt dışı · sektör bilinmiyor', th: null, eq: true };
@@ -1304,9 +1304,9 @@ function sectorAgg(rows) {
 function sectorCard(rows, title, scope) {
   const g = sectorAgg(rows); if (!g.eq) return '';
   return `<div class="card"><h3>${title}</h3>
-    <p class="sm" style="margin-top:0">${scope} <b>%${fmt(g.tech / g.tot * 100, 1)}</b>'i teknoloji ve iletişim şirketlerinde${g.th.length ? '; ' + g.th.slice(0, 3).map(([k, v]) => `<b>%${fmt(v / g.tot * 100, 1)}</b>'i ${esc(k.toLocaleLowerCase('tr-TR'))}`).join(', ') : ''}.</p>
+    <p class="sm" style="margin-top:0">${scope} içinde teknoloji ve iletişim şirketlerinin payı <b>%${fmt(g.tech / g.tot * 100, 1)}</b>${g.th.length ? '. Temalar: ' + g.th.slice(0, 3).map(([k, v]) => `${esc(k.toLocaleLowerCase('tr-TR'))} <b>%${fmt(v / g.tot * 100, 1)}</b>`).join(', ') : ''}.</p>
     ${bars(g.sec.slice(0, 12), g.tot)}
-    <p class="xs mut" style="margin:10px 0 0">Oranlar toplam${scope.includes('fon') ? ' fon' : ' portföy'} değerine göre; yalnız hisseler sınıflandırıldı. Yabancı şirketlerin sektörü Yahoo'dan, BIST şirketlerininki İş Yatırım'dan.${g.sec.some(([k]) => /bilinmiyor/.test(k)) ? ' "Bilinmiyor" olanlar sonraki güncellemelerde etiketlenir.' : ''}</p></div>`;
+    <p class="xs mut" style="margin:10px 0 0">Oranlar toplam ${scope === 'Fon' ? 'fon' : 'portföy'} değerine göre; yalnız hisseler sınıflandırıldı. Yabancı şirketlerin sektörü Yahoo'dan, BIST şirketlerininki İş Yatırım'dan.${g.sec.some(([k]) => /bilinmiyor/.test(k)) ? ' "Bilinmiyor" olanlar sonraki güncellemelerde etiketlenir.' : ''}</p></div>`;
 }
 // Fon detayı: içindeki hisseler ve varlıklar
 function fundHoldCard(a) {
@@ -1320,11 +1320,11 @@ function fundHoldCard(a) {
   const others = P.pos.filter(p => p.qty > 0 && p.sym !== a.sym && C.latestHold(S.assets[p.sym])).map(p => [p.sym, C.overlap(h, C.latestHold(S.assets[p.sym]))]).filter(x => x[1] > .05).sort((x, y) => y[1] - x[1]);
   const keyOf = r => r.key;
   return `<div class="card" style="margin-bottom:22px" id="fonIcerik"><div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><h3 style="margin:0">Fonun içinde ne var?</h3><span class="xs mut">KAP portföy dağılım raporu · ${dtr(h.date)}${h.idx ? (DESK ? ` · <a href="#" data-det="${esc(h.idx)}">raporu aç</a>` : ` · <a href="https://www.kap.org.tr/tr/Bildirim/${esc(h.idx)}" target="_blank" rel="noopener">raporu aç</a>`) : ''}</span></div>
-    <p class="sm" style="margin:10px 0 14px">Fonun <b>%${fmt(eqW * 100, 1)}</b>'i hisse senedinde; en büyük 10 kalem fonun <b>%${fmt(top10 * 100, 1)}</b>'i${top10 > .6 ? ' (yoğun bir fon)' : ''}.${my ? ` Senin bu fondaki ${fm(my)}'lik payın aşağıdaki oranlarla dağılıyor.` : ''}${others.length ? ` Diğer fonlarınla örtüşme: ${others.map(([k, o]) => `<b>${esc(k)}</b> %${fmt(o * 100, 0)}`).join(', ')}.` : ''}</p>
+    <p class="sm" style="margin:10px 0 14px">Hisse senedi payı <b>%${fmt(eqW * 100, 1)}</b>; en büyük 10 kalemin toplam payı <b>%${fmt(top10 * 100, 1)}</b>${top10 > .6 ? ' (yoğun bir fon)' : ''}.${my ? ` Senin bu fondaki ${fm(my)}'lik payın aşağıdaki oranlarla dağılıyor.` : ''}${others.length ? ` Diğer fonlarınla örtüşme: ${others.map(([k, o]) => `<b>${esc(k)}</b> %${fmt(o * 100, 0)}`).join(', ')}.` : ''}</p>
     <div class="scroll"><table><thead><tr><th>#</th><th>Varlık</th><th>Sektör</th><th class="n">Fondaki ağırlık</th>${my ? '<th class="n">Senin payına düşen</th>' : ''}${ch ? `<th class="n">${dtr(ch.from)} raporuna göre</th>` : ''}</tr></thead><tbody>${rows.slice(0, 30).map((r, i) => { const s = secOf(r), d = chM.get(keyOf(r)); return `<tr${S.assets[r.key] ? ` class="click" data-go="${esc(r.key)}"` : ''}><td class="xs mut">${i + 1}</td><td><b>${esc(r.name)}</b>${r.key && !r.key.startsWith('N:') && r.key !== r.name ? ` <span class="xs mut">${esc(r.key)}</span>` : ''}</td><td class="sm">${esc(s.eq ? s.sec : r.cat)}${s.th ? ` <span class="xs mut">· ${esc(s.th)}</span>` : ''}</td><td class="n"><b>%${fmt(r.total * 100, 2)}</b></td>${my ? `<td class="n">${fm(my * r.total)}</td>` : ''}${ch ? `<td class="n xs">${added.has(keyOf(r)) ? '<span class="up">yeni girdi</span>' : d != null ? `<span class="${cls(d)}">${d > 0 ? '+' : '−'}${fmt(Math.abs(d) * 100, 1)} puan</span>` : '<span class="mut">—</span>'}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>
     ${rows.length > 30 ? `<p class="xs mut">İlk 30 kalem; toplam ${rows.length} kalem.</p>` : ''}
     ${ch && ch.removed.length ? `<p class="sm" style="margin:10px 0 0"><span class="dn">Çıkanlar:</span> ${ch.removed.slice(0, 8).map(i => esc(i.name || i.code)).join(', ')}</p>` : ''}
-    <div class="grid g2" style="margin-top:16px">${sectorCard(lt1.rows, 'Sektör dağılımı', 'Fonun')}<div class="card"><h3>Ülke ve varlık sınıfı</h3>${bars(lt1.byCc.slice(0, 8), lt1.total)}<div style="margin-top:12px">${bars(lt1.byCat.slice(0, 6), lt1.total)}</div></div></div></div>`;
+    <div class="grid g2" style="margin-top:16px">${sectorCard(lt1.rows, 'Sektör dağılımı', 'Fon')}<div class="card"><h3>Ülke ve varlık sınıfı</h3>${bars(lt1.byCc.slice(0, 8), lt1.total)}<div style="margin-top:12px">${bars(lt1.byCat.slice(0, 6), lt1.total)}</div></div></div></div>`;
 }
 document.addEventListener('click', async e => { const b = e.target.closest('[data-hfetch]'); if (!b) return; b.disabled = true; b.textContent = 'Getiriliyor…'; try { await pRefresh([b.dataset.hfetch]); } catch (err) { toast('Getirilemedi: ' + (err.message || err)); } });
 
@@ -1387,17 +1387,17 @@ function decisionAudit() {
   const old = buys.filter(b => b.days >= 30), avg = L => L.length ? L.reduce((s, b) => s + b.ret, 0) / L.length : null, pat = [];
   if (old.length >= 4) {
     const ch = old.filter(b => b.chase), nc = old.filter(b => !b.chase && b.run != null);
-    if (ch.length >= 2) pat.push(`${old.length} alımının <b>${ch.length}</b>'i fiyat son 30 günde %15'ten fazla yükseldikten sonra yapılmış${nc.length ? `; bu alımların ortalama getirisi ${fpct(avg(ch))}, diğerlerinin ${fpct(avg(nc))}` : ''}.${avg(ch) < avg(nc) ? ' <b>Yükselişi kovalamak sana pahalıya mal olmuş.</b>' : ''}`);
-    const nn = old.filter(b => !(b.t.note || '').trim()); if (nn.length / old.length >= .5) pat.push(`Alımlarının <b>%${fmt(nn.length / old.length * 100, 0)}</b>'inde "neden" yazılmamış; gerekçesiz alımları sonradan değerlendirmek zor.`);
+    if (ch.length >= 2) pat.push(`Fiyat son 30 günde %15'ten fazla yükseldikten sonra yapılan alım: <b>${ch.length} / ${old.length}</b>${nc.length ? `; bu alımların ortalama getirisi ${fpct(avg(ch))}, diğerlerinin ${fpct(avg(nc))}` : ''}.${avg(ch) < avg(nc) ? ' <b>Yükselişi kovalamak sana pahalıya mal olmuş.</b>' : ''}`);
+    const nn = old.filter(b => !(b.t.note || '').trim()); if (nn.length / old.length >= .5) pat.push(`"Neden" yazılmamış alım: <b>${nn.length} / ${old.length}</b>; gerekçesiz alımları sonradan değerlendirmek zor.`);
     const ck = old.filter(b => b.t.chk && b.t.chk.length >= 4), cl = old.filter(b => b.t.chk && b.t.chk.length < 4); if (ck.length >= 2 && cl.length >= 2) pat.push(`Kontrol listesini 4–5 maddeyle geçtiğin alımların ortalama getirisi ${fpct(avg(ck))}, geçemediklerinin ${fpct(avg(cl))}.`);
-    const bm = old.filter(b => b.cpi != null), beat = bm.filter(b => b.ret > b.cpi); if (bm.length >= 4) pat.push(`Alımlarının <b>${beat.length}/${bm.length}</b>'i bugüne kadar enflasyonu geçmiş; ${old.filter(b => b.best && b.ret >= b.best.r).length}/${old.length}'i karşılaştırılan en iyi alternatifi (dolar, altın, BIST 100, Nasdaq, mevduat) geçmiş.`);
+    const bm = old.filter(b => b.cpi != null), beat = bm.filter(b => b.ret > b.cpi); if (bm.length >= 4) pat.push(`Enflasyonu geçen alım: <b>${beat.length} / ${bm.length}</b>. Karşılaştırılan en iyi alternatifi (dolar, altın, BIST 100, Nasdaq, mevduat) geçen alım: <b>${old.filter(b => b.best && b.ret >= b.best.r).length} / ${old.length}</b>.`);
   }
   // Kârdakini erken satıp zarardakini tutma eğilimi
   const sells = Object.values(S.txns).filter(t => t.side === 'SAT' && t.d);
   if (sells.length >= 3) {
     let win = 0; for (const s of sells) { const prev = Object.values(S.txns).filter(t => t.sym === s.sym && t.side === 'AL' && t.d <= s.d); const q = prev.reduce((a, t) => a + +t.qty, 0), c = prev.reduce((a, t) => a + +t.qty * +t.price, 0); if (q && +s.price > c / q) win++; }
     const P = portfolio(), losers = P.pos.filter(p => p.qty > 0 && p.cost > 0 && p.value < p.cost * .9);
-    if (win / sells.length >= .7 && losers.length) pat.push(`Satışlarının <b>%${fmt(win / sells.length * 100, 0)}</b>'i kârdayken yapılmış, buna karşılık ${losers.length} pozisyon %10'dan fazla zararda tutuluyor (${losers.slice(0, 4).map(p => esc(p.sym)).join(', ')}). Kazananı erken satıp kaybedeni bekletmek yaygın bir hatadır; zarardakileri ilk aldığın gerekçeyle yeniden değerlendir.`);
+    if (win / sells.length >= .7 && losers.length) pat.push(`Kârdayken yapılan satış: <b>${win} / ${sells.length}</b>; buna karşılık ${losers.length} pozisyon %10'dan fazla zararda tutuluyor (${losers.slice(0, 4).map(p => esc(p.sym)).join(', ')}). Kazananı erken satıp kaybedeni bekletmek yaygın bir hatadır; zarardakileri ilk aldığın gerekçeyle yeniden değerlendir.`);
   }
   return { buys, pat };
 }
@@ -1500,7 +1500,7 @@ function rDolayli() {
     <div class="card"><h3>Varlık sınıfı (fon içleri dahil)</h3>${bars(lt.byCat, lt.total)}</div>
     <div class="card"><h3>Ülke</h3>${bars(lt.byCc, lt.total)}<p class="note" style="margin:12px 0 0">Portföyün yaklaşık <b>%${fmt(fx / lt.total * 100, 0)}</b>'i yurt dışı ya da dolar bazlı varlıklarda: TL değer kaybettiğinde bu kısım TL karşılığında kazandırır, TL güçlendiğinde kaybettirir.</p></div>
   </div>
-  <div style="margin-top:22px">${sectorCard(lt.rows, 'Sektör ve tema (fon içleri dahil)', 'Portföyünün')}</div>
+  <div style="margin-top:22px">${sectorCard(lt.rows, 'Sektör ve tema (fon içleri dahil)', 'Portföy')}</div>
   ${conc.length ? `<p class="note" style="margin-top:16px">Tek bir varlığa %10'dan fazla maruz kalıyorsun: ${conc.map(r => `<b>${esc(r.name)}</b> %${fmt(r.w * 100, 1)}${Object.keys(r.via).length > 1 ? ` (${Object.keys(r.via).length} fon üzerinden)` : ''}`).join(', ')}. Fon üzerinden gelen kısım da dahil; farklı fonlar alsan da aynı hisseye yoğunlaşmış olabilirsin.</p>` : ''}
   <h2 style="margin-top:28px">Varlık bazında gerçek dağılım</h2>
   <div class="scroll"><table class="stack"><thead><tr><th>Varlık</th><th>Sınıf</th><th class="n">Doğrudan</th><th>Fonlar üzerinden</th><th class="n">Toplam</th><th class="n">Portföy payı</th></tr></thead><tbody>
