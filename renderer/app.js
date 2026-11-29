@@ -1447,14 +1447,27 @@ async function fundLiveFill(a) {
   if (!map.length) { box.textContent = 'İçerikteki hisseler için piyasa sembolü bulunamadı.'; return; }
   let mv; try { mv = await window.pusula.liveMoves([...map.map(x => x.y), 'USDTRY=X']); } catch (e) { box.textContent = 'Piyasa verisi alınamadı.'; return; }
   if (selA !== a.sym || !$('#fLive')) return;
-  const fx = mv['USDTRY=X']?.r || 0; let est = 0, cov = 0; const con = [];
-  for (const x of map) { const m = mv[x.y]; if (!m) continue; const rr = x.fx ? (1 + m.r) * (1 + fx) - 1 : m.r; est += x.r.total * rr; cov += x.r.total; con.push({ n: x.r.name, s: x.y, w: x.r.total, r: m.r, c: x.r.total * rr, d: m.d }); }
+  const fx = mv['USDTRY=X']?.r || 0; let est = 0, cov = 0, wF = 0, wT = 0; const con = [];
+  for (const x of map) { const m = mv[x.y]; if (!m) continue; const rr = x.fx ? (1 + m.r) * (1 + fx) - 1 : m.r; est += x.r.total * rr; cov += x.r.total; if (x.fx) wF += x.r.total; else wT += x.r.total; con.push({ n: x.r.name, s: x.y, w: x.r.total, r: m.r, c: x.r.total * rr, d: m.d, fx: x.fx }); }
   if (!cov) { $('#fLive').textContent = 'Piyasa verisi bulunamadı.'; return; }
-  con.sort((p, q) => Math.abs(q.c) - Math.abs(p.c)); const dts = [...new Set(con.map(c => c.d).filter(Boolean))].sort();
+  con.sort((p, q) => Math.abs(q.c) - Math.abs(p.c));
+  // Hangi TEFAS fiyatına yansır? Yabancı ağırlıklı fonlarda piyasa kapanışı ertesi iş gününün fon fiyatına girer
+  const nextBiz = d => { const t = new Date(d + 'T12:00:00Z'); do { t.setUTCDate(t.getUTCDate() + 1); } while ([0, 6].includes(t.getUTCDay())); return t.toISOString().slice(0, 10); };
+  const mkt = con.filter(c => c.fx === (wF >= wT)).map(c => c.d).filter(Boolean).sort().pop() || con[0].d;
+  const target = wF >= wT ? nextBiz(mkt) : mkt, px = (a.px || []).map(r => [r[0], r[4]]);
+  const ti = px.findIndex(r => r[0] === target), actual = ti > 0 ? px[ti][1] / px[ti - 1][1] - 1 : null;
+  // Tahmin geçmişi: gerçekleşenle karşılaştırmak için sakla
+  const hist = (a.lest || []).filter(x => x.t !== target); hist.push({ t: target, e: +est.toFixed(5) });
+  if (!(a.lest || []).some(x => x.t === target && Math.abs(x.e - est) < 1e-4)) { a.lest = hist.sort((p, q) => p.t.localeCompare(q.t)).slice(-40); putAsset(a).catch(() => { }); }
+  const done = (a.lest || []).map(x => { const i = px.findIndex(r => r[0] === x.t); return i > 0 ? { t: x.t, e: x.e, g: px[i][1] / px[i - 1][1] - 1 } : null; }).filter(Boolean).slice(-8);
+  const mae = done.length >= 3 ? done.reduce((s, x) => s + Math.abs(x.g - x.e), 0) / done.length : null;
+  const same = done.length >= 3 ? done.filter(x => Math.sign(x.g) === Math.sign(x.e)).length : null;
   $('#fLive').classList.remove('mut');
-  $('#fLive').innerHTML = `<p style="margin:0 0 8px;font-size:17px">Tahmini: <b class="${cls(est)}">${fpct(est)}</b> <span class="xs mut">(fonun %${fmt(cov * 100, 0)}'lik hisse kısmından)</span></p>
+  $('#fLive').innerHTML = `<p style="margin:0 0 4px;font-size:17px">${actual == null ? `<b>${dtr(target)}</b> fiyatına beklenen etki` : `${dtr(target)} fiyatı için tahmin`}: <b class="${cls(est)}">${fpct(est)}</b></p>
+    <p class="xs mut" style="margin:0 0 10px">${dtr(mkt)} ${wF >= wT ? 'yurt dışı piyasa' : 'Borsa İstanbul'} kapanışlarından · fonun %${fmt(cov * 100, 0)}'lik hisse kısmı${fx ? ` · dolar/TL ${fpct(fx)}` : ''}${actual != null ? ` · <b>gerçekleşen <span class="${cls(actual)}">${fpct(actual)}</span></b>` : ' · TEFAS fiyatı henüz açıklanmadı'}</p>
     <div class="lv">${con.slice(0, 8).map(c => `<span>${esc(c.n)} <span class="xs mut">%${fmt(c.w * 100, 1)}</span></span><span><span class="${cls(c.r)}">${fpct(c.r)}</span> <span class="xs mut">→ ${c.c >= 0 ? '+' : '−'}${fmt(Math.abs(c.c) * 100, 2)} puan</span></span>`).join('')}</div>
-    <p class="xs mut" style="margin:8px 0 0">İçindeki hisselerin son işlem günü kapanışlarına${fx ? ` ve dolar/TL değişimine (${fpct(fx)})` : ''} göre kaba tahmin (${dts.length ? dts.map(dtr).join(', ') : ''}). Fonun resmi fiyatı TEFAS'ta ertesi gün açıklanır; yabancı hisse fonlarında fiyat genellikle bir önceki günün kapanışlarıyla hesaplanır, nakit ve diğer kalemler dahil değildir.</p>`;
+    ${done.length ? `<h4 style="margin:14px 0 4px">Önceki tahminler ve gerçekleşen</h4><div class="lv">${done.slice().reverse().map(x => `<span>${dtr(x.t)}</span><span>tahmin <span class="${cls(x.e)}">${fpct(x.e)}</span> · gerçek <span class="${cls(x.g)}">${fpct(x.g)}</span></span>`).join('')}</div>${mae != null ? `<p class="xs mut" style="margin:6px 0 0">Ortalama sapma ${fmt(mae * 100, 2)} puan; yön ${same}/${done.length} günde doğru.</p>` : ''}` : ''}
+    <p class="xs mut" style="margin:8px 0 0">Fikir vermesi için kaba bir hesap: fon fiyatı, içindeki hisselerin önceki gün kapanışlarıyla ertesi gün TEFAS'ta açıklanır. Nakit, tahvil ve fon giderleri hesaba girmez; rapor tarihinden bu yana fonun içeriği de değişmiş olabilir.</p>`;
 }
 
 /* ---------------- Mali tablolar ---------------- */
