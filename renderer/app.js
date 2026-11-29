@@ -1522,8 +1522,11 @@ function buildMobile() {
 var mobT = null, estT = null;
 // Elde tutulan fonların tahminini arka planda güncelle (telefon özeti de görsün); en çok 30 dakikada bir
 async function fundEstAll() {
-  if (!DESK) return; if (fundEstAll.at && Date.now() - fundEstAll.at < 30 * 60e3) return; fundEstAll.at = Date.now();
-  for (const p of portfolio('fon').pos.filter(p => p.qty > 0)) { const a = S.assets[p.sym]; if (a && C.latestHold(a)) { try { await fundEst(a); } catch (e) { } } }
+  if (!DESK || fundEstAll.busy) return;
+  const L = portfolio('fon').pos.filter(p => p.qty > 0).map(p => S.assets[p.sym]).filter(a => a && C.latestHold(a)), key = L.map(a => a.sym + C.latestHold(a).date).join(',');
+  if (!L.length || (fundEstAll.key === key && Date.now() - fundEstAll.at < 30 * 60e3)) return;
+  fundEstAll.busy = true;
+  try { for (const a of L) { try { await fundEst(a); } catch (e) { } } fundEstAll.key = key; fundEstAll.at = Date.now(); } finally { fundEstAll.busy = false; }
   queueMobile();
 }
 function queueMobile() {
