@@ -59,21 +59,27 @@ function extBackup(force) {
   } catch (e) { }
 }
 // Telefon için özet: bulut klasörüne pusula-mobil.json (yalnız yedek klasörü seçiliyse)
-let mobAt = 0, mobPend = null, mobTimer = null;
+let mobAt = 0, mobPend = null, mobTimer = null, mobStat = { at: null, err: null, path: null };
 function mobWrite() {
   mobTimer = null; const json = mobPend; mobPend = null; if (!json) return;
   try {
-    const dir = data && data.settings && data.settings.main && data.settings.main.backupDir; if (!dir || !fs.existsSync(dir)) return;
+    const dir = data && data.settings && data.settings.main && data.settings.main.backupDir;
+    if (!dir) { mobStat = { at: null, err: 'Yedek klasörü seçilmemiş', path: null }; return; }
+    if (!fs.existsSync(dir)) { mobStat = { at: null, err: 'Yedek klasörüne ulaşılamıyor: ' + dir, path: null }; return; }
     mobAt = Date.now(); const sub = subDir(dir); fs.mkdirSync(sub, { recursive: true });
-    const tmp = path.join(sub, 'pusula-mobil.json.tmp'); fs.writeFileSync(tmp, json); fs.renameSync(tmp, path.join(sub, 'pusula-mobil.json'));
-  } catch (err) { }
+    const f = path.join(sub, 'pusula-mobil.json'), tmp = f + '.tmp'; fs.writeFileSync(tmp, json); fs.renameSync(tmp, f);
+    mobStat = { at: new Date().toISOString(), err: null, path: f, size: json.length };
+  } catch (err) { mobStat = { at: null, err: String(err && err.message || err), path: null }; }
 }
-ipcMain.handle('write-mobile', (e, json) => {
-  if (typeof json !== 'string' || json.length > 8e6) return false;
+ipcMain.handle('write-mobile', (e, json, now) => {
+  if (typeof json !== 'string' || json.length > 8e6) return mobStat;
   try { if (SELFTEST) fs.writeFileSync(path.join(app.getPath('userData'), 'pusula-mobil.json'), json); } catch (err) { }
-  mobPend = json; if (!mobTimer) mobTimer = setTimeout(mobWrite, Math.max(0, 60e3 - (Date.now() - mobAt)));
-  return true;
+  mobPend = json;
+  if (now) { clearTimeout(mobTimer); mobWrite(); return mobStat; }
+  if (!mobTimer) mobTimer = setTimeout(mobWrite, Math.max(0, 60e3 - (Date.now() - mobAt)));
+  return mobStat;
 });
+ipcMain.handle('mobile-status', () => mobStat);
 ipcMain.handle('pick-backup-dir', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'Yedek klasörünü seç (ör. OneDrive)', properties: ['openDirectory', 'createDirectory'] });
   return r.canceled ? null : r.filePaths[0];
@@ -280,7 +286,8 @@ async function selftest() {
     await win.webContents.executeJavaScript("location.hash='ana'"); await wait(30000);
     try {
       const mf = path.join(app.getPath('userData'), 'pusula-mobil.json'), mj = fs.existsSync(mf) ? fs.readFileSync(mf, 'utf8') : null;
-      result.mobil = mj ? { boyut: mj.length, fon: Object.keys(JSON.parse(mj).funds || {}), poz: (JSON.parse(mj).pos || []).length } : null;
+      result.mobilDurum = await win.webContents.executeJavaScript("document.querySelector('#mobInfo')?.innerText||null").catch(() => null);
+      result.mobil = mj ? { err: JSON.parse(mj).err, boyut: mj.length, fon: Object.keys(JSON.parse(mj).funds || {}), poz: (JSON.parse(mj).pos || []).length } : null;
       if (mj) {
         const mw = new BrowserWindow({ width: 412, height: 880, show: false, webPreferences: { contextIsolation: true, sandbox: true } });
         await mw.loadFile(path.join(__dirname, 'mobile', 'index.html'));

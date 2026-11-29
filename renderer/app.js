@@ -513,8 +513,8 @@ function exportXlsx() {
 }
 document.addEventListener('click', async e => {
   if (e.target.closest('#xlsOut')) { exportXlsx(); return; }
-  if (e.target.closest('#bkPick') && DESK) { const d = await window.pusula.pickBackupDir(); if (d) { S.settings.backupDir = d; await putSettings(); await window.pusulaFlush?.(); const at = await window.pusula.backupNow(); toast('Yedek klasörü kaydedildi.'); rBk(at); try { window.pusula.writeMobile(JSON.stringify(buildMobile())); } catch (err) { } } return; }
-  if (e.target.closest('#bkNow') && DESK) { await window.pusulaFlush?.(); const at = await window.pusula.backupNow(); rBk(at); try { window.pusula.writeMobile(JSON.stringify(buildMobile())); } catch (err) { } toast(at ? 'Yedeklendi. Telefon dosyası da 1 dakika içinde yazılır.' : 'Yedeklenemedi; klasöre erişilebiliyor mu?'); return; }
+  if (e.target.closest('#bkPick') && DESK) { const d = await window.pusula.pickBackupDir(); if (d) { S.settings.backupDir = d; await putSettings(); await window.pusulaFlush?.(); const at = await window.pusula.backupNow(); toast('Yedek klasörü kaydedildi.'); rBk(at); mobileNow(true); } return; }
+  if (e.target.closest('#bkNow') && DESK) { await window.pusulaFlush?.(); const at = await window.pusula.backupNow(); rBk(at); mobileNow(true); toast(at ? 'Yedeklendi. Telefon dosyası da 1 dakika içinde yazılır.' : 'Yedeklenemedi; klasöre erişilebiliyor mu?'); return; }
   if (e.target.closest('#updChk') && DESK) { const b = e.target.closest('#updChk'); b.disabled = true; const r = await window.pusula.updateCheck(); b.disabled = false; toast(r.state === 'dev' ? 'Geliştirme sürümünde güncelleme denetlenmez.' : r.state === 'error' ? 'Denetlenemedi: ' + r.message : r.version && r.version !== r.current ? `Yeni sürüm ${r.version} indiriliyor; hazır olunca haber verilecek.` : 'Program güncel.'); }
 });
 function rBk(at) { const d = S.settings.backupDir; $('#bkInfo').textContent = d ? `${d}${at || S.settings.backupAt ? ' · son yedek ' + new Date(at || S.settings.backupAt).toLocaleString('tr-TR') : ''}` : 'Seçilmedi'; $('#bkNow').hidden = !d; }
@@ -1485,15 +1485,18 @@ async function fundLiveFill(a) {
 /* ================= Telefon için özet dosyası (pusula-mobil.json) ================= */
 var lastDikkat = [];
 const txt = h => { const d = document.createElement('div'); d.innerHTML = String(h || ''); return d.textContent.replace(/\s+/g, ' ').trim(); };
+var mobErr = null;
+function safe(f, d) { try { return f(); } catch (e) { mobErr = (mobErr ? mobErr + '; ' : '') + (e && e.message || e); return d; } }
 function buildMobile() {
+  mobErr = null;
   const P = portfolio(), open = P.pos.filter(p => p.qty > 0), td = today();
   const dayCh = a => { const px = a?.px; if (!px || px.length < 2) return null; return px[px.length - 1][4] / px[px.length - 2][4] - 1; };
-  const pos = open.map(p => { const a = S.assets[p.sym] || {}; const s = a.px ? sig(a) : null; return { s: p.sym, n: a.name || '', t: p.type, q: +p.qty.toFixed(6), v: Math.round(p.value), c: Math.round(p.cost), u: p.unreal != null ? Math.round(p.unreal) : null, d: dayCh(a), ld: a.lastDate || null, sg: s?.comb?.label || null, w: +p.w.toFixed(4) }; }).sort((x, y) => y.v - x.v);
+  const pos = open.map(p => { const a = S.assets[p.sym] || {}; const s = a.px ? safe(() => sig(a), null) : null; return { s: p.sym, n: a.name || '', t: p.type, q: +p.qty.toFixed(6), v: Math.round(p.value), c: Math.round(p.cost), u: p.unreal != null ? Math.round(p.unreal) : null, d: dayCh(a), ld: a.lastDate || null, sg: s?.comb?.label || null, w: +p.w.toFixed(4) }; }).sort((x, y) => y.v - x.v);
   const cls = CLASSES.map(k => { const L = pos.filter(p => p.t === k); return { k, ad: CLS_AD[k], v: L.reduce((s, p) => s + p.v, 0), c: L.reduce((s, p) => s + p.c, 0) }; }).filter(x => x.v > 0);
   let dayV = 0; for (const p of pos) if (p.d != null) dayV += p.v - p.v / (1 + p.d);
   const funds = {};
-  for (const p of pos.filter(p => p.t === 'fon')) {
-    const a = S.assets[p.s]; if (!a) continue; const h = C.latestHold(a), tf = a.tf || {};
+  for (const p of pos.filter(p => p.t === 'fon')) safe(() => {
+    const a = S.assets[p.s]; if (!a) return; const h = C.latestHold(a), tf = a.tf || {};
     const px = (a.px || []).slice(-16).map(r => [r[0], r[4]]), rows = []; for (let i = px.length - 1; i > 0; i--) rows.push([px[i][0], px[i][1], px[i][1] / px[i - 1][1] - 1]);
     const f = { n: a.name || '', rows, tf: { size: tf.size, inv: tf.inv, share: tf.share, rk: tf.rk, rn: tf.rn, cat: tf.cat, risk: tf.risk }, est: (a.lest || []).slice(-1)[0] || null };
     const fr = fonRows().find(r => r.kod === p.s); if (fr) f.g = { g1a: fr.g1a, g3a: fr.g3a, gyb: fr.gyb, g1y: fr.g1y, g3y: fr.g3y };
@@ -1503,9 +1506,9 @@ function buildMobile() {
       const g = sectorAgg(lt1.rows); f.sec = g.sec.slice(0, 8).map(([k, v]) => [k, +(v / g.tot).toFixed(4)]); f.cc = lt1.byCc.slice(0, 6).map(([k, v]) => [k, +(v / lt1.total).toFixed(4)]);
     }
     funds[p.s] = f;
-  }
-  const { lt } = lookThroughNow(), g = sectorAgg(lt.rows);
-  const b = benchmarks();
+  });
+  const { lt } = safe(() => lookThroughNow(), { lt: { rows: [], byCc: [], total: 0 } }), g = safe(() => sectorAgg(lt.rows), { sec: [], th: [], tot: 0 });
+  const b = safe(() => benchmarks(), null);
   return {
     v: 1, at: new Date().toISOString(), app: S.version || null,
     sum: { v: Math.round(P.value), c: Math.round(P.cost), u: Math.round(P.unreal), r: Math.round(P.realized), day: Math.round(dayV), n: pos.length },
@@ -1513,10 +1516,10 @@ function buildMobile() {
     lt: { top: lt.rows.filter(r => r.key !== 'DIGER').slice(0, 20).map(r => [r.name, Math.round(r.total), +r.w.toFixed(4)]), sec: g.sec.slice(0, 10).map(([k, v]) => [k, +(v / (g.tot || 1)).toFixed(4)]), th: g.th.slice(0, 4).map(([k, v]) => [k, +(v / (g.tot || 1)).toFixed(4)]), cc: lt.byCc.slice(0, 8).map(([k, v]) => [k, +(v / (lt.total || 1)).toFixed(4)]) },
     bench: b ? b.rows.filter(r => !r.na).map(r => [r.k, Math.round(r.v), r.tr != null ? +r.tr.toFixed(4) : null, r.x != null ? +r.x.toFixed(4) : null, r.me ? 1 : 0]) : [],
     dikkat: lastDikkat.map(txt).slice(0, 10),
-    up: (() => { try { return upcomingAll().slice(0, 10).map(x => [x.d, x.sym, x.t]); } catch (e) { return []; } })(),
-    news: (S.news || []).filter(n => n && n.t && n.d && n.kat === 'kap').sort((x, y) => y.d.localeCompare(x.d)).slice(0, 25).map(n => [n.d, (n.ilgili || []).join(', '), txt(n.t), n.u || null]),
+    up: safe(() => upcomingAll().slice(0, 10).map(x => [x.d, x.sym, x.t]), []),
+    news: safe(() => (S.news || []).filter(n => n && n.t && n.d && n.kat === 'kap').sort((x, y) => y.d.localeCompare(x.d)).slice(0, 25).map(n => [n.d, (n.ilgili || []).join(', '), txt(n.t), n.u || null]), []),
     pka: S.macro?.pka ? { ay: S.macro.pka.ay, tufe12: S.macro.pka.tufe12, usd12: S.macro.pka.usd12, faiz: S.macro.pka.faiz } : null,
-    cpi12: cpiN(12)
+    cpi12: safe(() => cpiN(12), null), err: mobErr
   };
 }
 var mobT = null, estT = null;
@@ -1529,9 +1532,20 @@ async function fundEstAll() {
   try { for (const a of L) { try { await fundEst(a); } catch (e) { } } fundEstAll.key = key; fundEstAll.at = Date.now(); } finally { fundEstAll.busy = false; }
   queueMobile();
 }
+async function mobileNow(now) {
+  let st;
+  try { st = await window.pusula.writeMobile(JSON.stringify(buildMobile()), now); } catch (e) { st = { err: 'Özet hazırlanamadı: ' + (e && e.message || e) }; }
+  mobLast = st; rMob(); return st;
+}
+var mobLast = null;
+function rMob() {
+  const el = $('#mobInfo'); if (!el) return; const st = mobLast || {};
+  el.innerHTML = st.err ? `<span class="dn">Telefon dosyası yazılamadı: ${esc(st.err)}</span>` : st.at ? `Telefon dosyası yazıldı: ${new Date(st.at).toLocaleString('tr-TR')} · <span class="mut">${esc(st.path || '')}</span>${mobErr ? ` <span class="xs mut">(bazı bölümler atlandı: ${esc(mobErr)})</span>` : ''}` : 'Telefon dosyası henüz yazılmadı.';
+}
+document.addEventListener('click', async e => { if (e.target.id === 'mobNow') { e.target.disabled = true; const st = await mobileNow(true); e.target.disabled = false; toast(st && st.at ? 'Telefon dosyası yazıldı.' : 'Yazılamadı; aşağıdaki nota bak.'); } });
 function queueMobile() {
   if (!DESK || !window.pusula.writeMobile) return;
-  clearTimeout(mobT); mobT = setTimeout(() => { try { window.pusula.writeMobile(JSON.stringify(buildMobile())); } catch (e) { console.warn('mobil özet', e); } }, 4000);
+  clearTimeout(mobT); mobT = setTimeout(() => mobileNow(false), 4000);
 }
 
 /* ---------------- Mali tablolar ---------------- */
@@ -1851,6 +1865,7 @@ $('#qBtn').addEventListener('click', async () => {
   $('#qMsg').textContent = `${n} fiyat güncellendi.` + (bad.length ? ` Okunamayan: ${bad.slice(0, 3).join(', ')}` : ''); if (n) $('#qTxt').value = ''; render();
 });
 function rVeri() {
+  if (DESK && window.pusula.mobileStatus) window.pusula.mobileStatus().then(st => { if (st && (st.at || st.err)) mobLast = st; rMob(); }).catch(() => { });
   if (DESK) try { rBk(); } catch (e) { }
   if (DESK) { const lr = S.settings.lastRefresh; $('#deskErr').innerHTML = lr ? `<b>Son güncelleme:</b> ${esc(new Date(lr.at).toLocaleString('tr-TR'))}${(lr.updated || []).length ? ` · güncellenen: ${lr.updated.map(esc).join(', ')}` : ''}${(lr.errors || []).length ? `<ul class="dn" style="margin:6px 0 0;padding-left:18px">${lr.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}` : 'Henüz güncelleme yapılmadı.'; }
   $('#rf').value = S.settings.rf || ''; $('#infl').value = S.settings.infl || '';
