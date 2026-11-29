@@ -1495,6 +1495,23 @@ function buildMobile() {
   const cls = CLASSES.map(k => { const L = pos.filter(p => p.t === k); return { k, ad: CLS_AD[k], v: L.reduce((s, p) => s + p.v, 0), c: L.reduce((s, p) => s + p.c, 0) }; }).filter(x => x.v > 0);
   let dayV = 0; for (const p of pos) if (p.d != null) dayV += p.v - p.v / (1 + p.d);
   const funds = {};
+  // Hisse, emtia ve kripto ayrıntısı: son günler, sinyal, analist, temel oranlar, karne, takvim
+  const items = {};
+  for (const p of pos.filter(p => p.t !== 'fon')) safe(() => {
+    const a = S.assets[p.s]; if (!a) return;
+    const px = (a.px || []).slice(-16).map(r => [r[0], r[4]]), rows = []; for (let i = px.length - 1; i > 0; i--) rows.push([px[i][0], +px[i][1].toFixed(4), px[i][1] / px[i - 1][1] - 1]);
+    const o = { n: a.name || '', rows };
+    const sg = a.px ? safe(() => sig(a), null) : null; if (sg?.comb) o.sg = { l: sg.comb.label, s: sg.comb.score, t: sg.comb.t ? { rsi: sg.comb.t.rsi != null ? +sg.comb.t.rsi.toFixed(0) : null } : null };
+    if (a.type === 'hisse') {
+      const y = a.ins?.y, iy = a.ins?.i;
+      if (y || iy) o.an = { n: y?.n || null, mean: y?.mean || null, lo: y?.lo || null, hi: y?.hi || null, px: y?.px || null, cur: y?.cur || null, io: iy?.oneri || null, ih: iy?.hedef || null, it: iy?.tarih || null };
+      const r = safe(() => C.ratios(a), null);
+      if (r) o.r = { pe: r.pe, pb: r.pb, roe: r.roe, nm: r.nm, de: r.de, revG: r.revG, niG: r.niG, per: r.period };
+      const k = safe(() => karne(a), null); if (k) o.k = { g: k.good.map(txt).slice(0, 6), b: k.bad.map(txt).slice(0, 6), i: k.info.map(txt).slice(0, 4) };
+      o.cal = safe(() => calFor(a).slice(0, 5).map(x => [x.d, x.t]), []);
+    }
+    items[p.s] = o;
+  });
   for (const p of pos.filter(p => p.t === 'fon')) safe(() => {
     const a = S.assets[p.s]; if (!a) return; const h = C.latestHold(a), tf = a.tf || {};
     const px = (a.px || []).slice(-16).map(r => [r[0], r[4]]), rows = []; for (let i = px.length - 1; i > 0; i--) rows.push([px[i][0], px[i][1], px[i][1] / px[i - 1][1] - 1]);
@@ -1512,7 +1529,7 @@ function buildMobile() {
   return {
     v: 1, at: new Date().toISOString(), app: S.version || null,
     sum: { v: Math.round(P.value), c: Math.round(P.cost), u: Math.round(P.unreal), r: Math.round(P.realized), day: Math.round(dayV), n: pos.length },
-    cls, pos, funds,
+    cls, pos, funds, items,
     lt: { top: lt.rows.filter(r => r.key !== 'DIGER').slice(0, 20).map(r => [r.name, Math.round(r.total), +r.w.toFixed(4)]), sec: g.sec.slice(0, 10).map(([k, v]) => [k, +(v / (g.tot || 1)).toFixed(4)]), th: g.th.slice(0, 4).map(([k, v]) => [k, +(v / (g.tot || 1)).toFixed(4)]), cc: lt.byCc.slice(0, 8).map(([k, v]) => [k, +(v / (lt.total || 1)).toFixed(4)]) },
     bench: b ? b.rows.filter(r => !r.na).map(r => [r.k, Math.round(r.v), r.tr != null ? +r.tr.toFixed(4) : null, r.x != null ? +r.x.toFixed(4) : null, r.me ? 1 : 0]) : [],
     dikkat: lastDikkat.map(txt).slice(0, 10),

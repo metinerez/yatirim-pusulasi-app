@@ -71,7 +71,8 @@ $('#file').onchange = async e => {
 document.addEventListener('click', e => {
   const t = e.target.closest('nav button'); if (t) { tab = t.dataset.t; fsel = null; render(); scrollTo(0, 0); return; }
   const f = e.target.closest('[data-f]'); if (f) { tab = 'fon'; fsel = f.dataset.f; render(); scrollTo(0, 0); return; }
-  if (e.target.closest('.back')) { fsel = null; render(); }
+  const v = e.target.closest('[data-v]'); if (v) { tab = 'var'; fsel = v.dataset.v; render(); scrollTo(0, 0); return; }
+  if (e.target.closest('.back')) { fsel = null; render(); scrollTo(0, 0); }
 });
 
 function render() {
@@ -90,8 +91,10 @@ function render() {
   const age = (Date.now() - Date.parse(D.at)) / 36e5;
   $('#at').textContent = 'veri ' + new Date(D.at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
   const stale = age > 30 ? `<div class="warn">Bu veri ${nf(age / 24, 0)} gün önce kaydedilmiş. Bilgisayarda program açılınca dosya güncellenir; sonra "Yenile" ile yeniden seç.</div>` : '';
-  m.innerHTML = stale + ({ ozet, fon: () => fsel ? fonDetay(fsel) : fonList(), var: varlik, tak: takvim })[tab]();
+  try { m.innerHTML = stale + ({ ozet, fon: () => fsel ? fonDetay(fsel) : fonList(), var: () => fsel ? detay(fsel) : varlik(), tak: takvim })[tab](); }
+  catch (err) { m.innerHTML = `<div class="card"><h2>Bu bölüm açılamadı</h2><p class="sm">Ekran görüntüsünü gönderirsen düzeltilir.</p><p class="xs mut" style="word-break:break-word">${esc(err && (err.stack || err.message) || err)}</p><button class="back" type="button">‹ Geri</button></div>`; }
 }
+window.addEventListener('error', e => { const m = $('#main'); if (m && !m.innerHTML.includes('açılamadı')) m.insertAdjacentHTML('afterbegin', `<div class="warn">Hata: ${esc(e.message)}</div>`); });
 
 function ozet() {
   const s = D.sum, u = s.u, tot = D.cls.reduce((a, c) => a + c.v, 0) || 1;
@@ -131,8 +134,30 @@ function fonDetay(k) {
 }
 function varlik() {
   const T = { fon: 'Fon', hisse: 'Hisse', emtia: 'Emtia', coin: 'Kripto' };
-  return `<div class="card"><h2>Pozisyonlar</h2>${D.pos.map(p => `<div class="li${p.t === 'fon' ? ' tap' : ''}"${p.t === 'fon' ? ` data-f="${esc(p.s)}"` : ''}><div class="l"><b>${esc(p.s)} <span class="tag">${T[p.t] || esc(p.t)}</span>${p.sg ? ` <span class="tag ${/AL/.test(p.sg) ? 'up' : /SAT/.test(p.sg) ? 'dn' : ''}">${esc(p.sg)}</span>` : ''}</b><span>${esc(p.n)}</span></div><div class="r">${tl(p.v)}<div class="xs"><span class="${cl(p.d)}">${pc(p.d, 2)}</span> · <span class="${cl(p.u)}">${tl(p.u)}</span></div></div></div>`).join('')}</div>
-    <p class="xs mut">Sinyaller kurallara dayalı göstergelerdir; yatırım tavsiyesi değildir.</p>`;
+  return `<div class="card"><h2>Pozisyonlar</h2>${D.pos.map(p => `<div class="li tap" ${p.t === 'fon' ? 'data-f' : 'data-v'}="${esc(p.s)}"><div class="l"><b>${esc(p.s)} <span class="tag">${T[p.t] || esc(p.t)}</span>${p.sg ? ` <span class="tag ${/AL/.test(p.sg) ? 'up' : /SAT/.test(p.sg) ? 'dn' : ''}">${esc(p.sg)}</span>` : ''}</b><span>${esc(p.n)}</span></div><div class="r">${tl(p.v)}<div class="xs"><span class="${cl(p.d)}">${pc(p.d, 2)}</span> · <span class="${cl(p.u)}">${tl(p.u)}</span></div></div></div>`).join('')}</div>
+    <p class="xs mut">Ayrıntı için bir varlığa dokun. Sinyaller kurallara dayalı göstergelerdir; yatırım tavsiyesi değildir.</p>`;
+}
+function detay(k) {
+  const p = D.pos.find(x => x.s === k) || {}, o = (D.items || {})[k];
+  const T = { hisse: 'Hisse', emtia: 'Emtia', coin: 'Kripto' };
+  if (!o) return `<button class="back" type="button">‹ Varlıklar</button><div class="card"><b>${esc(k)}</b><p class="sm mut">Bu varlığın ayrıntısı telefon dosyasında yok. Bilgisayarda programı güncelleyip "Telefon dosyasını şimdi yaz"a bas, sonra burada Yenile.</p></div>`;
+  const an = o.an, r = o.r, kk = o.k, up = an && an.mean && an.px ? an.mean / an.px - 1 : null;
+  const pf = v => v == null ? '—' : nf(v, 1);
+  return `<button class="back" type="button">‹ Varlıklar</button>
+    <div class="card"><div class="row sp"><div><b style="font-size:19px">${esc(k)}</b> <span class="tag">${T[p.t] || esc(p.t || '')}</span><div class="xs mut">${esc(o.n || p.n || '')}</div></div>${o.sg ? `<span class="tag ${/AL/.test(o.sg.l) ? 'up' : /SAT/.test(o.sg.l) ? 'dn' : ''}">${esc(o.sg.l)}</span>` : ''}</div>
+      <div class="kp" style="margin-top:12px">
+        <div><span class="xs mut">Senin payın</span><b>${tl(p.v)}</b><span class="xs ${cl(p.u)}">${tl(p.u)} ${p.c ? pc(p.u / p.c) : ''}</span></div>
+        <div><span class="xs mut">Son gün</span><b class="${cl(p.d)}">${pc(p.d, 2)}</b><span class="xs mut">${dt(p.ld)}</span></div>
+        ${o.sg ? `<div><span class="xs mut">Sinyal skoru</span><b>${o.sg.s > 0 ? '+' : ''}${esc(o.sg.s)}</b><span class="xs mut">${o.sg.t && o.sg.t.rsi != null ? 'RSI ' + o.sg.t.rsi : ''}</span></div>` : ''}
+        ${an && (an.mean || an.io) ? `<div><span class="xs mut">Analist</span><b>${an.mean ? `<span class="${cl(up)}">${pc(up)}</span>` : esc(an.io)}</b><span class="xs mut">${an.n ? an.n + ' analist ort. hedef ' + nf(an.mean, 2) + (an.cur && an.cur !== 'TRY' ? ' ' + esc(an.cur) : ' TL') : ''}${an.io ? (an.n ? ' · ' : '') + 'İş Yatırım ' + esc(an.io) + (an.ih ? ' ' + nf(an.ih, 2) + ' TL' : '') : ''}</span></div>` : ''}
+      </div></div>
+    ${r ? `<div class="card"><h2>Temel oranlar <span class="xs mut">${esc(r.per || '')}</span></h2><div class="kp">
+      <div><span class="xs mut">F/K</span><b>${pf(r.pe)}</b></div><div><span class="xs mut">PD/DD</span><b>${pf(r.pb)}</b></div>
+      <div><span class="xs mut">Özkaynak kârlılığı</span><b>${pc(r.roe)}</b></div><div><span class="xs mut">Net marj</span><b>${pc(r.nm)}</b></div>
+      <div><span class="xs mut">Satış büyümesi</span><b class="${cl(r.revG)}">${pc(r.revG)}</b></div><div><span class="xs mut">Net kâr büyümesi</span><b class="${cl(r.niG)}">${pc(r.niG)}</b></div></div></div>` : ''}
+    ${kk && (kk.g.length || kk.b.length) ? `<div class="card"><h2>Karne</h2>${kk.g.length ? `<h3 class="up">Güçlü yanlar</h3><ul class="sm">${kk.g.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${kk.b.length ? `<h3 class="dn">Dikkat edilecekler</h3><ul class="sm">${kk.b.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${kk.i.length ? `<h3>Bilgi</h3><ul class="sm">${kk.i.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<p class="xs mut">Kurallara dayalı otomatik yorum; yatırım tavsiyesi değildir.</p></div>` : ''}
+    ${o.cal && o.cal.length ? `<div class="card"><h2>Yaklaşan</h2>${o.cal.map(([d, t]) => `<div class="li"><div class="l"><b>${esc(t)}</b></div><div class="r sm">${dt(d)}</div></div>`).join('')}</div>` : ''}
+    ${o.rows && o.rows.length ? `<div class="card"><h2>Son ${o.rows.length} işlem günü</h2><table>${o.rows.map(r => `<tr><td>${dt(r[0])}</td><td class="n">${nf(r[1], r[1] < 10 ? 4 : 2)}</td><td class="n ${cl(r[2])}">${pc(r[2], 2)}</td></tr>`).join('')}</table></div>` : ''}`;
 }
 function takvim() {
   return `<div class="card"><h2>Yaklaşan olaylar</h2>${D.up.length ? D.up.map(([d, s, t]) => `<div class="li"><div class="l"><b>${esc(s)}</b><span>${esc(t)}</span></div><div class="r sm">${dt(d)}</div></div>`).join('') : '<p class="sm mut">Yaklaşan olay yok.</p>'}</div>

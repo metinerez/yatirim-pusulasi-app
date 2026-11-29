@@ -299,6 +299,8 @@ async function selftest() {
         await mw.webContents.executeJavaScript("document.querySelector('[data-f]')?.click()"); await wait(500); await mshot('32-mobil-fon-detay');
         await mw.webContents.executeJavaScript("scrollTo(0, 900)"); await wait(400); await mshot('33-mobil-fon-icerik');
         result.mobilSayfa = await mw.webContents.executeJavaScript("document.querySelector('main').innerText.slice(0,400)");
+        await mw.webContents.executeJavaScript("document.querySelector('nav button[data-t=var]').click(); setTimeout(()=>document.querySelector('[data-v]')?.click(),200)"); await wait(800); await mshot('34-mobil-hisse');
+        result.mobilHisse = await mw.webContents.executeJavaScript("document.querySelector('main').innerText.slice(0,600)");
         mw.destroy();
       }
     } catch (err) { result.mobilHata = String(err && err.stack || err); }
