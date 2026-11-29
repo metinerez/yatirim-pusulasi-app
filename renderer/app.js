@@ -513,8 +513,8 @@ function exportXlsx() {
 }
 document.addEventListener('click', async e => {
   if (e.target.closest('#xlsOut')) { exportXlsx(); return; }
-  if (e.target.closest('#bkPick') && DESK) { const d = await window.pusula.pickBackupDir(); if (d) { S.settings.backupDir = d; await putSettings(); await window.pusulaFlush?.(); const at = await window.pusula.backupNow(); toast('Yedek klasörü kaydedildi.'); rBk(at); } return; }
-  if (e.target.closest('#bkNow') && DESK) { await window.pusulaFlush?.(); const at = await window.pusula.backupNow(); rBk(at); toast(at ? 'Yedeklendi.' : 'Yedeklenemedi; klasöre erişilebiliyor mu?'); return; }
+  if (e.target.closest('#bkPick') && DESK) { const d = await window.pusula.pickBackupDir(); if (d) { S.settings.backupDir = d; await putSettings(); await window.pusulaFlush?.(); const at = await window.pusula.backupNow(); toast('Yedek klasörü kaydedildi.'); rBk(at); try { window.pusula.writeMobile(JSON.stringify(buildMobile())); } catch (err) { } } return; }
+  if (e.target.closest('#bkNow') && DESK) { await window.pusulaFlush?.(); const at = await window.pusula.backupNow(); rBk(at); try { window.pusula.writeMobile(JSON.stringify(buildMobile())); } catch (err) { } toast(at ? 'Yedeklendi. Telefon dosyası da 1 dakika içinde yazılır.' : 'Yedeklenemedi; klasöre erişilebiliyor mu?'); return; }
   if (e.target.closest('#updChk') && DESK) { const b = e.target.closest('#updChk'); b.disabled = true; const r = await window.pusula.updateCheck(); b.disabled = false; toast(r.state === 'dev' ? 'Geliştirme sürümünde güncelleme denetlenmez.' : r.state === 'error' ? 'Denetlenemedi: ' + r.message : r.version && r.version !== r.current ? `Yeni sürüm ${r.version} indiriliyor; hazır olunca haber verilecek.` : 'Program güncel.'); }
 });
 function rBk(at) { const d = S.settings.backupDir; $('#bkInfo').textContent = d ? `${d}${at || S.settings.backupAt ? ' · son yedek ' + new Date(at || S.settings.backupAt).toLocaleString('tr-TR') : ''}` : 'Seçilmedi'; $('#bkNow').hidden = !d; }

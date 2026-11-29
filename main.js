@@ -42,13 +42,15 @@ function backup() {
   } catch (e) { }
   extBackup();
 }
+// Seçilen klasörün adı zaten YatirimPusulasi ise içine yeni bir YatirimPusulasi açma
+const subDir = dir => /^yatirimpusulasi$/i.test(path.basename(dir)) ? dir : path.join(dir, 'YatirimPusulasi');
 // Kullanıcının seçtiği klasöre (OneDrive / Google Drive gibi) ikinci yedek: güncel kopya + günlük kopyalar
 let extAt = 0;
 function extBackup(force) {
   try {
     const dir = data && data.settings && data.settings.main && data.settings.main.backupDir; if (!dir || !fs.existsSync(dir)) return;
     if (!force && Date.now() - extAt < 10 * 60e3) return; extAt = Date.now();
-    const sub = path.join(dir, 'YatirimPusulasi'); fs.mkdirSync(sub, { recursive: true });
+    const sub = subDir(dir); fs.mkdirSync(sub, { recursive: true });
     fs.copyFileSync(DATA(), path.join(sub, 'pusula-veri.json'));
     const day = path.join(sub, `pusula-${new Date().toISOString().slice(0, 10)}.json`); if (!fs.existsSync(day)) fs.copyFileSync(DATA(), day);
     const all = fs.readdirSync(sub).filter(x => /^pusula-\d{4}/.test(x)).sort();
@@ -62,7 +64,7 @@ function mobWrite() {
   mobTimer = null; const json = mobPend; mobPend = null; if (!json) return;
   try {
     const dir = data && data.settings && data.settings.main && data.settings.main.backupDir; if (!dir || !fs.existsSync(dir)) return;
-    mobAt = Date.now(); const sub = path.join(dir, 'YatirimPusulasi'); fs.mkdirSync(sub, { recursive: true });
+    mobAt = Date.now(); const sub = subDir(dir); fs.mkdirSync(sub, { recursive: true });
     const tmp = path.join(sub, 'pusula-mobil.json.tmp'); fs.writeFileSync(tmp, json); fs.renameSync(tmp, path.join(sub, 'pusula-mobil.json'));
   } catch (err) { }
 }
