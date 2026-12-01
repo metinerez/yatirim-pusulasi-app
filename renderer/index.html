@@ -94,6 +94,7 @@ ul.why{margin:0;padding-left:18px;font-size:15px}ul.why li{margin:3px 0}
 .lg{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .pio{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:6px 16px;font-size:14px}
 .why.g li::marker{color:var(--up)}.why.b li::marker{color:var(--dn)}
+.li2{padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.li2:last-child{border-bottom:0}
 .chk{display:grid;gap:8px}.chk label{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:400;margin:0}.chk input{width:18px;height:18px;margin-top:2px;flex:none}
 .rpk{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:12px}.rpk>div{background:var(--soft);border-radius:10px;padding:12px 14px}.rpk b{display:block;font-size:21px}
 @media print{header,#nav,#subnav,.noprint,#upd,#det,.toast,footer{display:none!important}body{background:#fff!important;color:#000}.card{box-shadow:none!important;border:1px solid #ccc;break-inside:avoid}main.band{padding:0}}
@@ -349,6 +350,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
         <button type="button" data-p="skor" class="on">Ucuzluk skoru</button><button type="button" data-p="sektor">Sektörüne göre iskontolu</button><button type="button" data-p="kalite">Ucuz + kârlı</button><button type="button" data-p="dusen">Zirveden uzak</button><button type="button" data-p="tahmin">Kârı artması beklenen</button><button type="button" data-p="rsi">Aşırı satım</button>
       </div>
       <select id="rdSek" aria-label="Sektör" style="min-height:40px"><option value="">Tüm sektörler</option></select>
+      <label class="sm" style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="rdRisk" checked style="width:18px;height:18px"> Risk bildirimi olanları gizle <span class="xs mut" id="rdRiskN"></span></label>
     </div>
     <p class="xs mut" id="rdDesc" style="margin:12px 0 0"></p>
   </div>

@@ -109,6 +109,7 @@ async function refresh(why, only) {
   if (res.bench) { data.bench = { main: res.bench }; }
   if (res.cal) { data.cal = { main: res.cal }; }
   if (res.fonlar) { data.fonlar = { main: res.fonlar }; }
+  if (res.risk) { data.risk = { main: res.risk }; }
   if (res.secmap) { const old = (data.secmap && data.secmap.main && data.secmap.main.map) || {}; data.secmap = { main: { map: { ...old, ...res.secmap }, at: new Date().toISOString() } }; }
   if (res.macro) {
     const mm = { ...((data.macro || {}).main || {}) };
@@ -146,6 +147,13 @@ ipcMain.handle('detail', async (e, index) => {
   index = parseInt(index, 10); if (!(index > 0)) throw new Error('geçersiz bildirim');
   if (detCache.has(index)) return detCache.get(index);
   const d = await sources.kapDetail(index); detCache.set(index, d); return d;
+});
+// Portföy dışı hisseler için anlık basın haberleri (analiz ve radar; 12 saat önbellek)
+const pressCache = new Map();
+ipcMain.handle('press-news', async (e, sym, name) => {
+  if (typeof sym !== 'string' || !/^[A-Z0-9.]{2,12}$/.test(sym)) return [];
+  const c = pressCache.get(sym); if (c && Date.now() - c.t < 12 * 3600e3) return c.v;
+  try { const v = await sources.pressNews(sym, typeof name === 'string' ? name.slice(0, 80) : ''); pressCache.set(sym, { t: Date.now(), v }); return v; } catch (err) { return []; }
 });
 // Fon içindeki hisselerin son günlük hareketi (fon detayında tahmini günlük hareket için)
 const liveCache = new Map();
@@ -272,6 +280,12 @@ async function selftest() {
     result.yeni = await win.webContents.executeJavaScript("(()=>({fon:document.querySelectorAll('#fsTable tbody tr').length, mine:document.querySelector('#fsMine')?.innerText.slice(0,300), vergi:document.querySelector('#vgFor')?.innerText.slice(0,500), vsum:document.querySelector('#vgSum')?.innerText.slice(0,300), rapor:document.querySelector('#rpBody')?.innerText.slice(0,500), sim:document.querySelector('#simBox')?.innerText.slice(0,300), div:document.querySelector('#divTable')?.innerText.slice(0,300)}))()");
     result.macro = data.macro && data.macro.main ? { ufe: Object.keys(data.macro.main.ufe || {}).length, pka: data.macro.main.pka, cpi: Object.keys((data.settings.cpi || {}).m || {}).length } : null;
     result.fonlar = data.fonlar && data.fonlar.main ? data.fonlar.main.rows.length : null;
+    // Haberler ve risk: radar ve hisse analizi
+    result.risk = data.risk && data.risk.main ? { n: Object.keys(data.risk.main.items).length, ornek: Object.entries(data.risk.main.items).slice(0, 4).map(([k, L]) => [k, L[0] && L[0].t.slice(0, 90)]), ralyh: (data.risk.main.items.RALYH || []).slice(0, 3) } : null;
+    result.gn = Object.fromEntries(Object.values(data.assets || {}).filter(a => a.gn).map(a => [a.sym, { n: a.gn.length, risk: a.gn.filter(x => x.r).length, ilk: a.gn[0] && a.gn[0].t.slice(0, 80) }]));
+    await win.webContents.executeJavaScript("window.pusulaGo('THYAO')"); await wait(2500); await win.webContents.executeJavaScript("[...document.querySelectorAll('#aBody h3')].find(h=>h.textContent.startsWith('Haberler'))?.scrollIntoView()"); await wait(600); await shot('36-haberler');
+    await win.webContents.executeJavaScript("location.hash='radar'; scrollTo(0,0)"); await wait(1500);
+    result.radarRisk = await win.webContents.executeJavaScript("document.querySelector('#rdRiskN')?.textContent||null");
     // Yeni menü: fon grubu alt sekmeleri
     await win.webContents.executeJavaScript("location.hash='fonlar'; scrollTo(0,0)"); await wait(1500); await shot('35-menu-fonlar');
     result.menu = await win.webContents.executeJavaScript("({nav:[...document.querySelectorAll('#nav a')].map(a=>a.textContent), sub:[...document.querySelectorAll('#subnav a')].map(a=>a.textContent+(a.classList.contains('on')?'*':''))})");

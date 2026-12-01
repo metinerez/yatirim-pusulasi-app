@@ -101,24 +101,48 @@ async function kapList(from, to, memberTypes) {
     body: JSON.stringify({ fromDate: trDate(from), toDate: trDate(to), memberTypes })
   });
 }
-async function kapNews(syms, sinceISO, progress) {
+// Risk sözcükleri: konkordato, iflas, tedbir, soruşturma … (KAP başlıkları ve haber başlıkları için)
+const RISK_RE = /konkordato|iflas|yakın izleme|tedbir|brüt takas|tek fiyat|işlem yasağı|işlem sırası[^.]{0,40}kapat|işlemlerin durdur|soruşturma|gözaltı|tutukla|suç duyurusu|kayyum|kayyım|haciz|temerrüt|borca batık|karşılıksız kal|ttk 376|376\. madde|kredi not[^.]{0,30}(düş|askı|izlemeye|negatif)|manipülasyon|aklama|masak|tasfiye|el konul|operasyon|dolandırıcılık|vurgun/;
+const isRisk = t => RISK_RE.test(String(t || '').toLocaleLowerCase('tr'));
+async function kapNews(syms, sinceISO, progress, rk) {
   const want = new Set(syms.map(s => s.toUpperCase())), out = {};
-  if (!want.size) return out;
   const start = sinceISO ? new Date(sinceISO + 'T00:00:00') : new Date(Date.now() - 30 * 864e5);
-  for (let a = new Date(start); a <= new Date(); a = new Date(a.getTime() + 3 * 864e5)) {
+  const rStart = rk ? new Date(rk.since + 'T00:00:00') : null;
+  if (!want.size && !rk) return out;
+  const from = rStart && rStart < start ? rStart : start;
+  for (let a = new Date(from); a <= new Date(); a = new Date(a.getTime() + 3 * 864e5)) {
     const b = new Date(Math.min(a.getTime() + 2 * 864e5, Date.now()));
     progress && progress(`KAP bildirimleri: ${trDate(a)} – ${trDate(b)}`);
     const list = await kapList(a, b, ['IGS', 'DDK']);
     for (const it of list || []) {
       const d = it.disclosureBasic || it; const codes = String(d.stockCode || '').split(/[,\s]+/).map(x => x.trim().toUpperCase()).filter(Boolean);
-      const hit = codes.filter(c => want.has(c)); if (!hit.length) continue;
-      const tip = kapTip(d.title); if (!tip) continue;
       const day = kapDate(d.publishDate); if (!day) continue;
-      out['k' + d.disclosureIndex] = { d: day, t: d.summary ? `${d.title}: ${String(d.summary).slice(0, 140)}` : d.title, s: 'KAP', u: `https://www.kap.org.tr/tr/Bildirim/${d.disclosureIndex}`, kat: 'kap', tip, ilgili: hit };
+      const text = d.summary ? `${d.title}: ${String(d.summary).slice(0, 160)}` : d.title;
+      // Tüm BIST şirketleri için risk kayıtları (radar ve analiz uyarıları)
+      if (rk && isRisk(text)) for (const c of codes) { const L = rk.items[c] || (rk.items[c] = []); if (!L.some(x => x.i === d.disclosureIndex)) L.push({ d: day, t: text.slice(0, 200), i: d.disclosureIndex }); }
+      if (a < start) continue;
+      const hit = codes.filter(c => want.has(c)); if (!hit.length) continue;
+      const tip = kapTip(d.title) || (isRisk(text) ? 'risk' : null); if (!tip) continue;
+      out['k' + d.disclosureIndex] = { d: day, t: text, s: 'KAP', u: `https://www.kap.org.tr/tr/Bildirim/${d.disclosureIndex}`, kat: 'kap', tip, ilgili: hit, idx: d.disclosureIndex };
     }
     await sleep(400);
   }
   return out;
+}
+/* ---------- Basın haberleri (Google Haberler RSS; kişisel haber okuyucu kullanımı) ---------- */
+async function pressNews(sym, name, days = 45) {
+  const nm = String(name || '').replace(/\b(A\.?Ş\.?|T\.?A\.?Ş\.?|SANAYİ|SANAYI|VE|TİCARET|TICARET|HOLDİNG|HOLDING)\b/gi, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 3).join(' ');
+  const q = nm && nm.length >= 3 ? `"${sym}" OR "${nm}"` : `"${sym}"`;
+  const xml = (await getBuf(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}+when:${days}d&hl=tr&gl=TR&ceid=TR:tr`, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'tr-TR,tr;q=0.9' } })).toString('utf8');
+  const out = [];
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const g = k => { const x = m[1].match(new RegExp(`<${k}[^>]*>([\\s\\S]*?)</${k}>`)); return x ? ent(x[1].replace(/<!\[CDATA\[|\]\]>/g, '')).trim() : ''; };
+    const src = g('source'); let t = g('title'); if (src && t.endsWith(' - ' + src)) t = t.slice(0, -(src.length + 3));
+    const d = new Date(g('pubDate')); if (isNaN(d)) continue;
+    out.push({ d: d.toISOString().slice(0, 10), t: t.slice(0, 220), src, u: g('link'), r: isRisk(t) ? 1 : 0 });
+  }
+  out.sort((a, b) => b.d.localeCompare(a.d));
+  const seen = new Set(); return out.filter(x => { const k = x.t.toLocaleLowerCase('tr').slice(0, 60); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 25);
 }
 
 
@@ -715,14 +739,26 @@ async function refreshAll(data, progress, only) {
     if (Object.keys(patch).length) patches[id] = patch;
     await sleep(250);
   }
-  // KAP: portföydeki ve takip edilen hisseler
-  let news = {};
+  // KAP: portföydeki ve takip edilen hisseler + tüm şirketler için risk kayıtları (konkordato, tedbir, soruşturma …)
+  let news = {}, risk = null;
   const since = data.settings && data.settings.main && data.settings.main.kapSince;
   if (!want) {
     try {
       const syms = Object.values(assets).filter(a => a && a.type === 'hisse' && a.mkt !== 'US').map(a => a.sym);
-      news = await kapNews(syms, since, progress);
+      const R0 = (data.risk && data.risk.main) || {}, lim = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
+      const rk = { since: R0.until ? new Date(Date.parse(R0.until) - 2 * 864e5).toISOString().slice(0, 10) : new Date(Date.now() - 150 * 864e5).toISOString().slice(0, 10), items: JSON.parse(JSON.stringify(R0.items || {})) };
+      news = await kapNews(syms, since, progress, rk);
+      for (const k of Object.keys(rk.items)) { rk.items[k] = rk.items[k].filter(x => x.d >= lim).sort((p, q) => q.d.localeCompare(p.d)).slice(0, 12); if (!rk.items[k].length) delete rk.items[k]; }
+      risk = { at: new Date().toISOString(), until: new Date().toISOString().slice(0, 10), items: rk.items };
     } catch (e) { errors.push(`KAP: ${e.message || e}`); }
+  }
+  // Basın haberleri: portföydeki ve takip edilen BIST hisseleri, günde bir
+  for (const [id, a] of Object.entries(assets)) {
+    if (!a || a.type !== 'hisse' || a.mkt === 'US' || a.noAuto) continue;
+    if (want && !want.has(a.sym)) continue;
+    if (!want && a.gnAt && Date.now() - Date.parse(a.gnAt) < 18 * 3600e3) continue;
+    try { progress && progress(`${a.sym} haberleri`); const L = await pressNews(a.sym, a.name); patches[id] = { ...(patches[id] || {}), gn: L, gnAt: new Date().toISOString() }; } catch (e) { }
+    await sleep(500);
   }
   // KAP: fon bildirimleri + aylık portföy dağılım raporu (fon içeriği)
   const funds = Object.entries(assets).filter(([id, a]) => a && a.type === 'fon' && a.sym && /^[A-Z0-9]{3}$/.test(a.sym) && (!want || want.has(a.sym)));
@@ -792,7 +828,7 @@ async function refreshAll(data, progress, only) {
       updated.push('fırsat radarı');
     } catch (e) { errors.push(`Fırsat radarı: ${e.message || e}`); radar = null; }
   }
-  return { patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap };
+  return { patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap, risk };
 }
 
-module.exports = { refreshAll, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };
+module.exports = { refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };
