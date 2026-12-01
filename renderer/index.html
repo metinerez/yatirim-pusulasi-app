@@ -40,6 +40,7 @@ nav{display:flex;gap:4px;overflow-x:auto;margin-top:20px;border-bottom:1px solid
 nav a{flex:none;padding:12px 16px;min-height:44px;color:var(--mut);text-decoration:none;font-weight:600;border-bottom:3px solid transparent}
 nav a.on{color:var(--ink);border-color:var(--gold)}nav a:hover{color:var(--ink)}
 nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+#subnav{display:flex;gap:8px;overflow-x:auto;padding:14px 0 2px}#subnav a{flex:none;padding:8px 14px;min-height:38px;border-radius:99px;border:1px solid var(--line);color:var(--mut);text-decoration:none;font-weight:600;font-size:14px}#subnav a.on{background:var(--ink);border-color:var(--ink);color:var(--card)}#subnav a:hover{color:var(--ink)}#subnav a.on:hover{color:var(--card)}
 section[data-v]{display:none}section[data-v].on{display:block}
 .grid{display:grid;gap:24px}.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
 .g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
@@ -94,7 +95,7 @@ ul.why{margin:0;padding-left:18px;font-size:15px}ul.why li{margin:3px 0}
 .why.g li::marker{color:var(--up)}.why.b li::marker{color:var(--dn)}
 .chk{display:grid;gap:8px}.chk label{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:400;margin:0}.chk input{width:18px;height:18px;margin-top:2px;flex:none}
 .rpk{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:12px}.rpk>div{background:var(--soft);border-radius:10px;padding:12px 14px}.rpk b{display:block;font-size:21px}
-@media print{header,#nav,.noprint,#upd,#det,.toast,footer{display:none!important}body{background:#fff!important;color:#000}.card{box-shadow:none!important;border:1px solid #ccc;break-inside:avoid}main.band{padding:0}}
+@media print{header,#nav,#subnav,.noprint,#upd,#det,.toast,footer{display:none!important}body{background:#fff!important;color:#000}.card{box-shadow:none!important;border:1px solid #ccc;break-inside:avoid}main.band{padding:0}}
 .note{background:var(--soft);border-radius:10px;padding:12px 14px;font-size:14px}
 .empty{padding:28px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:12px}
 .seg button{padding:0 12px}
@@ -128,9 +129,9 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 <header class="band"><div class="wrap">
   <div class="top"><h1>Yatırım Pusulası</h1><div class="row"><span class="thm" id="thm" role="group" aria-label="Tema"><button type="button" data-t="light">Açık</button><button type="button" data-t="dark">Koyu</button><button type="button" data-t="auto">Sistem</button></span><span class="xs mut" id="refMsg"></span><button class="ghost sm" id="refBtn" hidden>Verileri güncelle</button><span class="chip" id="st"><i></i><span>Yükleniyor…</span></span></div></div>
   <nav id="nav">
-    <a href="#ana" data-t="ana">Ana sayfa</a><a href="#fonlar" data-t="fonlar">Fonlar</a><a href="#hisseler" data-t="hisseler">Hisseler</a>
-    <a href="#emtia" data-t="emtia">Emtia</a><a href="#coin" data-t="coin">Coin</a><a href="#plan" data-t="plan">Plan ve risk</a><a href="#dolayli" data-t="dolayli">Dolaylı portföy</a><a href="#radar" data-t="radar">Fırsat radarı</a><a href="#fonsec" data-t="fonsec">Fon seçici</a><a href="#incele" data-t="incele">İncele</a><a href="#vergi" data-t="vergi">Vergi</a><a href="#veri" data-t="veri">Veri ve ayarlar</a>
+    <a href="#ana" data-t="ana">Ana sayfa</a><a href="#fonlar" data-t="fonlar">Fonlar</a><a href="#hisseler" data-t="hisseler">Hisseler</a><a href="#emtia" data-t="emtia">Emtia</a><a href="#coin" data-t="coin">Kripto</a><a href="#plan" data-t="plan">Plan</a><a href="#incele" data-t="incele">İncele</a><a href="#veri" data-t="veri">Ayarlar</a>
   </nav>
+  <div id="subnav" hidden></div>
 </div></header>
 
 <main class="band"><div class="wrap">
@@ -240,9 +241,9 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 </section>
 
 <section data-v="analiz">
-  <a class="back" id="aBack" href="#ana">← Geri</a>
-  <div class="row" style="justify-content:space-between;margin-bottom:16px">
-    <div class="row"><label for="aSel" style="margin:0">Varlık</label><select id="aSel" style="width:auto;min-width:200px"></select></div>
+  <a class="back" id="aBack" href="#ana" hidden>← Geri</a>
+  <div class="row" style="justify-content:space-between;margin:6px 0 16px">
+    <div class="row"><label for="aSel" style="margin:0" id="aSelL">Varlık</label><select id="aSel" style="width:auto;min-width:200px"></select></div>
     <div class="seg" id="rng"><button data-r="66">3A</button><button data-r="130">6A</button><button data-r="260" class="on">1Y</button><button data-r="99999">Tümü</button></div>
   </div>
   <div id="aBody"></div>

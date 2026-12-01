@@ -116,12 +116,27 @@ const CLS_COL = { fon: 'var(--teal)', hisse: 'var(--blue)', emtia: 'var(--gold)'
 const VIEWS = ['ana', 'fonlar', 'hisseler', 'emtia', 'coin', 'analiz', 'mali', 'dolayli', 'plan', 'radar', 'fonsec', 'incele', 'vergi', 'rapor', 'veri'];
 const ALIAS = { pusula: 'ana', portfoy: 'fonlar' };
 let view = 'ana', hash = 'ana', curType = null, selA = null, selM = null, range = 260, totRange = 99999, newsF = 'tum';
+// Üst menü grupları ve her grubun alt sekmeleri
+let aType = null;   // Analiz sekmesinin hangi varlık sınıfında açıldığı
+const GRP = { ana: 'ana', fonlar: 'fonlar', dolayli: 'fonlar', fonsec: 'fonlar', hisseler: 'hisseler', mali: 'hisseler', radar: 'hisseler', emtia: 'emtia', coin: 'coin', plan: 'plan', vergi: 'plan', rapor: 'plan', incele: 'incele', veri: 'veri' };
+const SUB = {
+  fonlar: [['fonlar', 'Fonlarım'], ['analiz', 'Fon detayı', 'fon'], ['dolayli', 'Dolaylı portföy'], ['fonsec', 'Fon seçici']],
+  hisseler: [['hisseler', 'Hisselerim'], ['analiz', 'Analiz', 'hisse'], ['mali', 'Mali tablolar'], ['radar', 'Fırsat radarı']],
+  emtia: [['emtia', 'Emtialarım'], ['analiz', 'Analiz', 'emtia']],
+  coin: [['coin', 'Kriptolarım'], ['analiz', 'Analiz', 'coin']],
+  plan: [['plan', 'Plan ve risk'], ['vergi', 'Vergi'], ['rapor', 'Aylık rapor']]
+};
+function goAnaliz(sym) { if (!S.assets[sym]) return; selA = sym; aType = S.assets[sym].type; if (location.hash === '#analiz') route(); else location.hash = 'analiz'; }
+window.pusulaGo = goAnaliz;
 function route() {
   let h = location.hash.slice(1); h = ALIAS[h] || h; hash = VIEWS.includes(h) ? h : 'ana';
   curType = CLS[hash] || null; view = curType ? 'sinif' : hash;
+  if (view === 'analiz' && !aType) aType = S.assets[selA]?.type || 'fon';
   document.querySelectorAll('section[data-v]').forEach(s => s.classList.toggle('on', s.dataset.v === view));
-  const navOn = view === 'analiz' ? CLS_HASH[S.assets[selA]?.type] : view === 'mali' ? 'hisseler' : hash;
+  const navOn = view === 'analiz' ? CLS_HASH[aType] : GRP[hash] || hash;
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === navOn));
+  const sub = SUB[navOn], sn = $('#subnav');
+  sn.hidden = !sub; if (sub) sn.innerHTML = sub.map(([v, l, t]) => `<a href="#${v}"${t ? ` data-at="${t}"` : ''} class="${(v === view || (v === hash && !t)) && (!t || t === aType) ? 'on' : ''}">${l}</a>`).join('');
   if (curType && !$('#txSym').value) $('#txType').value = curType;
   render();
 }
@@ -552,7 +567,7 @@ document.addEventListener('submit', async e => {
   let mkt = $('#inMkt').value; if (mkt === 'auto') mkt = guessMkt(trKey(sym) && GOLD_SET.has(trKey(sym)) ? trKey(sym) : sym);
   if (mkt === 'emtia' && GOLD_SET.has(trKey(sym))) sym = trKey(sym);
   sym = sym.replace(/\.IS$/, '');
-  if (S.assets[sym]) { toast(`${sym} zaten listende.`); selA = sym; location.hash = 'analiz'; return; }
+  if (S.assets[sym]) { toast(`${sym} zaten listende.`); goAnaliz(sym); return; }
   const type = { bist: 'hisse', us: 'hisse', coin: 'coin', fon: 'fon', emtia: 'emtia' }[mkt];
   const a = ensureAsset(sym, type); if (mkt === 'us') a.mkt = 'US';
   const gu = GOLD_UNITS.find(u => u[0] === sym); if (gu) a.name = gu[1];
@@ -754,7 +769,7 @@ document.addEventListener('click', e => {
   const del = e.target.closest('[data-del]');
   if (del) { if (del.dataset.arm) { delTx(del.dataset.del); toast('İşlem silindi.'); render(); } else { del.dataset.arm = 1; del.textContent = 'Sil?'; del.classList.add('dn'); setTimeout(() => { if (del.isConnected) { delete del.dataset.arm; del.textContent = '×'; } }, 3000); } return; }
   const ed = e.target.closest('[data-edit]'); if (ed) { const t = S.txns[ed.dataset.edit]; if (t) { $('#txHist').open = true; txEditMode(t); } return; }
-  const go = e.target.closest('[data-go]'); if (go) { selA = go.dataset.go; location.hash = 'analiz'; }
+  const go = e.target.closest('[data-go]'); if (go) { e.preventDefault(); goAnaliz(go.dataset.go); }
   const gm = e.target.closest('[data-gom]'); if (gm) { selM = gm.dataset.gom; location.hash = 'mali'; }
 });
 document.addEventListener('change', e => {
@@ -858,9 +873,9 @@ function fillSel(sel, list, cur) {
 }
 function rAnaliz() {
   clearRO();
-  const list = Object.values(S.assets).sort((a, b) => a.sym.localeCompare(b.sym));
-  if (!selA || !S.assets[selA]) selA = (list.find(a => a.px && a.px.length >= 30) || list[0] || {}).sym || null;
-  fillSel($('#aSel'), list, selA);
+  const all = Object.values(S.assets), list = all.filter(a => !aType || a.type === aType).sort((a, b) => (isWatch(a) - isWatch(b)) || a.sym.localeCompare(b.sym));
+  if (!selA || !S.assets[selA] || (aType && S.assets[selA].type !== aType)) selA = (list.find(a => !isWatch(a) && a.px && a.px.length >= 30) || list.find(a => a.px && a.px.length >= 30) || list[0] || {}).sym || null;
+  fillSel($('#aSel'), list, selA); $('#aSelL').textContent = ({ fon: 'Fon', hisse: 'Hisse', emtia: 'Emtia', coin: 'Kripto' })[aType] || 'Varlık';
   document.querySelectorAll('#rng button').forEach(b => b.classList.toggle('on', +b.dataset.r === range));
   const a = S.assets[selA], body = $('#aBody');
   { const t = a?.type; $('#aBack').href = '#' + (CLS_HASH[t] || 'ana'); $('#aBack').textContent = '← ' + (CLS_AD[t] || 'Ana sayfa'); document.querySelectorAll('#nav a').forEach(x => x.classList.toggle('on', x.dataset.t === CLS_HASH[t])); }
@@ -1233,7 +1248,7 @@ function txInfo() {
 }
 ['txSym', 'txQty', 'txPrice', 'txSide'].forEach(id => { $('#' + id)?.addEventListener('input', txInfo); $('#' + id)?.addEventListener('change', txInfo); });
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.chk != null) txInfo(); });
-document.addEventListener('click', e => { const g = e.target.closest('[data-goa]'); if (g) { selA = g.dataset.goa; } });
+document.addEventListener('click', e => { const g = e.target.closest('[data-goa]'); if (g) { e.preventDefault(); goAnaliz(g.dataset.goa); } });
 
 /* ---- Aylık rapor ---- */
 function qtyAt(sym, d) { let q = 0; for (const t of Object.values(S.txns)) if (t.sym === sym && t.d && t.d <= d) q += t.side === 'AL' ? +t.qty : -t.qty; return Math.max(0, q); }
@@ -1328,6 +1343,7 @@ function fundHoldCard(a) {
     ${ch && ch.removed.length ? `<p class="sm" style="margin:10px 0 0"><span class="dn">Çıkanlar:</span> ${ch.removed.slice(0, 8).map(i => esc(i.name || i.code)).join(', ')}</p>` : ''}
     <div class="grid g2" style="margin-top:16px">${sectorCard(lt1.rows, 'Sektör dağılımı', 'Fon')}<div class="card"><h3>Ülke ve varlık sınıfı</h3>${bars(lt1.byCc.slice(0, 8), lt1.total)}<div style="margin-top:12px">${bars(lt1.byCat.slice(0, 6), lt1.total)}</div></div></div></div>`;
 }
+document.addEventListener('click', e => { const a = e.target.closest('#subnav a[data-at]'); if (a) { aType = a.dataset.at; if (selA && S.assets[selA]?.type !== aType) selA = null; if (location.hash === '#analiz') { e.preventDefault(); route(); } } });
 document.addEventListener('click', async e => { const b = e.target.closest('[data-hfetch]'); if (!b) return; b.disabled = true; b.textContent = 'Getiriliyor…'; try { await pRefresh([b.dataset.hfetch]); } catch (err) { toast('Getirilemedi: ' + (err.message || err)); } });
 
 /* ---- Kendi senaryonu kur (stres testi) ---- */

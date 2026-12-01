@@ -255,9 +255,9 @@ async function selftest() {
     await win.webContents.executeJavaScript("document.querySelector('[data-gom=NVDA]')?.click()"); await wait(2000); await shot('14-nvda-mali');
     result.radar = data.radar && data.radar.main ? { n: Object.keys(data.radar.main.rows || {}).length, top: (data.radar.main.top100 || []).length, tech: Object.keys(data.radar.main.tech || {}).length, ornek: data.radar.main.rows.THYAO } : null;
     // Analist beklentileri / karne / takvim
-    await win.webContents.executeJavaScript("location.hash='analiz'; setTimeout(()=>{const s=document.querySelector('#aSel'); s.value='THYAO'; s.dispatchEvent(new Event('change'));},300)"); await wait(2500);
+    await win.webContents.executeJavaScript("window.pusulaGo('THYAO')"); await wait(2500);
     await win.webContents.executeJavaScript("[...document.querySelectorAll('#aBody h3')].find(h=>h.textContent.startsWith('Analist'))?.scrollIntoView()"); await wait(800); await shot('16-analist-thyao');
-    await win.webContents.executeJavaScript("{const s=document.querySelector('#aSel'); s.value='NVDA'; s.dispatchEvent(new Event('change'));}"); await wait(1500);
+    await win.webContents.executeJavaScript("window.pusulaGo('NVDA')"); await wait(1500);
     await win.webContents.executeJavaScript("[...document.querySelectorAll('#aBody h3')].find(h=>h.textContent.startsWith('Analist'))?.scrollIntoView()"); await wait(800); await shot('17-analist-nvda');
     await win.webContents.executeJavaScript("location.hash='mali'; setTimeout(()=>{const s=document.querySelector('#mSel'); s.value='THYAO'; s.dispatchEvent(new Event('change'));},300)"); await wait(2500);
     await win.webContents.executeJavaScript("[...document.querySelectorAll('#mBody h3')].find(h=>h.textContent.startsWith('Nakit'))?.scrollIntoView()"); await wait(800); await shot('18-mali-nakit');
@@ -272,8 +272,11 @@ async function selftest() {
     result.yeni = await win.webContents.executeJavaScript("(()=>({fon:document.querySelectorAll('#fsTable tbody tr').length, mine:document.querySelector('#fsMine')?.innerText.slice(0,300), vergi:document.querySelector('#vgFor')?.innerText.slice(0,500), vsum:document.querySelector('#vgSum')?.innerText.slice(0,300), rapor:document.querySelector('#rpBody')?.innerText.slice(0,500), sim:document.querySelector('#simBox')?.innerText.slice(0,300), div:document.querySelector('#divTable')?.innerText.slice(0,300)}))()");
     result.macro = data.macro && data.macro.main ? { ufe: Object.keys(data.macro.main.ufe || {}).length, pka: data.macro.main.pka, cpi: Object.keys((data.settings.cpi || {}).m || {}).length } : null;
     result.fonlar = data.fonlar && data.fonlar.main ? data.fonlar.main.rows.length : null;
+    // Yeni menü: fon grubu alt sekmeleri
+    await win.webContents.executeJavaScript("location.hash='fonlar'; scrollTo(0,0)"); await wait(1500); await shot('35-menu-fonlar');
+    result.menu = await win.webContents.executeJavaScript("({nav:[...document.querySelectorAll('#nav a')].map(a=>a.textContent), sub:[...document.querySelectorAll('#subnav a')].map(a=>a.textContent+(a.classList.contains('on')?'*':''))})");
     // Fon içeriği (fon detayı), sektör, senaryo, karar karnesi
-    await win.webContents.executeJavaScript("location.hash='analiz'; scrollTo(0,0); setTimeout(()=>{const s=document.querySelector('#aSel'); s.value='AFT'; s.dispatchEvent(new Event('change'));},300)"); await wait(6000); await shot('23-fon-gunluk');
+    await win.webContents.executeJavaScript("scrollTo(0,0); window.pusulaGo('AFT')"); await wait(6000); await shot('23-fon-gunluk');
     result.fonGunluk = await win.webContents.executeJavaScript("document.querySelector('#fonGunluk')?.innerText.slice(0,1500)||null");
     await win.webContents.executeJavaScript("document.querySelector('#fonIcerik')?.scrollIntoView()"); await wait(800); await shot('23-fon-icerik');
     await win.webContents.executeJavaScript("location.hash='dolayli'"); await wait(2000); await win.webContents.executeJavaScript("[...document.querySelectorAll('#dBody h3')].find(h=>h.textContent.startsWith('Sektör'))?.scrollIntoView()"); await wait(800); await shot('24-sektor');
