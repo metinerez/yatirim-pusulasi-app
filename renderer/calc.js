@@ -220,6 +220,53 @@ const C = (() => {
     };
   }
 
+  /* ---------- Sinyal geçmişi ve geriye dönük test ----------
+     Her gün için teknik skoru (destek/direnç hariç dört bileşen, 100'e ölçekli) yeniden hesaplar.
+     Kural: skor +20'yi geçince AL (ertesi gün kapanışından girer), −20'nin altına inince SAT. */
+  function sigHistory(px, ser) {
+    if (!px || px.length < 60) return null;
+    const c = px.map(r => r[4]), n = c.length, { s20, s50, s200, R, M, B } = ser, sc = new Array(n).fill(null);
+    for (let i = 26; i < n; i++) {
+      let t = 0;
+      if (s200[i] != null) { t += c[i] > s200[i] ? .5 : -.5; t += s50[i] > s200[i] ? .5 : -.5; }
+      else if (s50[i] != null) { t += c[i] > s50[i] ? .5 : -.5; t += s20[i] > s50[i] ? .5 : -.5; }
+      else if (s20[i] != null) t += c[i] > s20[i] ? .5 : -.5;
+      let mc = 0; if (M.h[i] != null && M.h[i - 1] != null) { mc += M.h[i] > 0 ? .5 : -.5; mc += M.h[i] > M.h[i - 1] ? .5 : -.5; }
+      const r = R[i]; const rv = r == null ? 0 : r < 30 ? 1 : r < 40 ? .5 : r > 75 ? -1 : r > 65 ? -.5 : 0;
+      let bv = 0; if (B.up[i] != null && B.up[i] > B.lo[i]) { const pb = (c[i] - B.lo[i]) / (B.up[i] - B.lo[i]); bv = pb < 0 ? 1 : pb < .2 ? .5 : pb > 1 ? -1 : pb > .8 ? -.5 : 0; }
+      sc[i] = Math.round((30 * t + 20 * mc + 20 * rv + 15 * bv) / 85 * 100);
+    }
+    const ev = []; let hold = false;
+    for (let i = 27; i < n; i++) {
+      if (sc[i] == null) continue;
+      if (!hold && sc[i] >= 20 && (sc[i - 1] == null || sc[i - 1] < 20)) { ev.push({ i, k: 'AL', s: sc[i] }); hold = true; }
+      else if (hold && sc[i] <= -20) { ev.push({ i, k: 'SAT', s: sc[i] }); hold = false; }
+    }
+    return { sc, ev };
+  }
+  function backtest(px, h, from) {
+    if (!h) return null;
+    const c = px.map(r => r[4]), n = c.length, st = Math.max(27, from || 0);
+    const trades = []; let open = null, eq = 1, peak = 1, mdd = 0;
+    const evs = h.ev.filter(e => e.i >= st && e.i + 1 < n);
+    for (const e of evs) {
+      if (e.k === 'AL' && !open) open = { i: e.i + 1, p: c[e.i + 1], d: px[e.i + 1][0] };
+      else if (e.k === 'SAT' && open) { const p = c[e.i + 1]; trades.push({ d0: open.d, d1: px[e.i + 1][0], p0: open.p, p1: p, r: p / open.p - 1, days: e.i + 1 - open.i }); open = null; }
+    }
+    if (open) trades.push({ d0: open.d, d1: null, p0: open.p, p1: c[n - 1], r: c[n - 1] / open.p - 1, days: n - 1 - open.i, open: true });
+    // Strateji eğrisi (elde iken fiyatla, nakitte sabit)
+    const curve = []; let inPos = false, k = 0; const set = new Map(); for (const t of trades) { set.set(t.d0, 1); if (t.d1) set.set(t.d1, 0); }
+    for (let i = st; i < n; i++) {
+      if (inPos && i > st) eq *= c[i] / c[i - 1];
+      const s = set.get(px[i][0]); if (s === 1) inPos = true; else if (s === 0) inPos = false;
+      peak = Math.max(peak, eq); mdd = Math.min(mdd, eq / peak - 1); curve.push([i, eq]);
+    }
+    const closed = trades.filter(t => !t.open), wins = closed.filter(t => t.r > 0).length;
+    const fwd = (k, d) => { const L = h.ev.filter(e => e.k === k && e.i >= st && e.i + d < n).map(e => c[e.i + d] / c[e.i] - 1); return L.length ? { n: L.length, avg: L.reduce((s, x) => s + x, 0) / L.length, hit: L.filter(x => k === 'AL' ? x > 0 : x < 0).length / L.length } : null; };
+    let bmdd = 0, bpk = c[st]; for (let i = st; i < n; i++) { bpk = Math.max(bpk, c[i]); bmdd = Math.min(bmdd, c[i] / bpk - 1); }
+    return { trades, strat: eq - 1, bh: c[n - 1] / c[st] - 1, mdd, bmdd, win: closed.length ? wins / closed.length : null, nClosed: closed.length, avg: closed.length ? closed.reduce((s, t) => s + t.r, 0) / closed.length : null, inMkt: curve.length ? trades.reduce((s, t) => s + t.days, 0) / curve.length : null, fwdAl: fwd('AL', 20), fwdSat: fwd('SAT', 20), curve, st };
+  }
+
   /* ---------- Mali tablolar ---------- */
   const FIN = [
     ['rev', 'Hasılat', 'flow'], ['gp', 'Brüt kâr', 'flow'], ['ebitda', 'FAVÖK', 'flow'], ['op', 'Esas faaliyet kârı', 'flow'], ['ni', 'Net kâr (ana ortaklık)', 'flow'],
@@ -507,6 +554,6 @@ const C = (() => {
     for (const [hi, r] of T) { if (m <= lo) break; t += (Math.min(m, hi) - lo) * r; lo = hi; }
     return Math.max(0, t);
   }
-  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions };
+  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = C;

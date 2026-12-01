@@ -76,7 +76,8 @@ button.x{background:none;border:0;color:var(--mut);min-height:36px;padding:0 8px
 button:disabled{opacity:.45;cursor:not-allowed}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0;background:transparent;color:var(--mut);min-height:38px;font-size:14px}.seg button.on{background:var(--btn);color:var(--btni)}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-.fig{position:relative;min-height:360px}.fig.s{min-height:120px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.chk-l{display:inline-flex;gap:4px;align-items:center;cursor:pointer;white-space:nowrap}.chk-l input{margin:0}
+.fig{position:relative;min-height:380px}.fig.s{min-height:120px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.4;display:none;z-index:2;white-space:nowrap;box-shadow:0 4px 14px var(--shadow)}
 .sig{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .big{font-size:clamp(30px,4vw,44px);font-weight:800;line-height:1}
@@ -246,7 +247,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
   <a class="back" id="aBack" href="#ana" hidden>← Geri</a>
   <div class="row" style="justify-content:space-between;margin:6px 0 16px">
     <div class="row"><label for="aSel" style="margin:0" id="aSelL">Varlık</label><select id="aSel" style="width:auto;min-width:200px"></select></div>
-    <div class="seg" id="rng"><button data-r="66">3A</button><button data-r="130">6A</button><button data-r="260" class="on">1Y</button><button data-r="99999">Tümü</button></div>
+    <div class="seg" id="rng"><button data-r="22">1A</button><button data-r="66">3A</button><button data-r="130">6A</button><button data-r="260" class="on">1Y</button><button data-r="780">3Y</button><button data-r="99999">Tümü</button></div>
   </div>
   <div id="aBody"></div>
 </section>

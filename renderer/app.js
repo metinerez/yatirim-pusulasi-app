@@ -786,7 +786,7 @@ document.addEventListener('change', e => {
 
 /* ---------------- Grafikler ---------------- */
 let ROs = [];
-const clearRO = () => { ROs.forEach(r => r.disconnect()); ROs = []; };
+const clearRO = () => { ROs.forEach(r => r.disconnect()); ROs = []; HOV = []; };
 function observe(el, fn) { const r = new ResizeObserver(() => { try { fn(); } catch (e) { console.error(e); } }); r.observe(el); ROs.push(r); }
 function ticks(lo, hi, n) {
   const raw = (hi - lo) / n, st = Math.pow(10, Math.floor(Math.log10(raw))), e = raw / st;
@@ -799,77 +799,117 @@ function frame(a, t) {
   const n = a.px.length, st = Math.max(0, n - range);
   return { n, st, idx: Array.from({ length: n - st }, (_, k) => k + st) };
 }
-function drawPrice(fig, a, t, txns) {
-  const svg = fig.querySelector('svg'), tip = fig.querySelector('.tip'), px = a.px, { n, st, idx } = frame(a, t), { s50, s200, B } = t.series;
+// Grafik seçenekleri (Ayarlar'da saklanır): çizgi/mum ve katmanlar
+const CH_DEF = { type: 'line', l: { s20: 0, s50: 1, s200: 1, bb: 1, lv: 1, sg: 1, tx: 1, vol: 1 } };
+const chOpt = () => { const c = S.settings.chart || {}; return { type: c.type || CH_DEF.type, l: { ...CH_DEF.l, ...(c.l || {}) } }; };
+let HOV = [];
+function chartBar(a) {
+  const o = chOpt(), ohlc = (a.px || []).slice(-30).some(r => r[2] != null && r[3] != null && r[2] !== r[3]), vol = (a.px || []).slice(-30).some(r => r[5] > 0);
+  const L = [['s20', '20 gün', 'var(--up)'], ['s50', '50 gün', 'var(--blue)'], ['s200', '200 gün', 'var(--cpi)'], ['bb', 'Bollinger', 'var(--mut)'], ['lv', 'Destek/direnç', 'var(--mut)'], ['sg', 'Al/sat sinyalleri', 'var(--up)'], ['tx', 'İşlemlerim', 'var(--ink)']].concat(vol ? [['vol', 'Hacim', 'var(--mut)']] : []);
+  return `<div class="row sm chbar" style="gap:10px;margin-bottom:8px;flex-wrap:wrap;align-items:center">
+    ${ohlc ? `<div class="seg" role="group" aria-label="Grafik türü"><button type="button" data-cht="line" class="${o.type !== 'candle' ? 'on' : ''}">Çizgi</button><button type="button" data-cht="candle" class="${o.type === 'candle' ? 'on' : ''}">Mum</button></div>` : ''}
+    ${L.map(([k, l, c]) => `<label class="chk-l"><input type="checkbox" data-chl="${k}"${o.l[k] ? ' checked' : ''}> <span style="color:${c}">━</span> ${l}</label>`).join('')}
+  </div>`;
+}
+document.addEventListener('click', async e => { const b = e.target.closest('[data-cht]'); if (!b) return; S.settings.chart = { ...chOpt(), type: b.dataset.cht }; await putSettings(); render(); });
+document.addEventListener('change', async e => { const c = e.target.closest('[data-chl]'); if (!c) return; const o = chOpt(); o.l[c.dataset.chl] = c.checked ? 1 : 0; S.settings.chart = o; await putSettings(); render(); });
+function drawPrice(fig, a, t, txns, hist) {
+  const svg = fig.querySelector('svg'), tip = fig.querySelector('.tip'), px = a.px, { n, st, idx } = frame(a, t), { s20, s50, s200, B } = t.series, o = chOpt();
+  const candle = o.type === 'candle' && px.slice(-30).some(r => r[2] !== r[3]), vol = o.l.vol && idx.some(i => px[i][5] > 0);
+  const evAt = new Map((hist?.ev || []).map(e => [e.i, e]));
   let geo = null;
   const draw = () => {
     const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
-    const nar = W < 520, L = nar ? 52 : 66, R = nar ? 74 : 104, T = 12, Bm = 26, iw = W - L - R, ih = H - T - Bm;
+    const nar = W < 520, L = nar ? 52 : 66, R = nar ? 74 : 104, T = 12, Bm = 26, iw = W - L - R, ihAll = H - T - Bm, vh = vol ? Math.round(ihAll * .16) : 0, ih = ihAll - vh;
     let lo = Infinity, hi = -Infinity;
-    for (const i of idx) { lo = Math.min(lo, px[i][3] ?? px[i][4], B.lo[i] ?? Infinity); hi = Math.max(hi, px[i][2] ?? px[i][4], B.up[i] ?? -Infinity); }
-    lo = Math.min(lo, t.stop); hi = Math.max(hi, t.t1); const pd = (hi - lo) * .04; lo -= pd; hi += pd;
-    const X = i => L + (i - st) / Math.max(1, n - 1 - st) * iw, Y = v => T + (hi - v) / (hi - lo) * ih;
+    for (const i of idx) { lo = Math.min(lo, px[i][3] ?? px[i][4], o.l.bb ? B.lo[i] ?? Infinity : Infinity); hi = Math.max(hi, px[i][2] ?? px[i][4], o.l.bb ? B.up[i] ?? -Infinity : -Infinity); }
+    lo = Math.min(lo, t.stop); hi = Math.max(hi, t.t1); const pd = (hi - lo) * .05; lo -= pd; hi += pd;
+    const X = i => L + (i - st + .5) / Math.max(1, n - st) * iw, Y = v => T + (hi - v) / (hi - lo) * ih, cw = Math.max(1, iw / Math.max(1, n - st) * .7);
     const path = arr => { let s = '', pen = false; for (const i of idx) { const v = arr[i]; if (v == null) { pen = false; continue; } s += (pen ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); pen = true; } return s; };
-    const bi = idx.filter(i => B.up[i] != null);
-    const band = bi.length ? 'M' + bi.map(i => X(i).toFixed(1) + ' ' + Y(B.up[i]).toFixed(1)).join('L') + 'L' + bi.reverse().map(i => X(i).toFixed(1) + ' ' + Y(B.lo[i]).toFixed(1)).join('L') + 'Z' : '';
     let g = '';
     for (const v of ticks(lo, hi, nar ? 4 : 6)) g += `<line x1="${L}" x2="${L + iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${COL.line}"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="${COL.mut}">${esc(nar && Math.abs(v) >= 1e6 ? fmt(v / 1e6, 1) + 'mn' : fc(v))}</text>`;
     const every = Math.max(1, Math.ceil(idx.length / Math.max(2, Math.floor(iw / (nar ? 80 : 110)))));
     for (let k = 0; k < idx.length; k += every) { const i = idx[k]; g += `<text x="${X(i)}" y="${H - 7}" text-anchor="middle" font-size="12" fill="${COL.mut}">${esc(dshort(px[i][0]))}</text>`; }
+    // Sinyal dönemleri: AL ile SAT arasını hafifçe boya
+    if (o.l.sg && hist) { let s0 = null; for (const e of hist.ev) { if (e.k === 'AL') s0 = e.i; else if (s0 != null) { if (e.i >= st) g += `<rect x="${X(Math.max(s0, st))}" width="${Math.max(1, X(e.i) - X(Math.max(s0, st)))}" y="${T}" height="${ih}" fill="${COL.up}" opacity=".05"/>`; s0 = null; } } if (s0 != null) g += `<rect x="${X(Math.max(s0, st))}" width="${Math.max(1, X(n - 1) - X(Math.max(s0, st)))}" y="${T}" height="${ih}" fill="${COL.up}" opacity=".05"/>`; }
     g += `<rect x="${L}" width="${iw}" y="${Y(t.zone[1])}" height="${Math.max(2, Y(t.zone[0]) - Y(t.zone[1]))}" fill="${COL.up}" opacity=".14"/>`;
-    if (band) g += `<path d="${band}" fill="${COL.blue}" opacity=".07"/>`;
-    g += `<path d="${path(s200)}" fill="none" stroke="${COL.s200}" stroke-width="1.5"/><path d="${path(s50)}" fill="none" stroke="${COL.blue}" stroke-width="1.5"/>`;
-    g += `<path d="${path(px.map(r => r[4]))}" fill="none" stroke="${COL.ink}" stroke-width="1.8" stroke-linejoin="round"/>`;
-    const lines = [{ v: t.stop, c: COL.dn, l: 'Stop' }, { v: t.t1, c: COL.up, l: 'Hedef 1' }];
-    for (const x of lines) g += `<line x1="${L}" x2="${L + iw}" y1="${Y(x.v)}" y2="${Y(x.v)}" stroke="${x.c}" stroke-dasharray="4 4"/>`;
-    for (const x of txns) {
-      let i = idx.find(j => px[j][0] >= x.d); if (i == null) continue;
-      const cx = X(i), cy = Y(+x.price), s = 6;
-      g += x.side === 'AL' ? `<path d="M${cx} ${cy + 2}l${s} ${s * 1.6}h${-2 * s}z" fill="${COL.up}"/>` : `<path d="M${cx} ${cy - 2}l${s} ${-s * 1.6}h${-2 * s}z" fill="${COL.dn}"/>`;
-    }
-    const labs = [{ v: t.last, l: fc(t.last), bg: COL.ink, fg: 'var(--bg)' }, { v: t.stop, l: 'Stop ' + fc(t.stop), fg: COL.dn }, { v: t.t1, l: 'H1 ' + fc(t.t1), fg: COL.up }, { v: (t.zone[0] + t.zone[1]) / 2, l: 'Alım', fg: COL.up }]
-      .map(o => ({ ...o, y: Y(o.v) })).sort((a, b) => a.y - b.y);
+    if (o.l.bb) { const bi = idx.filter(i => B.up[i] != null); if (bi.length) g += `<path d="M${bi.map(i => X(i).toFixed(1) + ' ' + Y(B.up[i]).toFixed(1)).join('L')}L${bi.slice().reverse().map(i => X(i).toFixed(1) + ' ' + Y(B.lo[i]).toFixed(1)).join('L')}Z" fill="${COL.blue}" opacity=".07"/>`; }
+    if (o.l.lv) for (const [arr, c, lb] of [[t.sup, COL.up, 'D'], [t.res, COL.dn, 'R']]) arr.forEach((x, k) => { if (x.v > lo && x.v < hi) g += `<line x1="${L}" x2="${L + iw}" y1="${Y(x.v)}" y2="${Y(x.v)}" stroke="${c}" stroke-dasharray="1 4" opacity=".8"/><text x="${L + 4}" y="${Y(x.v) - 3}" font-size="10" fill="${c}">${lb}${k + 1} ${esc(fc(x.v))}</text>`; });
+    if (o.l.s200) g += `<path d="${path(s200)}" fill="none" stroke="${COL.s200}" stroke-width="1.5"/>`;
+    if (o.l.s50) g += `<path d="${path(s50)}" fill="none" stroke="${COL.blue}" stroke-width="1.5"/>`;
+    if (o.l.s20) g += `<path d="${path(s20)}" fill="none" stroke="${COL.up}" stroke-width="1.2" opacity=".8"/>`;
+    if (candle) for (const i of idx) { const [, op, h, l, c] = px[i], up = c >= op, col = up ? COL.up : COL.dn; g += `<line x1="${X(i)}" x2="${X(i)}" y1="${Y(h)}" y2="${Y(l)}" stroke="${col}"/><rect x="${X(i) - cw / 2}" width="${cw}" y="${Y(Math.max(op, c))}" height="${Math.max(1, Math.abs(Y(op) - Y(c)))}" fill="${up ? 'var(--card)' : col}" stroke="${col}"/>`; }
+    else g += `<path d="${path(px.map(r => r[4]))}" fill="none" stroke="${COL.ink}" stroke-width="1.8" stroke-linejoin="round"/>`;
+    if (vol) { let vm = 0; for (const i of idx) vm = Math.max(vm, px[i][5] || 0); const y0 = T + ih + vh; for (const i of idx) { const v = px[i][5] || 0; if (!v) continue; const hh = v / vm * (vh - 4); g += `<rect x="${X(i) - cw / 2}" width="${cw}" y="${y0 - hh}" height="${hh}" fill="${px[i][4] >= px[i][1] ? COL.up : COL.dn}" opacity=".35"/>`; } g += `<text x="${L - 8}" y="${T + ih + 12}" text-anchor="end" font-size="11" fill="${COL.mut}">hacim</text>`; }
+    for (const x of [{ v: t.stop, c: COL.dn }, { v: t.t1, c: COL.up }]) g += `<line x1="${L}" x2="${L + iw}" y1="${Y(x.v)}" y2="${Y(x.v)}" stroke="${x.c}" stroke-dasharray="4 4"/>`;
+    if (o.l.sg && hist) for (const e of hist.ev) { if (e.i < st) continue; const cx = X(e.i), al = e.k === 'AL', cy = al ? Y(px[e.i][3] ?? px[e.i][4]) + 14 : Y(px[e.i][2] ?? px[e.i][4]) - 14; g += `<g><circle cx="${cx}" cy="${cy}" r="8" fill="${al ? COL.up : COL.dn}"/><text x="${cx}" y="${cy + 3.5}" text-anchor="middle" font-size="9" font-weight="700" fill="var(--card)">${al ? 'AL' : 'S'}</text></g>`; }
+    if (o.l.tx) for (const x of txns) { const i = idx.find(j => px[j][0] >= x.d); if (i == null) continue; const cx = X(i), cy = Y(+x.price), s = 6; g += x.side === 'AL' ? `<path d="M${cx} ${cy + 2}l${s} ${s * 1.6}h${-2 * s}z" fill="${COL.up}" stroke="var(--ink)" stroke-width="1"/>` : `<path d="M${cx} ${cy - 2}l${s} ${-s * 1.6}h${-2 * s}z" fill="${COL.dn}" stroke="var(--ink)" stroke-width="1"/>`; }
+    const labs = [{ v: t.last, l: fc(t.last), bg: COL.ink, fg: 'var(--bg)' }, { v: t.stop, l: 'Stop ' + fc(t.stop), fg: COL.dn }, { v: t.t1, l: 'H1 ' + fc(t.t1), fg: COL.up }, { v: (t.zone[0] + t.zone[1]) / 2, l: 'Alım', fg: COL.up }].map(o => ({ ...o, y: Y(o.v) })).sort((a, b) => a.y - b.y);
     for (let k = 1; k < labs.length; k++) labs[k].y = Math.max(labs[k].y, labs[k - 1].y + 17);
     const over = labs[labs.length - 1].y - (T + ih); if (over > 0) labs.forEach(o => o.y -= over);
-    for (const o of labs) g += (o.bg ? `<rect x="${L + iw + 4}" y="${o.y - 10}" width="${R - 6}" height="19" rx="4" fill="${o.bg}"/>` : '') + `<text x="${L + iw + 9}" y="${o.y + 4}" font-size="12" font-weight="700" fill="${o.fg}">${esc(nar ? o.l.replace('Stop ', 'S ').replace('Alım', 'Alım') : o.l)}</text>`;
-    g += `<g id="hv"></g><rect x="${L}" y="${T}" width="${iw}" height="${ih}" fill="transparent" id="hit"/>`;
-    svg.innerHTML = g; geo = { L, iw, T, ih, X, Y, W };
+    for (const o of labs) g += (o.bg ? `<rect x="${L + iw + 4}" y="${o.y - 10}" width="${R - 6}" height="19" rx="4" fill="${o.bg}"/>` : '') + `<text x="${L + iw + 9}" y="${o.y + 4}" font-size="12" font-weight="700" fill="${o.fg}">${esc(nar ? o.l.replace('Stop ', 'S ') : o.l)}</text>`;
+    g += `<g class="hv"></g><rect x="${L}" y="${T}" width="${iw}" height="${ihAll}" fill="transparent"/>`;
+    svg.innerHTML = g; geo = { L, iw, T, ih: ihAll, X, Y, W };
   };
   observe(svg, draw);
-  svg.addEventListener('mousemove', e => {
-    if (!geo) return; const r = svg.getBoundingClientRect(), x = e.clientX - r.left;
-    if (x < geo.L || x > geo.L + geo.iw) { tip.style.display = 'none'; svg.querySelector('#hv').innerHTML = ''; return; }
-    const i = Math.round(st + (x - geo.L) / geo.iw * Math.max(1, n - 1 - st)), p = px[i];
-    svg.querySelector('#hv').innerHTML = `<line x1="${geo.X(i)}" x2="${geo.X(i)}" y1="${geo.T}" y2="${geo.T + geo.ih}" stroke="${COL.mut}" stroke-dasharray="2 3"/><circle cx="${geo.X(i)}" cy="${geo.Y(p[4])}" r="4" fill="${COL.ink}"/>`;
-    tip.innerHTML = `<b>${esc(dtr(p[0]))}</b><br>Kapanış ${esc(fp(p[4]))}${p[2] != p[3] ? `<br>Y ${esc(fp(p[2]))} · D ${esc(fp(p[3]))}` : ''}${s50[i] ? `<br><span style="color:var(--blue)">50G ${esc(fp(s50[i]))}</span>` : ''}${s200[i] ? `<br><span style="color:var(--cpi)">200G ${esc(fp(s200[i]))}</span>` : ''}${t.series.R[i] != null ? `<br>RSI ${fmt(t.series.R[i], 0)}` : ''}`;
-    tip.style.display = 'block'; const tw = tip.offsetWidth;
-    tip.style.left = (x + 14 + tw > geo.W ? x - tw - 14 : x + 14) + 'px'; tip.style.top = '10px';
-  });
-  svg.addEventListener('mouseleave', () => { tip.style.display = 'none'; const h = svg.querySelector('#hv'); if (h) h.innerHTML = ''; });
+  const hv = i => { const h = svg.querySelector('.hv'); if (!h || !geo) return; h.innerHTML = i == null ? '' : `<line x1="${geo.X(i)}" x2="${geo.X(i)}" y1="${geo.T}" y2="${geo.T + geo.ih}" stroke="${COL.mut}" stroke-dasharray="2 3"/><circle cx="${geo.X(i)}" cy="${geo.Y(px[i][4])}" r="4" fill="${COL.ink}"/>`; };
+  const move = cx => {
+    if (!geo) return; const r = svg.getBoundingClientRect(), x = cx - r.left;
+    if (x < geo.L || x > geo.L + geo.iw) { tip.style.display = 'none'; HOV.forEach(f => f(null)); hv(null); return; }
+    const i = Math.max(st, Math.min(n - 1, Math.floor(st + (x - geo.L) / geo.iw * (n - st)))), p = px[i], prev = px[i - 1], e = evAt.get(i), sc = hist?.sc[i];
+    hv(i); HOV.forEach(f => f(i));
+    tip.innerHTML = `<b>${esc(dtr(p[0]))}</b>${prev ? ` <span class="${cls(p[4] - prev[4])}">${fpct(p[4] / prev[4] - 1)}</span>` : ''}<br>${p[2] !== p[3] ? `A ${esc(fp(p[1]))} · Y ${esc(fp(p[2]))}<br>D ${esc(fp(p[3]))} · K <b>${esc(fp(p[4]))}</b>` : `Kapanış <b>${esc(fp(p[4]))}</b>`}${p[5] > 0 ? `<br><span class="mut">Hacim ${esc(fmt(p[5], 0))}</span>` : ''}${s50[i] ? `<br><span style="color:var(--blue)">50G ${esc(fp(s50[i]))}</span>` : ''}${s200[i] ? ` · <span style="color:var(--cpi)">200G ${esc(fp(s200[i]))}</span>` : ''}${t.series.R[i] != null ? `<br>RSI ${fmt(t.series.R[i], 0)}` : ''}${sc != null ? ` · skor <b class="${cls(sc)}">${sc > 0 ? '+' : ''}${sc}</b>` : ''}${e ? `<br><b class="${e.k === 'AL' ? 'up' : 'dn'}">${e.k} sinyali</b>` : ''}`;
+    tip.style.display = 'block'; const tw = tip.offsetWidth; tip.style.left = (x + 14 + tw > geo.W ? x - tw - 14 : x + 14) + 'px'; tip.style.top = '10px';
+  };
+  svg.addEventListener('mousemove', e => move(e.clientX));
+  svg.addEventListener('touchmove', e => { if (e.touches[0]) move(e.touches[0].clientX); }, { passive: true });
+  svg.addEventListener('mouseleave', () => { tip.style.display = 'none'; hv(null); HOV.forEach(f => f(null)); });
 }
-function drawSub(svg, a, t, kind) {
-  const { n, st, idx } = frame(a, t);
+function drawSub(svg, a, t, kind, hist) {
+  const { n, st, idx } = frame(a, t); let geo = null;
   observe(svg, () => {
     const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
     const nar = W < 520, L = nar ? 52 : 66, R = nar ? 74 : 104, T = 8, Bm = 8, iw = W - L - R, ih = H - T - Bm;
-    const X = i => L + (i - st) / Math.max(1, n - 1 - st) * iw;
+    const X = i => L + (i - st + .5) / Math.max(1, n - st) * iw;
+    const pathOf = (arr, Y) => { let s = '', pen = false; for (const i of idx) { if (arr[i] == null) { pen = false; continue; } s += (pen ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(arr[i]).toFixed(1); pen = true; } return s; };
     let g = '';
     if (kind === 'rsi') {
       const Y = v => T + (100 - v) / 100 * ih, R2 = t.series.R;
       g += `<rect x="${L}" width="${iw}" y="${Y(70)}" height="${Y(30) - Y(70)}" fill="${COL.soft}"/>`;
       for (const v of [30, 50, 70]) g += `<line x1="${L}" x2="${L + iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${COL.line}"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="${COL.mut}">${v}</text>`;
-      let s = '', pen = false; for (const i of idx) { if (R2[i] == null) { pen = false; continue; } s += (pen ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(R2[i]).toFixed(1); pen = true; }
-      g += `<path d="${s}" fill="none" stroke="${COL.ink}" stroke-width="1.5"/><text x="${L + iw + 9}" y="${Y(t.rsi ?? 50) + 4}" font-size="12" font-weight="700" fill="${COL.ink}">RSI ${t.rsi != null ? fmt(t.rsi, 0) : '—'}</text>`;
+      g += `<path d="${pathOf(R2, Y)}" fill="none" stroke="${COL.ink}" stroke-width="1.5"/><text x="${L + iw + 9}" y="${Y(t.rsi ?? 50) + 4}" font-size="12" font-weight="700" fill="${COL.ink}">RSI ${t.rsi != null ? fmt(t.rsi, 0) : '—'}</text>`;
+    } else if (kind === 'score') {
+      const sc = hist?.sc || [], Y = v => T + (100 - v) / 200 * ih;
+      g += `<rect x="${L}" width="${iw}" y="${Y(100)}" height="${Y(20) - Y(100)}" fill="${COL.up}" opacity=".07"/><rect x="${L}" width="${iw}" y="${Y(-20)}" height="${Y(-100) - Y(-20)}" fill="${COL.dn}" opacity=".07"/>`;
+      for (const v of [-20, 0, 20]) g += `<line x1="${L}" x2="${L + iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${COL.line}"${v ? ' stroke-dasharray="3 3"' : ''}/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="${COL.mut}">${v > 0 ? '+' : ''}${v}</text>`;
+      const bw = Math.max(1, iw / Math.max(1, n - st) * .8);
+      for (const i of idx) { const v = sc[i]; if (v == null) continue; g += `<rect x="${X(i) - bw / 2}" width="${bw}" y="${Math.min(Y(v), Y(0))}" height="${Math.abs(Y(v) - Y(0))}" fill="${v >= 20 ? COL.up : v <= -20 ? COL.dn : COL.mut}" opacity="${Math.abs(v) >= 20 ? .7 : .35}"/>`; }
+      const lv = sc[n - 1]; g += `<text x="${L + iw + 9}" y="${Y(lv ?? 0) + 4}" font-size="12" font-weight="700" fill="${COL.ink}">Skor ${lv != null ? (lv > 0 ? '+' : '') + lv : '—'}</text>`;
     } else {
       const M = t.series.M; let mx = 0; for (const i of idx) mx = Math.max(mx, Math.abs(M.m[i] || 0), Math.abs(M.s[i] || 0), Math.abs(M.h[i] || 0));
       mx = mx || 1; const Y = v => T + (mx - v) / (2 * mx) * ih, bw = Math.max(1, iw / idx.length * .7);
       g += `<line x1="${L}" x2="${L + iw}" y1="${Y(0)}" y2="${Y(0)}" stroke="${COL.line}"/><text x="${L - 8}" y="${Y(0) + 4}" text-anchor="end" font-size="12" fill="${COL.mut}">0</text>`;
       for (const i of idx) { const h = M.h[i]; if (h == null) continue; g += `<rect x="${X(i) - bw / 2}" width="${bw}" y="${Math.min(Y(h), Y(0))}" height="${Math.abs(Y(h) - Y(0))}" fill="${h >= 0 ? COL.up : COL.dn}" opacity=".55"/>`; }
-      const p = arr => { let s = '', pen = false; for (const i of idx) { if (arr[i] == null) { pen = false; continue; } s += (pen ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(arr[i]).toFixed(1); pen = true; } return s; };
-      g += `<path d="${p(M.m)}" fill="none" stroke="${COL.ink}" stroke-width="1.4"/><path d="${p(M.s)}" fill="none" stroke="${COL.s200}" stroke-width="1.4"/><text x="${L + iw + 9}" y="${T + 14}" font-size="12" font-weight="700" fill="${COL.ink}">MACD</text>`;
+      g += `<path d="${pathOf(M.m, Y)}" fill="none" stroke="${COL.ink}" stroke-width="1.4"/><path d="${pathOf(M.s, Y)}" fill="none" stroke="${COL.s200}" stroke-width="1.4"/><text x="${L + iw + 9}" y="${T + 14}" font-size="12" font-weight="700" fill="${COL.ink}">MACD</text>`;
     }
-    svg.innerHTML = g;
+    g += '<g class="hv"></g>';
+    svg.innerHTML = g; geo = { X, T, ih };
   });
+  HOV.push(i => { const h = svg.querySelector('.hv'); if (!h || !geo) return; h.innerHTML = i == null ? '' : `<line x1="${geo.X(i)}" x2="${geo.X(i)}" y1="${geo.T}" y2="${geo.T + geo.ih}" stroke="${COL.mut}" stroke-dasharray="2 3"/>`; });
+}
+// Sinyallerin geçmişte nasıl çalıştığı (seçili aralıkta)
+function btCard(a, t, hist) {
+  if (!hist) return '';
+  const { st } = frame(a, t), b = C.backtest(a.px, hist, st); if (!b) return '';
+  const last = hist.ev[hist.ev.length - 1], px = a.px, n = px.length, cur = hist.sc[n - 1];
+  const since = last ? px[n - 1][4] / px[last.i][4] - 1 : null, days = last ? dayDiff(px[last.i][0], px[n - 1][0]) : null;
+  const k = (l, v, h) => `<div><span class="xs mut">${l}${h ? ` <span class="hap" tabindex="0" title="${esc(h)}">?</span>` : ''}</span><b>${v}</b></div>`;
+  const fw = (f, al) => f ? `${fpct(f.avg)} <span class="xs mut">(${f.n} kez, %${fmt(f.hit * 100, 0)} ${al ? 'yükseldi' : 'düştü'})</span>` : '—';
+  return `<div class="card" style="margin-top:24px"><h3>Al/sat sinyalleri geçmişte nasıl çalıştı?</h3>
+    <p class="sm" style="margin:0 0 12px">${last ? `Son sinyal <b class="${last.k === 'AL' ? 'up' : 'dn'}">${last.k}</b>: ${dtr(px[last.i][0])} (${days} gün önce), o günden bu yana fiyat <b class="${cls(since)}">${fpct(since)}</b>. ` : 'Bu dönemde sinyal oluşmadı. '}Bugünkü skor <b class="${cls(cur)}">${cur > 0 ? '+' : ''}${cur ?? '—'}</b>${cur != null ? (cur >= 20 ? ' (al bölgesinde)' : cur <= -20 ? ' (sat bölgesinde)' : ' (nötr; sinyal için +20 / −20 bekleniyor)') : ''}.</p>
+    <div class="rpk">${k('Sinyallere uysaydın', `<span class="${cls(b.strat)}">${fpct(b.strat)}</span>`, 'AL sinyalinin ertesi günü alıp SAT sinyalinin ertesi günü satsaydın, seçili dönemdeki toplam getiri. Komisyon ve vergi dahil değil.')}${k('Al ve tut', `<span class="${cls(b.bh)}">${fpct(b.bh)}</span>`, 'Dönemin başında alıp hiç satmasaydın.')}${k('En büyük düşüş (sinyal / al-tut)', `<span class="dn">${fpct(b.mdd)}</span> / <span class="dn">${fpct(b.bmdd)}</span>`, 'Zirveden en derin geri çekilme. Sinyal stratejisi bunu azaltabiliyorsa riski düşürüyor demektir.')}${k('Kapanan işlem', b.nClosed + (b.win != null ? ` · <span class="${b.win >= .5 ? 'up' : 'dn'}">%${fmt(b.win * 100, 0)} kârlı</span>` : ''))}${k('Ortalama işlem', `<span class="${cls(b.avg)}">${fpct(b.avg)}</span>`)}${k('Piyasada kalma', b.inMkt != null ? '%' + fmt(b.inMkt * 100, 0) : '—', 'Sürenin ne kadarında elde pozisyon olurdu.')}${k('AL sonrası 20 gün', fw(b.fwdAl, 1))}${k('SAT sonrası 20 gün', fw(b.fwdSat, 0))}</div>
+    ${b.trades.length ? `<div class="scroll" style="margin-top:14px"><table><thead><tr><th>Alış</th><th>Satış</th><th class="n">Gün</th><th class="n">Getiri</th></tr></thead><tbody>${b.trades.slice(-8).reverse().map(x => `<tr><td>${dtr(x.d0)} <span class="xs mut">${esc(fp(x.p0))}</span></td><td>${x.open ? '<span class="mut">açık</span>' : `${dtr(x.d1)} <span class="xs mut">${esc(fp(x.p1))}</span>`}</td><td class="n">${x.days}</td><td class="n ${cls(x.r)}">${fpct(x.r)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    <p class="xs mut" style="margin:10px 0 0">Kural: teknik skor (trend, MACD, RSI, Bollinger) +20'yi geçince AL, −20'nin altına inince SAT. Destek/direnç bileşeni geçmiş günlerde hesaplanmadığı için bugünkü skordan birkaç puan farklı olabilir. Geçmiş sonuç geleceği garanti etmez; yatay piyasalarda sinyaller sık yanılır.</p></div>`;
 }
 
 /* ---------------- Teknik analiz ---------------- */
@@ -888,7 +928,7 @@ function rAnaliz() {
   const s = sig(a), t = s.comb?.t;
   if (!t) { body.innerHTML = `<div class="empty">${esc(a.sym)} için ${a.px?.length || 0} günlük fiyat var; teknik analiz için en az 30 gün gerekli. <a href="#veri">Fiyat geçmişi ekle</a>.</div>${a.type === 'fon' ? '<div style="margin-top:22px">' + fundDailyCard(a) + fundHoldCard(a) + '</div>' : ''}${insightGrid(a)}${newsCardHtml(a)}`; if (a.type === 'fon') fundLiveFill(a); if (a.type === 'hisse') { const b = $('#aBody'); b.insertAdjacentHTML('afterbegin', `<div id="riskTop">${riskBanner(a)}</div>`); pressFill(a); } return; }
   const comb = s.comb, f = comb.f, st = s.st || {}, tx = Object.values(S.txns).filter(x => x.sym === a.sym);
-  const pos = C.positions(tx)[0];
+  const pos = C.positions(tx)[0], hist = C.sigHistory(a.px, t.series);
   const real = st.cagr != null && infl() ? (1 + st.cagr) / (1 + infl()) - 1 : null;
   body.innerHTML = `${a.type === 'hisse' ? `<div id="riskTop">${riskBanner(a)}</div>` : ''}${a.type === 'fon' ? fundDailyCard(a) + fundHoldCard(a) : ''}
   <div class="grid g3">
@@ -912,8 +952,10 @@ function rAnaliz() {
     </div></div>
   </div>
   <div class="card" style="margin-top:24px">
-    <div class="row sm" style="gap:18px;margin-bottom:6px"><span><b style="color:var(--ink)">━</b> Kapanış</span><span style="color:var(--blue)">━ 50 gün</span><span style="color:var(--cpi)">━ 200 gün</span><span class="mut">▒ Bollinger</span><span class="up">▲ alış</span><span class="dn">▼ satış</span></div>
+    ${chartBar(a)}
     <div class="fig" id="fP"><svg role="img" aria-label="${esc(a.sym)} fiyat grafiği"></svg><div class="tip"></div></div>
+    <div class="xs mut" style="margin:2px 0 0 4px">Sinyal skoru: +20 üstü al, −20 altı sat bölgesi</div>
+    <div class="fig s" id="fS"><svg role="img" aria-label="Sinyal skoru geçmişi"></svg></div>
     <div class="fig s" id="fR"><svg role="img" aria-label="RSI"></svg></div>
     <div class="fig s" id="fM"><svg role="img" aria-label="MACD"></svg></div>
   </div>
@@ -932,13 +974,149 @@ function rAnaliz() {
       ${t.res.slice().reverse().map(x => `<span class="dn">Direnç</span><span>${esc(fp(x.v))} <span class="xs mut">${fpct(x.v / t.last - 1)}</span></span>`).join('')}
       ${t.sup.map(x => `<span class="up">Destek</span><span>${esc(fp(x.v))} <span class="xs mut">${fpct(x.v / t.last - 1)}</span></span>`).join('')}
     </div><p class="xs mut" style="margin:10px 0 0">${(a.px || []).length} günlük veri, ${dtr(a.px[0][0])} – ${dtr(t.date)}. ${S.settings.rf ? `Risksiz faiz %${esc(S.settings.rf)}.` : 'Sharpe için risksiz faizi Ayarlar\'dan gir.'}</p></div>
-  </div>${insightGrid(a)}${newsCardHtml(a)}`;
+  </div>${btCard(a, t, hist)}${macroCardHtml(a)}${insightGrid(a)}${newsCardHtml(a)}`;
   if (a.type === 'fon') fundLiveFill(a);
   if (a.type === 'hisse') pressFill(a);
-  drawPrice($('#fP'), a, t, tx); drawSub($('#fR svg'), a, t, 'rsi'); drawSub($('#fM svg'), a, t, 'macd');
+  if (a.type === 'emtia' || a.type === 'coin') macroFill(a);
+  drawPrice($('#fP'), a, t, tx, hist); drawSub($('#fS svg'), a, t, 'score', hist); drawSub($('#fR svg'), a, t, 'rsi'); drawSub($('#fM svg'), a, t, 'macd');
 }
 $('#aSel').addEventListener('change', e => { selA = e.target.value; render(); });
 $('#rng').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { range = +b.dataset.r; render(); } });
+
+/* ================= Emtia ve kripto: etkenler, konumlanma, kurum beklentileri ================= */
+const MK_AD = { gold: 'Altın', silver: 'Gümüş', oil: 'Petrol (Brent)', copper: 'Bakır', platinum: 'Platin' };
+const MK_USD = { gold: 'GC=F', silver: 'SI=F', oil: 'BZ=F', copper: 'HG=F', platinum: 'PL=F' };
+const MK_KEY = { gold: /gold|altın|ons\b/i, silver: /silver|gümüş/i, oil: /oil|brent|crude|petrol/i, copper: /copper|bakır/i, platinum: /platinum|platin/i };
+const DRV_AD = { 'GC=F': 'Ons altın', 'SI=F': 'Ons gümüş', 'DX-Y.NYB': 'Dolar endeksi (DXY)', '^TNX': 'ABD 10 yıllık faiz', '^IRX': 'ABD 3 aylık faiz (Fed beklentisi)', 'BZ=F': 'Brent petrol', 'CL=F': 'WTI petrol', '^VIX': 'VIX korku endeksi', '^GSPC': 'S&P 500', 'HG=F': 'Bakır', 'PL=F': 'Platin', 'USDTRY=X': 'Dolar/TL', '^NDX': 'Nasdaq 100', 'BTC-USD': 'Bitcoin' };
+const YLD = new Set(['^TNX', '^IRX']);
+const MK_TXT = {
+  gold: ['<b>Reel faiz:</b> ABD faizleri enflasyonun üzerine çıktıkça faiz getirmeyen altını tutmanın maliyeti artar; genelde altını baskılar.', '<b>Dolar:</b> altın dolarla fiyatlanır; dolar endeksi güçlenince ons altın çoğu zaman geriler.', '<b>Fed beklentisi:</b> faiz indirimi beklentisi artarsa altın destek bulur; sıkı (şahin) mesajlar baskılar.', '<b>Merkez bankaları ve ETF\'ler:</b> son yıllarda merkez bankaları en güçlü alıcılardan; ETF giriş-çıkışları kısa vadeli yönü belirler.', '<b>Korku ve jeopolitik risk:</b> savaş, kriz ve piyasa çalkantısı güvenli liman talebini artırır.', '<b>Petrol ve enflasyon beklentisi:</b> petrol yükselişi enflasyon beklentisini, o da altın talebini artırabilir.', '<b>Gram altın (TL):</b> ons × dolar/TL ÷ 31,10. Ons yatay kalsa bile TL\'nin değer kaybı gram altını yükseltir.'],
+  silver: ['<b>Değerli metal yönü:</b> faiz, dolar ve Fed beklentisi altında olduğu gibi gümüşü de etkiler; ama hareketleri genelde daha serttir.', '<b>Sanayi talebi:</b> talebin yarıdan fazlası sanayiden (güneş paneli, elektronik, elektrikli araç); küresel büyüme ve bakır fiyatı ipucu verir.', '<b>Altın/gümüş oranı:</b> tarihsel ortalamanın çok üstündeyse gümüş altına göre ucuz sayılır.', '<b>Gram gümüş (TL):</b> ons × dolar/TL ÷ 31,10.'],
+  oil: ['<b>OPEC+ kararları:</b> üretim kotaları arzı doğrudan belirler.', '<b>Stoklar:</b> ABD Enerji Bakanlığı\'nın (EIA) haftalık stok verisi beklentiden düşükse fiyatı destekler.', '<b>Küresel büyüme ve Çin talebi.</b>', '<b>Jeopolitik arz riskleri:</b> Orta Doğu, Hürmüz Boğazı, yaptırımlar.', '<b>Dolar ve ABD kaya petrolü üretimi.</b>'],
+  copper: ['<b>Çin talebi:</b> dünya tüketiminin yaklaşık yarısı; inşaat ve sanayi verileri.', '<b>Enerji dönüşümü:</b> elektrik şebekeleri, elektrikli araçlar ve veri merkezleri bakır yoğun.', '<b>Arz kesintileri:</b> Şili, Peru, Kongo madenlerindeki aksaklıklar.', '<b>Dolar ve küresel büyüme beklentisi.</b>'],
+  platinum: ['<b>Otomotiv:</b> katalitik konvertör talebi (özellikle dizel).', '<b>Arz:</b> üretimin büyük kısmı Güney Afrika\'da; elektrik ve madencilik sorunları arzı kısar.', '<b>Değerli metal yönü:</b> altınla birlikte hareket etme eğilimi.'],
+  coin: ['<b>Küresel likidite ve faiz:</b> faiz indirimi beklentisi ve zayıf dolar kriptoyu destekler.', '<b>Risk iştahı:</b> son yıllarda Nasdaq gibi teknoloji hisseleriyle birlikte hareket etme eğiliminde.', '<b>ETF ve kurumsal akımlar:</b> spot ETF giriş-çıkışları ve şirket hazinelerinin alımları.', '<b>Kaldıraç:</b> fonlama oranı yüksek pozitifse uzun pozisyonlar kalabalıktır; zorunlu kapanışlar sert düşüş yaratabilir.', '<b>Düzenleme ve borsa güvenliği:</b> yasal kararlar ve borsa saldırıları ani fiyat hareketlerine yol açar.', '<b>Bitcoin dominansı:</b> yükselirse altcoinler genelde Bitcoin\'in gerisinde kalır.']
+};
+function mkKind(a) {
+  if (a.type === 'coin') return null;
+  if (a.src && ({ 'GC=F': 'gold', 'SI=F': 'silver', 'BZ=F': 'oil', 'CL=F': 'oil', 'HG=F': 'copper', 'PL=F': 'platinum' })[a.src]) return ({ 'GC=F': 'gold', 'SI=F': 'silver', 'BZ=F': 'oil', 'CL=F': 'oil', 'HG=F': 'copper', 'PL=F': 'platinum' })[a.src];
+  if (GOLD_SET.has(trKey(a.sym))) return 'gold';
+  const s = (a.sym + ' ' + (a.name || '')).toLocaleUpperCase('tr-TR');
+  return /ALTIN|XAU|GOLD/.test(s) ? 'gold' : /GÜMÜŞ|GUMUS|XAG|SILVER/.test(s) ? 'silver' : /BRENT|PETROL/.test(s) ? 'oil' : /BAKIR|COPPER/.test(s) ? 'copper' : /PLATİN|PLATIN/.test(s) ? 'platinum' : null;
+}
+const coinB = s => String(s).toUpperCase().replace(/(TRY|USDT|USD)$/, '').replace(/[^A-Z0-9]/g, '');
+let mkTmp = {};
+const MKD = () => { const m = S.mk || {}, t = mkTmp; return { px: { ...(m.px || {}), ...(t.px || {}) }, kinds: { ...(m.kinds || {}), ...(t.kinds || {}) }, coins: { ...(m.coins || {}), ...(t.coins || {}) }, fng: t.fng || m.fng, cg: t.cg || m.cg, at: m.at }; };
+function dmap(ser, diff) { const m = new Map(); for (let i = 1; i < (ser || []).length; i++) m.set(ser[i][0], diff ? ser[i][1] - ser[i - 1][1] : ser[i][1] / ser[i - 1][1] - 1); return m; }
+function corrOf(a, b, days, bd) {
+  const A = dmap(a), B = dmap(b, bd), ks = [...A.keys()].filter(k => B.has(k)).slice(-days); if (ks.length < 30) return null;
+  const x = ks.map(k => A.get(k)), y = ks.map(k => B.get(k)), mx = x.reduce((s, v) => s + v, 0) / x.length, my = y.reduce((s, v) => s + v, 0) / y.length;
+  let sxy = 0, sxx = 0, syy = 0; for (let i = 0; i < x.length; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; syy += (y[i] - my) ** 2; }
+  return sxx && syy ? { r: sxy / Math.sqrt(sxx * syy), beta: sxy / syy } : null;
+}
+const chgN = (ser, n, diff) => { if (!ser || ser.length <= n) return null; const a = ser[ser.length - 1][1], b = ser[ser.length - 1 - n][1]; return diff ? a - b : a / b - 1; };
+const fchg = (v, y) => v == null ? '—' : y ? `<span class="${cls(v)}">${v > 0 ? '+' : '−'}${fmt(Math.abs(v * 100), 0)} bp</span>` : `<span class="${cls(v)}">${fpct(v)}</span>`;
+function driverTable(target, drvs, P) {
+  const T = P[target]; if (!T) return '';
+  const rows = drvs.filter(s => s !== target && P[s] && s !== 'USDTRY=X').map(s => {
+    const y = YLD.has(s), c90 = corrOf(T, P[s], 90, y), c1y = corrOf(T, P[s], 250, y), m1 = chgN(P[s], 21, y), m3 = chgN(P[s], 63, y), last = P[s][P[s].length - 1][1];
+    const eff = c90 && m1 != null ? c90.beta * m1 : null, strong = c90 && Math.abs(c90.r) >= .25;
+    const yor = !c90 ? '—' : !strong ? '<span class="mut">zayıf ilişki</span>' : eff > .002 ? '<span class="up">destekledi</span>' : eff < -.002 ? '<span class="dn">baskıladı</span>' : '<span class="mut">etkisiz</span>';
+    return { s, h: `<tr><td>${esc(DRV_AD[s] || s)}</td><td class="n">${esc(fmt(last, y ? 2 : last >= 100 ? 1 : 3))}${y ? '%' : ''}</td><td class="n">${fchg(m1, y)}</td><td class="n">${fchg(m3, y)}</td><td class="n">${c90 ? `<b class="${Math.abs(c90.r) >= .25 ? cls(c90.r) : 'mut'}">${fmt(c90.r, 2)}</b>` : '—'}${c1y ? ` <span class="xs mut">/ ${fmt(c1y.r, 2)}</span>` : ''}</td><td class="n">${eff != null && strong ? fchg(eff) : '—'}</td><td>${yor}</td></tr>`, eff: strong ? eff : null };
+  });
+  const top = rows.filter(r => r.eff != null).sort((p, q) => Math.abs(q.eff) - Math.abs(p.eff))[0];
+  return `<div class="scroll"><table><thead><tr><th>Etken</th><th class="n">Son</th><th class="n">1 ay</th><th class="n">3 ay</th><th class="n">Korelasyon <span class="hap" tabindex="0" title="Günlük hareketlerin birlikte olma derecesi: +1 hep aynı yönde, −1 hep ters yönde, 0 ilişkisiz. İlki son 90 gün, ikincisi son 1 yıl.">?</span></th><th class="n">Son 1 aydaki etkisi <span class="hap" tabindex="0" title="Bu etkenin son 1 aydaki hareketinin, 90 günlük duyarlılığa göre fiyata tahmini yansıması. Kaba bir ölçü; etkenler birbirini de etkiler.">?</span></th><th>Yorum</th></tr></thead><tbody>${rows.map(r => r.h).join('')}</tbody></table></div>
+  ${top ? `<p class="sm" style="margin:10px 0 0">Son 1 ayda fiyatı en çok etkileyen: <b>${esc(DRV_AD[top.s] || top.s)}</b> (tahmini ${fpct(top.eff)}). Fiyatın kendi 1 aylık değişimi ${fpct(chgN(T, 21))}.</p>` : ''}`;
+}
+function gramSplit(a, P, k) {
+  const O = P[MK_USD[k]], F = P['USDTRY=X']; if (!O || !F || !['gold', 'silver', 'platinum'].includes(k)) return '';
+  const r = n => { const o = chgN(O, n), f = chgN(F, n); return o == null || f == null ? null : { o, f, t: (1 + o) * (1 + f) - 1 }; };
+  const L = [['1 ay', 21], ['3 ay', 63], ['1 yıl', 250]].map(([l, n]) => [l, r(n)]).filter(x => x[1]);
+  return L.length ? `<h3 style="margin-top:18px">Gram ${k === 'gold' ? 'altın' : MK_AD[k].toLocaleLowerCase('tr')} getirisi nereden geldi?</h3><div class="lv">${L.map(([l, x]) => `<span>${l}</span><span>ons ${fchg(x.o)} · dolar/TL ${fchg(x.f)} → TL bazında <b>${fchg(x.t)}</b></span>`).join('')}</div>` : '';
+}
+function cotHtml(c) {
+  if (!c || c.length < 10) return '';
+  const net = c.map(x => x[1] - x[2]), n = net.length, last = net[n - 1], ch4 = n > 4 ? last - net[n - 5] : null, mn = Math.min(...net), mx = Math.max(...net), pos = mx > mn ? (last - mn) / (mx - mn) : .5;
+  const W = 300, H = 48, pts = net.map((v, i) => `${(i / (n - 1) * W).toFixed(1)},${(H - 2 - (v - mn) / (mx - mn || 1) * (H - 4)).toFixed(1)}`).join(' ');
+  return `<h3 style="margin-top:18px">Büyük fonların konumu (CFTC) <span class="hap" tabindex="0" title="ABD vadeli piyasasında hedge fon gibi profesyonel yöneticilerin net alım (uzun eksi kısa) pozisyonu. Çok yüksekse yükselişe oynayan kalabalıklaşmış, düzeltme riski artar; çok düşükse alım için alan var.">?</span></h3>
+    <div class="row" style="gap:16px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Net pozisyon geçmişi"><polyline points="${pts}" fill="none" stroke="var(--blue)" stroke-width="1.6"/></svg>
+    <div class="sm">Net uzun <b>${fmt(last, 0)}</b> sözleşme ${ch4 != null ? `(<span class="${cls(ch4)}">4 haftada ${ch4 > 0 ? '+' : ''}${fmt(ch4, 0)}</span>)` : ''}<br>Son 3 yıllık aralıktaki yeri <b>%${fmt(pos * 100, 0)}</b>: ${pos > .8 ? '<span class="dn">kalabalık alım, düzeltme riski</span>' : pos < .2 ? '<span class="up">pozisyonlar hafif, alım için alan var</span>' : 'orta seviyede'}<br><span class="xs mut">${dtr(c[n - 1][0])} raporu</span></div></div>`;
+}
+function targetsHtml(views, key, cur, curName, coin) {
+  if (!views || !views.length) return '<p class="sm mut">Son 60 günde kurum yorumu bulunamadı.</p>';
+  const rel = views.filter(v => key.test(v.t)), lo = coin ? .2 : .5, hi = coin ? 30 : 2.5, best = new Map(), low = [];
+  for (const v of rel) for (const t of v.tg || []) {
+    if (!cur || t.v / cur < lo || t.v / cur > hi) continue; const inst = t.inst || v.inst; if (!inst) continue;
+    if (t.lo) { if (low.length < 6) low.push({ ...t, inst, v0: v }); continue; }
+    const k = inst + '|' + (t.y || ''); if (!best.has(k) || best.get(k).v0.d < v.d) best.set(k, { ...t, inst, v0: v });
+  }
+  const L = [...best.values()].sort((p, q) => (q.v0.d.localeCompare(p.v0.d)) || ((p.y || 9999) - (q.y || 9999)));
+  const near = L.filter(x => !x.y || x.y <= new Date().getFullYear() + 1).map(x => x.v).sort((p, q) => p - q);
+  const md = near.length ? near[Math.floor(near.length / 2)] : null;
+  const lnk = v => `<a href="${esc(v.u)}" target="_blank" rel="noopener">${esc(v.src || 'kaynak')}</a>`;
+  return `${md ? `<p class="sm" style="margin:0 0 10px">Önümüzdeki ~1 yıl için ${near.length} hedefin ortası <b>${fmt(md, md >= 100 ? 0 : 2)} $</b>: bugünkü ${esc(curName)} fiyatına (${fmt(cur, cur >= 100 ? 0 : 2)} $) göre <b class="${cls(md / cur - 1)}">${fpct(md / cur - 1)}</b>. Aralık ${fmt(near[0], 0)} – ${fmt(near[near.length - 1], 0)} $.</p>` : ''}
+    ${L.length ? `<div class="scroll"><table><thead><tr><th>Kurum</th><th class="n">Hedef ($)</th><th>Vade</th><th class="n">Bugüne göre</th><th>Başlık</th></tr></thead><tbody>${L.slice(0, 14).map(x => `<tr><td><b>${esc(x.inst)}</b></td><td class="n">${fmt(x.v, x.v >= 100 ? 0 : 2)}</td><td>${x.y || '<span class="mut">belirtilmemiş</span>'}</td><td class="n ${cls(x.v / cur - 1)}">${fpct(x.v / cur - 1)}</td><td class="xs">${esc(x.v0.t)} <span class="mut">· ${dtr(x.v0.d)} · ${lnk(x.v0)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="sm mut">Başlıklarda sayısal hedef bulunamadı; aşağıdaki yorumlara bak.</p>'}
+    ${low.length ? `<p class="sm" style="margin:10px 0 0"><b>Aşağı senaryo / destek seviyeleri:</b> ${low.map(x => `${esc(x.inst)} ${fmt(x.v, 0)} $${x.y ? ' (' + x.y + ')' : ''}`).join(' · ')}</p>` : ''}
+    <p class="xs mut" style="margin:8px 0 0">Hedefler son 60 günün haber başlıklarından otomatik çıkarılır (her kurumun en son açıkladığı). Yanlış eşleşme olabilir; başlığa tıklayıp doğrula.</p>`;
+}
+function viewsList(views, key) {
+  const L = (views || []).filter(v => key.test(v.t) || /kripto|crypto|emtia|commodit|metal/i.test(v.t)).slice(0, 30); if (!L.length) return '';
+  const row = v => `<li><span class="xs mut">${dtr(v.d)} · ${esc(v.src || '')}${v.l === 'tr' ? '' : ' · EN'}</span><br>${v.inst ? `<b>${esc(v.inst)}:</b> ` : ''}<a href="${esc(v.u)}" target="_blank" rel="noopener">${esc(v.t)}</a></li>`;
+  return `<ul class="li2" style="margin:0">${L.slice(0, 10).map(row).join('')}</ul>${L.length > 10 ? `<details style="margin-top:8px"><summary class="sm">Daha fazla (${L.length - 10})</summary><ul class="li2">${L.slice(10).map(row).join('')}</ul></details>` : ''}`;
+}
+function coinMarket(b, M) {
+  const v = M.coins[b] || {}, F = M.fng, cg = M.cg; let h = '';
+  if (F && F.length) {
+    const l = F[F.length - 1], w = F[F.length - 8], m = F[F.length - 31], W = 300, H = 48, n = F.length;
+    const pts = F.map((x, i) => `${(i / (n - 1) * W).toFixed(1)},${(H - 2 - x[1] / 100 * (H - 4)).toFixed(1)}`).join(' ');
+    const tr = s => ({ 'Extreme Fear': 'aşırı korku', Fear: 'korku', Neutral: 'nötr', Greed: 'açgözlülük', 'Extreme Greed': 'aşırı açgözlülük' })[s] || s;
+    h += `<h3>Korku ve açgözlülük endeksi <span class="hap" tabindex="0" title="0 aşırı korku, 100 aşırı açgözlülük. Aşırı korku dönemleri tarihsel olarak çoğu zaman uzun vadeli alım fırsatı olmuş, aşırı açgözlülük ise düzeltme öncesi görülmüştür; tek başına sinyal değildir.">?</span></h3>
+      <div class="row" style="gap:16px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Korku endeksi geçmişi"><line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="var(--line)"/><polyline points="${pts}" fill="none" stroke="var(--blue)" stroke-width="1.6"/></svg>
+      <div class="sm"><b class="${l[1] < 30 ? 'dn' : l[1] > 70 ? 'up' : ''}" style="font-size:20px">${l[1]}</b> ${tr(l[2])}<br><span class="mut">1 hafta önce ${w ? w[1] : '—'} · 1 ay önce ${m ? m[1] : '—'}</span></div></div>`;
+  }
+  if (cg) h += `<div class="lv" style="margin-top:14px"><span>Toplam kripto piyasa değeri</span><span>${fmt(cg.mc / 1e12, 2)} trilyon $ <span class="xs ${cls(cg.ch)}">24 saatte ${fpct(cg.ch / 100)}</span></span><span>Bitcoin dominansı <span class="hap" tabindex="0" title="Bitcoin'in tüm kripto piyasa değeri içindeki payı. Yükselirse para altcoinlerden Bitcoin'e kaçıyor demektir.">?</span></span><span>%${fmt(cg.btc, 1)} <span class="xs mut">· Ethereum %${fmt(cg.eth, 1)}</span></span></div>`;
+  if (v.fund != null || (v.fundH || []).length) {
+    const fa = (v.fundH || []).slice(-90), avg = fa.length ? fa.reduce((s, x) => s + x[1], 0) / fa.length : null, ls = (v.ls || []).slice(-1)[0];
+    h += `<h3 style="margin-top:18px">Türev piyasası (OKX ${esc(b)}-USDT sürekli vadeli)</h3><div class="lv">
+      ${v.fund != null ? `<span>Fonlama oranı <span class="hap" tabindex="0" title="Sürekli vadelide 8 saatte bir uzun ve kısa pozisyonlar arasında ödenen oran. Pozitif ve yüksekse kaldıraçlı alıcılar kalabalık; negatifse açığa satış ağırlıkta.">?</span></span><span class="${cls(v.fund)}">%${fmt(v.fund * 100, 4)} / 8 saat <span class="xs mut">(yıllık ~%${fmt(v.fund * 3 * 365 * 100, 1)})</span></span>` : ''}
+      ${avg != null ? `<span>Son ${fa.length} ödemenin ortalaması</span><span class="${cls(avg)}">%${fmt(avg * 100, 4)}</span>` : ''}
+      ${ls ? `<span>Uzun/kısa hesap oranı</span><span>${fmt(ls[1], 2)} <span class="xs mut">${ls[1] > 1.5 ? 'hesapların çoğu yükselişe oynuyor' : ls[1] < .8 ? 'düşüşe oynayan hesaplar ağırlıkta' : 'dengeli'}</span></span>` : ''}
+    </div><p class="xs mut" style="margin:6px 0 0">${v.fund != null ? (v.fund > .0003 ? 'Fonlama oranı yüksek: kaldıraçlı alım kalabalık, ani düşüşte zincirleme kapanış riski.' : v.fund < 0 ? 'Fonlama negatif: piyasa düşüş bekliyor; kısa pozisyonların kapanmasıyla sert yükselişler görülebilir.' : 'Fonlama olağan seviyede.') : ''}</p>`;
+  }
+  return h;
+}
+function macroCardHtml(a) {
+  if (a.type !== 'emtia' && a.type !== 'coin') return '';
+  return `<div id="mkBox" style="margin-top:24px">${macroInner(a)}</div>`;
+}
+function macroInner(a) {
+  const M = MKD(), coin = a.type === 'coin', k = coin ? null : mkKind(a), b = coin ? coinB(a.sym) : null;
+  if (!coin && !k) return '';
+  const tgt = coin ? `${b}-USD` : MK_USD[k], P = M.px, ser = P[tgt], cur = ser ? ser[ser.length - 1][1] : null;
+  const view = coin ? M.coins[b] : M.kinds[k];
+  if (!ser && !view) return `<div class="note">${coin ? 'Kripto piyasa göstergeleri ve analist yorumları' : 'Etkenler ve kurum beklentileri'} alınıyor…</div>`;
+  const drv = coin ? [tgt, ...(b === 'BTC' ? [] : ['BTC-USD']), '^NDX', 'DX-Y.NYB', 'GC=F', '^VIX'] : ({ gold: ['GC=F', 'DX-Y.NYB', '^TNX', '^IRX', 'BZ=F', '^VIX', '^GSPC', 'SI=F'], silver: ['SI=F', 'GC=F', 'HG=F', 'DX-Y.NYB', '^TNX', '^VIX', '^GSPC'], oil: ['BZ=F', 'DX-Y.NYB', '^GSPC', 'HG=F', '^VIX', '^TNX'], copper: ['HG=F', 'DX-Y.NYB', '^GSPC', 'BZ=F', '^VIX', 'GC=F'], platinum: ['PL=F', 'GC=F', 'HG=F', 'DX-Y.NYB', '^TNX', '^GSPC'] })[k];
+  const name = coin ? (b === 'BTC' ? 'Bitcoin' : b) : MK_AD[k], key = coin ? new RegExp(`\\b(${b}|${({ BTC: 'bitcoin', ETH: 'ethereum|ether', SOL: 'solana', XRP: 'ripple', AVAX: 'avalanche', DOGE: 'dogecoin', ADA: 'cardano', BNB: 'binance coin' })[b] || b})\\b`, 'i') : MK_KEY[k];
+  const ratio = k === 'silver' && P['GC=F'] && ser ? P['GC=F'][P['GC=F'].length - 1][1] / cur : null;
+  return `<div class="grid g2">
+    <div class="card"><h3>${esc(name)}: fiyatı ne etkiliyor?</h3>
+      <ul class="why" style="margin-top:0">${(coin ? MK_TXT.coin : MK_TXT[k]).map(x => `<li>${x}</li>`).join('')}</ul>
+      ${ratio ? `<p class="sm">Altın/gümüş oranı <b>${fmt(ratio, 1)}</b> <span class="mut">(uzun dönem ortalaması 60–70 civarı; yüksekse gümüş altına göre ucuz)</span></p>` : ''}
+      ${coin ? coinMarket(b, M) : gramSplit(a, P, k) + cotHtml(view && view.cot)}
+    </div>
+    <div class="card"><h3>${coin ? 'Analist ve kurum hedefleri' : 'Uluslararası kurumların beklentileri'}</h3>${targetsHtml(view && view.views, key, cur, name, coin)}</div>
+  </div>
+  ${ser ? `<div class="card" style="margin-top:24px"><h3>Etkenlerin son durumu ve ${esc(name)} ile ilişkisi <span class="xs mut">(dolar bazında)</span></h3>${driverTable(tgt, drv, P)}</div>` : ''}
+  ${view && view.views && view.views.length ? `<div class="card" style="margin-top:24px"><h3>Son yorum ve analizler</h3>${viewsList(view.views, key)}</div>` : ''}
+  <p class="xs mut" style="margin:8px 0 0">Kaynaklar: Yahoo Finance (fiyatlar), ${coin ? 'alternative.me, CoinGecko, OKX' : 'CFTC'}, Google Haberler. ${M.at ? 'Güncelleme ' + dtr(M.at.slice(0, 10)) + '.' : ''}</p>`;
+}
+const mkBusy = new Set();
+async function macroFill(a) {
+  if (!DESK) return; const coin = a.type === 'coin', k = coin ? coinB(a.sym) : mkKind(a); if (!k) return;
+  const M = MKD(), have = coin ? M.coins[k] : M.kinds[k], fresh = M.at && Date.now() - Date.parse(M.at) < 12 * 3600e3;
+  if ((have && fresh) || mkBusy.has(k)) return; mkBusy.add(k);
+  try { const r = await window.pusula.marketView(coin ? [] : [k], coin ? [k] : []); if (r) { mkTmp = { px: { ...(mkTmp.px || {}), ...r.px }, kinds: { ...(mkTmp.kinds || {}), ...r.kinds }, coins: { ...(mkTmp.coins || {}), ...r.coins }, fng: r.fng || mkTmp.fng, cg: r.cg || mkTmp.cg }; const box = $('#mkBox'); if (box && selA === a.sym) box.innerHTML = macroInner(a); } } catch (e) { } finally { mkBusy.delete(k); }
+}
 
 /* ---------------- Analist beklentileri, karne ve takvim ---------------- */
 // Rasyoların kısa açıklamaları (hap bilgi): kartın üzerine gelince ve "?" işaretinde görünür
@@ -2077,6 +2255,7 @@ window.addEventListener('hashchange', route); route();
   db.collection('assets').onSnapshot(s => { const o = {}; s.docs.forEach(d => { const v = d.data(); if (v && v.sym) o[v.sym] = JSON.parse(JSON.stringify(v)); }); S.assets = o; done('a', s); render(); if (window.checkSignals) setTimeout(window.checkSignals, 60); }, fail);
   db.collection('txns').onSnapshot(s => { const o = {}; s.docs.forEach(d => { const v = d.data(); if (v && v.id) o[v.id] = { ...v }; }); S.txns = o; done('t', s); render(); }, fail);
   db.collection('bench').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.bench = d ? d.data() : null; if (view === 'plan') render(); }, () => { });
+  db.collection('mk').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.mk = d ? d.data() : null; mkTmp = {}; if (view === 'analiz') render(); }, () => { });
   db.collection('risk').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.risk = d ? d.data() : null; if (['radar', 'analiz', 'ana'].includes(view)) render(); }, () => { });
   db.collection('secmap').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.secmap = d ? d.data() : null; if (['analiz', 'dolayli', 'plan'].includes(view)) render(); }, () => { });
   db.collection('fonlar').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.fonlar = d ? d.data() : null; if (view === 'fonsec') render(); }, () => { });

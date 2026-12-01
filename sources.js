@@ -75,8 +75,9 @@ function emtiaSource(a) {
 }
 
 /* ---------- Coin ---------- */
+const coinBase = sym => String(sym).toUpperCase().replace(/(TRY|USDT|USD)$/, '').replace(/[^A-Z0-9]/g, '');
 async function coin(sym, range) {            // Yahoo: COIN-USD × USD/TRY
-  const base = String(sym).toUpperCase().replace(/(TRY|USDT|USD)$/, '').replace(/[^A-Z0-9]/g, '');
+  const base = coinBase(sym);
   const [c, fx] = await Promise.all([yahoo(`${base}-USD`, range), yahoo('USDTRY=X', range)]);
   const usd = new Map(fx.map(r => [r[0], r[4]])); let lastFx = null; const out = [];
   for (const r of c) { const k = usd.get(r[0]) ?? lastFx; if (usd.has(r[0])) lastFx = usd.get(r[0]); if (!k) continue; out.push([r[0], r6(r[1] * k), r6(r[2] * k), r6(r[3] * k), r6(r[4] * k), 0]); }
@@ -146,6 +147,100 @@ async function pressNews(sym, name, days = 45) {
 }
 
 
+
+/* ---------- Emtia ve kripto: etkenler, konumlanma, kurum beklentileri ----------
+   Yahoo günlük seriler, CFTC (fon yöneticilerinin vadeli pozisyonları), alternative.me korku-açgözlülük,
+   CoinGecko piyasa geneli, OKX fonlama oranı ve Google Haberler başlıklarından kurum hedefleri. */
+const MK_KIND = { 'GC=F': 'gold', 'SI=F': 'silver', 'BZ=F': 'oil', 'CL=F': 'oil', 'HG=F': 'copper', 'PL=F': 'platinum' };
+const MK_DRV = {
+  gold: ['GC=F', 'DX-Y.NYB', '^TNX', '^IRX', 'BZ=F', '^VIX', '^GSPC', 'SI=F', 'USDTRY=X'],
+  silver: ['SI=F', 'GC=F', 'HG=F', 'DX-Y.NYB', '^TNX', '^VIX', '^GSPC', 'USDTRY=X'],
+  oil: ['BZ=F', 'DX-Y.NYB', '^GSPC', 'HG=F', '^VIX', '^TNX', 'USDTRY=X'],
+  copper: ['HG=F', 'DX-Y.NYB', '^GSPC', 'BZ=F', '^VIX', 'GC=F', 'USDTRY=X'],
+  platinum: ['PL=F', 'GC=F', 'HG=F', 'DX-Y.NYB', '^TNX', '^GSPC', 'USDTRY=X']
+};
+const MK_COT = { gold: '088691', silver: '084691', copper: '085692', oil: '067651', platinum: '076651' };
+const COIN_AD = { BTC: 'bitcoin', ETH: 'ethereum', SOL: 'solana', XRP: 'XRP', AVAX: 'avalanche', DOGE: 'dogecoin', BNB: 'BNB', ADA: 'cardano', DOT: 'polkadot', LINK: 'chainlink', TRX: 'tron', LTC: 'litecoin' };
+const MK_Q = {
+  gold: { en: 'gold price forecast', tr: 'altın (tahmin OR beklenti OR hedef)', ex: '"World Gold Council" central bank gold' },
+  silver: { en: 'silver price forecast', tr: 'gümüş (tahmin OR beklenti OR hedef)' },
+  oil: { en: 'Brent oil price forecast', tr: 'petrol Brent (tahmin OR beklenti)', inst: '(Goldman OR JPMorgan OR "Morgan Stanley" OR Citi OR EIA OR OPEC OR IEA OR "Bank of America" OR Barclays OR UBS)' },
+  copper: { en: 'copper price forecast', tr: 'bakır fiyat (tahmin OR beklenti)' },
+  platinum: { en: 'platinum price forecast', tr: 'platin (tahmin OR beklenti)' }
+};
+const INST_BANK = '(Goldman OR JPMorgan OR "Morgan Stanley" OR UBS OR Citi OR HSBC OR "Bank of America" OR "Standard Chartered" OR Macquarie OR "Deutsche Bank" OR BNP OR Commerzbank)';
+const INST_COIN = '("Standard Chartered" OR Bernstein OR JPMorgan OR Citi OR Bitwise OR VanEck OR "ARK Invest" OR Galaxy OR Fundstrat OR "Bank of America" OR "Arthur Hayes" OR "Tom Lee")';
+const INST = [['Goldman Sachs', /goldman/i], ['JPMorgan', /jp ?morgan/i], ['Morgan Stanley', /morgan stanley/i], ['UBS', /\bUBS\b/], ['Citi', /\bciti(group|bank)?\b/i], ['HSBC', /\bHSBC\b/], ['Bank of America', /bank of america|\bBofA\b/i], ['Standard Chartered', /standard chartered/i], ['Macquarie', /macquarie/i], ['Deutsche Bank', /deutsche bank/i], ['BNP Paribas', /\bBNP\b/], ['Commerzbank', /commerzbank/i], ['Société Générale', /soci[ée]t[ée] g[ée]n[ée]rale|socgen/i], ['Barclays', /barclays/i], ['Wells Fargo', /wells fargo/i], ['ING', /\bING\b/], ['Saxo', /\bsaxo/i], ['Julius Baer', /julius b[äa]er/i], ['ANZ', /\bANZ\b/], ['Dünya Altın Konseyi', /world gold council|\bWGC\b|dünya altın konseyi/i], ['Dünya Bankası', /world bank|dünya bankası/i], ['IMF', /\bIMF\b/], ['EIA', /\bEIA\b/], ['OPEC', /\bOPEC\b/], ['IEA', /\bIEA\b/], ['Morningstar', /morningstar/i], ['Bernstein', /bernstein/i], ['Bitwise', /bitwise/i], ['VanEck', /vaneck/i], ['ARK Invest', /\bARK\b|cathie wood/i], ['Galaxy', /galaxy digital|\bgalaxy\b/i], ['Fundstrat / Tom Lee', /fundstrat|tom lee/i], ['Arthur Hayes', /arthur hayes/i], ['Fitch', /\bfitch\b/i], ['Ali Martinez', /ali martinez/i], ['Peter Brandt', /peter brandt/i], ['Michael Saylor', /saylor/i]];
+function headlineTargets(t) {
+  const out = [], cy = new Date().getFullYear();
+  const im = []; for (const [n, re] of INST) { const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g'); for (const m of t.matchAll(g)) im.push({ i: m.index, n }); }
+  im.sort((p, q) => p.i - q.i);
+  const instAt = i => { let r = null; for (const x of im) if (x.i <= i) r = x.n; return r || (im[0] && im[0].n) || null; };
+  const yearAt = (i, len) => {
+    const pre = t.slice(Math.max(0, i - 40), i), post = t.slice(i + len, i + len + 28);
+    const py = [...pre.matchAll(/\b(20[2-4]\d)\b/g)].pop(), ye = /year[- ]end|yıl ?sonu|end[- ]of[- ](the[- ])?year|by december|this year|bu yıl/i;
+    const pyi = py ? py.index : -1, yei = pre.search(ye);
+    if (yei > pyi && yei >= 0) return cy;
+    if (py) return +py[1];
+    const fy = post.match(/\b(20[2-4]\d)\b/); if (fy) return +fy[1];
+    if (ye.test(post)) return cy;
+    const all = [...new Set([...t.matchAll(/\b(20[2-4]\d)\b/g)].map(m => +m[1]))]; return all.length === 1 ? all[0] : null;
+  };
+  const low = (i, len) => /support|floor|drop|fall|plunge|slump|bottom|worst|düş|geril|dip\b|destek|taban|kötü senaryo/i.test(t.slice(Math.max(0, i - 14), i) + " " + t.slice(i + len, i + len + 15));
+  for (const m of t.matchAll(/\$\s?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s?(k\b|million\b|mn\b|m\b|bin\b)?/gi)) { let v = +m[1].replace(/,/g, ''); const u = (m[2] || '').toLowerCase(); if (u === 'k' || u === 'bin') v *= 1e3; else if (u) v *= 1e6; if (v > 0) out.push({ v, y: yearAt(m.index, m[0].length), inst: instAt(m.index), lo: low(m.index, m[0].length) ? 1 : 0 }); }
+  for (const m of t.matchAll(/(\d{1,3}(?:\.\d{3})+|\d+(?:,\d+)?)\s*(bin\s*)?(?:dolar|USD)/gi)) { let v = +m[1].replace(/\./g, '').replace(',', '.'); if (m[2]) v *= 1e3; if (v > 0 && !out.some(o => o.v === v)) out.push({ v, y: yearAt(m.index, m[0].length), inst: instAt(m.index), lo: low(m.index, m[0].length) ? 1 : 0 }); }
+  return out;
+}
+async function rssItems(q, lang) {
+  const loc = lang === 'tr' ? 'hl=tr&gl=TR&ceid=TR:tr' : 'hl=en-US&gl=US&ceid=US:en';
+  const xml = (await getBuf(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&${loc}`, { headers: { 'User-Agent': 'Mozilla/5.0' } })).toString('utf8');
+  const out = [];
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const g = k => { const x = m[1].match(new RegExp(`<${k}[^>]*>([\\s\\S]*?)</${k}>`)); return x ? ent(x[1].replace(/<!\[CDATA\[|\]\]>/g, '')).trim() : ''; };
+    const src = g('source'); let t = g('title'); if (src && t.endsWith(' - ' + src)) t = t.slice(0, -(src.length + 3));
+    const d = new Date(g('pubDate')); if (isNaN(d)) continue;
+    const inst = (INST.find(([, re]) => re.test(t)) || [])[0] || null;
+    out.push({ d: d.toISOString().slice(0, 10), t: t.slice(0, 220), src, u: g('link'), l: lang, inst, tg: headlineTargets(t) });
+  }
+  return out;
+}
+async function mkViews(qs) {
+  const all = [];
+  for (const [q, l] of qs) { try { all.push(...await rssItems(q, l)); } catch (e) { } }
+  all.sort((a, b) => b.d.localeCompare(a.d));
+  const seen = new Set(); return all.filter(x => { const k = x.t.toLowerCase().replace(/[^a-z0-9ğüşıöç]/g, '').slice(0, 50); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 60);
+}
+async function cotSeries(code) {
+  const j = await getJSON(`https://publicreporting.cftc.gov/resource/72hh-3qpy.json?$select=report_date_as_yyyy_mm_dd,m_money_positions_long_all,m_money_positions_short_all,open_interest_all&$where=cftc_contract_market_code='${code}'&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=160`);
+  return (j || []).map(x => [String(x.report_date_as_yyyy_mm_dd).slice(0, 10), +x.m_money_positions_long_all || 0, +x.m_money_positions_short_all || 0, +x.open_interest_all || 0]).reverse();
+}
+async function marketView(kinds, coins, progress) {
+  const out = { at: new Date().toISOString(), px: {}, kinds: {}, coins: {}, errors: [] };
+  const syms = new Set();
+  for (const k of kinds) (MK_DRV[k] || []).forEach(s => syms.add(s));
+  for (const c of coins) [`${c}-USD`, 'BTC-USD', '^NDX', 'DX-Y.NYB', 'GC=F', '^VIX', 'USDTRY=X'].forEach(s => syms.add(s));
+  for (const s of syms) { try { progress && progress('Piyasa etkenleri: ' + s); const r = await yahoo(s, '2y'); out.px[s] = r.map(x => [x[0], x[4]]); } catch (e) { out.errors.push(`${s}: ${e.message || e}`); } }
+  for (const k of kinds) {
+    const v = {}; progress && progress('Kurum beklentileri: ' + k);
+    if (MK_COT[k]) { try { v.cot = await cotSeries(MK_COT[k]); } catch (e) { out.errors.push(`CFTC ${k}: ${e.message || e}`); } }
+    const q = MK_Q[k]; if (q) v.views = await mkViews([[`${q.en} ${q.inst || INST_BANK} when:60d`, 'en'], [`${q.tr} ${q.inst || INST_BANK} when:60d`, 'tr'], ...(q.ex ? [[`${q.ex} when:60d`, 'en']] : []), [`${q.tr.split(' ')[0]} fiyatları analist yorum when:14d`, 'tr']]);
+    out.kinds[k] = v;
+  }
+  if (coins.length) {
+    try { const j = await getJSON('https://api.alternative.me/fng/?limit=90'); out.fng = (j.data || []).map(x => [new Date(+x.timestamp * 1000).toISOString().slice(0, 10), +x.value, x.value_classification]).reverse(); } catch (e) { out.errors.push(`Korku endeksi: ${e.message || e}`); }
+    try { const j = (await getJSON('https://api.coingecko.com/api/v3/global')).data; out.cg = { btc: j.market_cap_percentage.btc, eth: j.market_cap_percentage.eth, mc: j.total_market_cap.usd, ch: j.market_cap_change_percentage_24h_usd, vol: j.total_volume && j.total_volume.usd }; } catch (e) { out.errors.push(`CoinGecko: ${e.message || e}`); }
+  }
+  for (const c of coins) {
+    const v = {}; progress && progress('Kripto görüşleri: ' + c);
+    try { const j = await getJSON(`https://www.okx.com/api/v5/public/funding-rate?instId=${c}-USDT-SWAP`); const d = j.data && j.data[0]; if (d) v.fund = +d.fundingRate; } catch (e) { }
+    try { const j = await getJSON(`https://www.okx.com/api/v5/public/funding-rate-history?instId=${c}-USDT-SWAP&limit=90`); v.fundH = (j.data || []).map(x => [+x.fundingTime, +x.realizedRate || +x.fundingRate]).reverse(); } catch (e) { }
+    try { const j = await getJSON(`https://www.okx.com/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy=${c}&period=1D`); v.ls = (j.data || []).slice(0, 30).map(x => [+x[0], +x[1]]).reverse(); } catch (e) { }
+    const ad = COIN_AD[c] || c;
+    v.views = await mkViews([[`${ad} price (target OR forecast OR prediction) ${INST_COIN} when:60d`, 'en'], [`${ad} (analist OR hedef OR tahmin) when:30d`, 'tr']]);
+    out.coins[c] = v;
+  }
+  return out;
+}
 
 /* ---------- KAP fon bildirimleri ve portföy dağılım raporları ---------- */
 const isoD = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -828,7 +923,17 @@ async function refreshAll(data, progress, only) {
       updated.push('fırsat radarı');
     } catch (e) { errors.push(`Fırsat radarı: ${e.message || e}`); radar = null; }
   }
-  return { patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap, risk };
+  // Emtia/kripto etkenleri ve kurum beklentileri: tam güncellemede, en çok 6 saatte bir
+  let mk = null;
+  if (!want) {
+    const kinds = new Set(), coins = new Set();
+    for (const a of Object.values(assets)) { if (!a) continue; if (a.type === 'emtia') { const s = emtiaSource(a); const k = MK_KIND[s.futures || s.symbol]; if (k) kinds.add(k); } else if (a.type === 'coin') coins.add(coinBase(a.sym)); }
+    const old = data.mk && data.mk.main;
+    if ((kinds.size || coins.size) && (!old || now - Date.parse(old.at) > 6 * 3600e3 || [...kinds].some(k => !old.kinds?.[k]) || [...coins].some(c => !old.coins?.[c]))) {
+      try { mk = await marketView([...kinds], [...coins], progress); updated.push('emtia/kripto etkenleri'); } catch (e) { errors.push(`Piyasa etkenleri: ${e.message || e}`); }
+    }
+  }
+  return { patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap, risk, mk };
 }
 
-module.exports = { refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };
+module.exports = { marketView, MK_KIND, coinBase, headlineTargets, refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };

@@ -110,6 +110,7 @@ async function refresh(why, only) {
   if (res.cal) { data.cal = { main: res.cal }; }
   if (res.fonlar) { data.fonlar = { main: res.fonlar }; }
   if (res.risk) { data.risk = { main: res.risk }; }
+  if (res.mk) { data.mk = { main: res.mk }; }
   if (res.secmap) { const old = (data.secmap && data.secmap.main && data.secmap.main.map) || {}; data.secmap = { main: { map: { ...old, ...res.secmap }, at: new Date().toISOString() } }; }
   if (res.macro) {
     const mm = { ...((data.macro || {}).main || {}) };
@@ -147,6 +148,14 @@ ipcMain.handle('detail', async (e, index) => {
   index = parseInt(index, 10); if (!(index > 0)) throw new Error('geçersiz bildirim');
   if (detCache.has(index)) return detCache.get(index);
   const d = await sources.kapDetail(index); detCache.set(index, d); return d;
+});
+// Takip listesine yeni eklenen emtia/kripto için anlık etkenler (6 saat önbellek)
+const mvCache = new Map();
+ipcMain.handle('market-view', async (e, kinds, coins) => {
+  const ok = x => Array.isArray(x) && x.length <= 4 && x.every(s => typeof s === 'string' && /^[A-Za-z0-9]{1,12}$/.test(s));
+  if (!ok(kinds) || !ok(coins)) return null; const key = kinds.join(',') + '|' + coins.join(',');
+  const c = mvCache.get(key); if (c && Date.now() - c.t < 6 * 3600e3) return c.v;
+  try { const v = await sources.marketView(kinds, coins); mvCache.set(key, { t: Date.now(), v }); return v; } catch (err) { return null; }
 });
 // Fon içindeki bir hissenin 1 yıllık fiyatı (fon detayında hızlı bakış; 30 dk önbellek)
 const qcCache = new Map();
@@ -291,6 +300,19 @@ async function selftest() {
     result.risk = data.risk && data.risk.main ? { n: Object.keys(data.risk.main.items).length, ornek: Object.entries(data.risk.main.items).slice(0, 4).map(([k, L]) => [k, L[0] && L[0].t.slice(0, 90)]), ralyh: (data.risk.main.items.RALYH || []).slice(0, 3) } : null;
     result.gn = Object.fromEntries(Object.values(data.assets || {}).filter(a => a.gn).map(a => [a.sym, { n: a.gn.length, risk: a.gn.filter(x => x.r).length, ilk: a.gn[0] && a.gn[0].t.slice(0, 80) }]));
     await win.webContents.executeJavaScript("window.pusulaGo('THYAO')"); await wait(2500); await win.webContents.executeJavaScript("[...document.querySelectorAll('#aBody h3')].find(h=>h.textContent.startsWith('Haberler'))?.scrollIntoView()"); await wait(600); await shot('36-haberler');
+    await win.webContents.executeJavaScript("scrollTo(0,0); window.pusulaGo('THYAO')"); await wait(2000);
+    await win.webContents.executeJavaScript("document.querySelector('[data-cht=candle]')?.click()"); await wait(1500);
+    await win.webContents.executeJavaScript("document.querySelector('#fP')?.closest('.card')?.scrollIntoView()"); await wait(600); await shot('38-grafik-mum');
+    await win.webContents.executeJavaScript("[...document.querySelectorAll('#aBody h3')].find(h=>h.textContent.startsWith('Al/sat'))?.scrollIntoView()"); await wait(600); await shot('39-sinyal-gecmisi');
+    result.sinyalGecmisi = await win.webContents.executeJavaScript("[...document.querySelectorAll('#aBody h3')].find(h=>h.textContent.startsWith('Al/sat'))?.closest('.card')?.innerText.slice(0,500)||null");
+    await win.webContents.executeJavaScript("document.querySelector('[data-cht=line]')?.click()"); await wait(800);
+    await win.webContents.executeJavaScript("scrollTo(0,0); window.pusulaGo('ALTIN')"); await wait(3000);
+    await win.webContents.executeJavaScript("document.querySelector('#mkBox')?.scrollIntoView()"); await wait(800); await shot('40-altin-etkenler');
+    await win.webContents.executeJavaScript("document.querySelector('#mkBox .card:nth-of-type(1)')?.parentElement?.nextElementSibling?.scrollIntoView()"); await wait(600); await shot('41-altin-etken-tablo');
+    result.emtiaEtken = await win.webContents.executeJavaScript("document.querySelector('#mkBox')?.innerText.slice(0,1500)||null");
+    await win.webContents.executeJavaScript("scrollTo(0,0); window.pusulaGo('BTC')"); await wait(3000);
+    await win.webContents.executeJavaScript("document.querySelector('#mkBox')?.scrollIntoView()"); await wait(800); await shot('42-btc-gostergeler');
+    result.coinGosterge = await win.webContents.executeJavaScript("document.querySelector('#mkBox')?.innerText.slice(0,1500)||null");
     await win.webContents.executeJavaScript("location.hash='radar'; scrollTo(0,0)"); await wait(1500);
     result.radarRisk = await win.webContents.executeJavaScript("document.querySelector('#rdRiskN')?.textContent||null");
     // Yeni menü: fon grubu alt sekmeleri
