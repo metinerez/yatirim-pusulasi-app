@@ -236,7 +236,7 @@ async function marketView(kinds, coins, progress) {
     try { const j = await getJSON(`https://www.okx.com/api/v5/public/funding-rate-history?instId=${c}-USDT-SWAP&limit=90`); v.fundH = (j.data || []).map(x => [+x.fundingTime, +x.realizedRate || +x.fundingRate]).reverse(); } catch (e) { }
     try { const j = await getJSON(`https://www.okx.com/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy=${c}&period=1D`); v.ls = (j.data || []).slice(0, 30).map(x => [+x[0], +x[1]]).reverse(); } catch (e) { }
     const ad = COIN_AD[c] || c;
-    v.views = await mkViews([[`${ad} price (target OR forecast OR prediction) ${INST_COIN} when:60d`, 'en'], [`${ad} (analist OR hedef OR tahmin) when:30d`, 'tr']]);
+    v.views = await mkViews([[`${ad} price target ${INST_COIN} when:60d`, 'en'], [`${ad} price (forecast OR prediction) ${INST_COIN} when:60d`, 'en'], [`${ad} (analist OR hedef OR tahmin) when:30d`, 'tr']]);
     out.coins[c] = v;
   }
   return out;

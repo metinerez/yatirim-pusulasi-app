@@ -808,7 +808,7 @@ function chartBar(a) {
   const L = [['s20', '20 gün', 'var(--up)'], ['s50', '50 gün', 'var(--blue)'], ['s200', '200 gün', 'var(--cpi)'], ['bb', 'Bollinger', 'var(--mut)'], ['lv', 'Destek/direnç', 'var(--mut)'], ['sg', 'Al/sat sinyalleri', 'var(--up)'], ['tx', 'İşlemlerim', 'var(--ink)']].concat(vol ? [['vol', 'Hacim', 'var(--mut)']] : []);
   return `<div class="row sm chbar" style="gap:10px;margin-bottom:8px;flex-wrap:wrap;align-items:center">
     ${ohlc ? `<div class="seg" role="group" aria-label="Grafik türü"><button type="button" data-cht="line" class="${o.type !== 'candle' ? 'on' : ''}">Çizgi</button><button type="button" data-cht="candle" class="${o.type === 'candle' ? 'on' : ''}">Mum</button></div>` : ''}
-    ${L.map(([k, l, c]) => `<label class="chk-l"><input type="checkbox" data-chl="${k}"${o.l[k] ? ' checked' : ''}> <span style="color:${c}">━</span> ${l}</label>`).join('')}
+    ${L.map(([k, l, c]) => `<label class="chk-l"><input type="checkbox" data-chl="${k}"${o.l[k] ? ' checked' : ''}><i class="lg" style="background:${c}"></i>${l}</label>`).join('')}
   </div>`;
 }
 document.addEventListener('click', async e => { const b = e.target.closest('[data-cht]'); if (!b) return; S.settings.chart = { ...chOpt(), type: b.dataset.cht }; await putSettings(); render(); });
@@ -1016,13 +1016,14 @@ function corrOf(a, b, days, bd) {
 }
 const chgN = (ser, n, diff) => { if (!ser || ser.length <= n) return null; const a = ser[ser.length - 1][1], b = ser[ser.length - 1 - n][1]; return diff ? a - b : a / b - 1; };
 const fchg = (v, y) => v == null ? '—' : y ? `<span class="${cls(v)}">${v > 0 ? '+' : '−'}${fmt(Math.abs(v * 100), 0)} bp</span>` : `<span class="${cls(v)}">${fpct(v)}</span>`;
+const PEER = { 'GC=F': ['SI=F', 'PL=F'], 'SI=F': ['GC=F', 'PL=F'], 'PL=F': ['GC=F', 'SI=F'], 'BZ=F': ['CL=F'], 'HG=F': [] };
 function driverTable(target, drvs, P) {
   const T = P[target]; if (!T) return '';
   const rows = drvs.filter(s => s !== target && P[s] && s !== 'USDTRY=X').map(s => {
     const y = YLD.has(s), c90 = corrOf(T, P[s], 90, y), c1y = corrOf(T, P[s], 250, y), m1 = chgN(P[s], 21, y), m3 = chgN(P[s], 63, y), last = P[s][P[s].length - 1][1];
-    const eff = c90 && m1 != null ? c90.beta * m1 : null, strong = c90 && Math.abs(c90.r) >= .25;
-    const yor = !c90 ? '—' : !strong ? '<span class="mut">zayıf ilişki</span>' : eff > .002 ? '<span class="up">destekledi</span>' : eff < -.002 ? '<span class="dn">baskıladı</span>' : '<span class="mut">etkisiz</span>';
-    return { s, h: `<tr><td>${esc(DRV_AD[s] || s)}</td><td class="n">${esc(fmt(last, y ? 2 : last >= 100 ? 1 : 3))}${y ? '%' : ''}</td><td class="n">${fchg(m1, y)}</td><td class="n">${fchg(m3, y)}</td><td class="n">${c90 ? `<b class="${Math.abs(c90.r) >= .25 ? cls(c90.r) : 'mut'}">${fmt(c90.r, 2)}</b>` : '—'}${c1y ? ` <span class="xs mut">/ ${fmt(c1y.r, 2)}</span>` : ''}</td><td class="n">${eff != null && strong ? fchg(eff) : '—'}</td><td>${yor}</td></tr>`, eff: strong ? eff : null };
+    const peer = (PEER[target] || []).includes(s), eff = c90 && m1 != null && !peer ? c90.beta * m1 : null, strong = c90 && Math.abs(c90.r) >= .25;
+    const yor = !c90 ? '—' : peer ? '<span class="mut">birlikte hareket eden metal</span>' : !strong ? '<span class="mut">zayıf ilişki</span>' : eff > .002 ? '<span class="up">destekledi</span>' : eff < -.002 ? '<span class="dn">baskıladı</span>' : '<span class="mut">etkisiz</span>';
+    return { s, h: `<tr><td>${esc(DRV_AD[s] || s)}</td><td class="n">${esc(fmt(last, y || last >= 10 ? 2 : 3))}${y ? '%' : ''}</td><td class="n">${fchg(m1, y)}</td><td class="n">${fchg(m3, y)}</td><td class="n">${c90 ? `<b class="${Math.abs(c90.r) >= .25 ? cls(c90.r) : 'mut'}">${fmt(c90.r, 2)}</b>` : '—'}${c1y ? ` <span class="xs mut">/ ${fmt(c1y.r, 2)}</span>` : ''}</td><td class="n">${eff != null && strong ? fchg(eff) : '—'}</td><td>${yor}</td></tr>`, eff: strong ? eff : null };
   });
   const top = rows.filter(r => r.eff != null).sort((p, q) => Math.abs(q.eff) - Math.abs(p.eff))[0];
   return `<div class="scroll"><table><thead><tr><th>Etken</th><th class="n">Son</th><th class="n">1 ay</th><th class="n">3 ay</th><th class="n">Korelasyon <span class="hap" tabindex="0" title="Günlük hareketlerin birlikte olma derecesi: +1 hep aynı yönde, −1 hep ters yönde, 0 ilişkisiz. İlki son 90 gün, ikincisi son 1 yıl.">?</span></th><th class="n">Son 1 aydaki etkisi <span class="hap" tabindex="0" title="Bu etkenin son 1 aydaki hareketinin, 90 günlük duyarlılığa göre fiyata tahmini yansıması. Kaba bir ölçü; etkenler birbirini de etkiler.">?</span></th><th>Yorum</th></tr></thead><tbody>${rows.map(r => r.h).join('')}</tbody></table></div>
@@ -1032,7 +1033,7 @@ function gramSplit(a, P, k) {
   const O = P[MK_USD[k]], F = P['USDTRY=X']; if (!O || !F || !['gold', 'silver', 'platinum'].includes(k)) return '';
   const r = n => { const o = chgN(O, n), f = chgN(F, n); return o == null || f == null ? null : { o, f, t: (1 + o) * (1 + f) - 1 }; };
   const L = [['1 ay', 21], ['3 ay', 63], ['1 yıl', 250]].map(([l, n]) => [l, r(n)]).filter(x => x[1]);
-  return L.length ? `<h3 style="margin-top:18px">Gram ${k === 'gold' ? 'altın' : MK_AD[k].toLocaleLowerCase('tr')} getirisi nereden geldi?</h3><div class="lv">${L.map(([l, x]) => `<span>${l}</span><span>ons ${fchg(x.o)} · dolar/TL ${fchg(x.f)} → TL bazında <b>${fchg(x.t)}</b></span>`).join('')}</div>` : '';
+  return L.length ? `<h3 style="margin-top:18px">Gram ${k === 'gold' ? 'altın' : MK_AD[k].toLocaleLowerCase('tr')} getirisi nereden geldi?</h3><table><thead><tr><th>Dönem</th><th class="n">Ons ($)</th><th class="n">Dolar/TL</th><th class="n">Gram (TL)</th></tr></thead><tbody>${L.map(([l, x]) => `<tr><td>${l}</td><td class="n">${fchg(x.o)}</td><td class="n">${fchg(x.f)}</td><td class="n"><b>${fchg(x.t)}</b></td></tr>`).join('')}</tbody></table>` : '';
 }
 function cotHtml(c) {
   if (!c || c.length < 10) return '';
@@ -1054,8 +1055,8 @@ function targetsHtml(views, key, cur, curName, coin) {
   const near = L.filter(x => !x.y || x.y <= new Date().getFullYear() + 1).map(x => x.v).sort((p, q) => p - q);
   const md = near.length ? near[Math.floor(near.length / 2)] : null;
   const lnk = v => `<a href="${esc(v.u)}" target="_blank" rel="noopener">${esc(v.src || 'kaynak')}</a>`;
-  return `${md ? `<p class="sm" style="margin:0 0 10px">Önümüzdeki ~1 yıl için ${near.length} hedefin ortası <b>${fmt(md, md >= 100 ? 0 : 2)} $</b>: bugünkü ${esc(curName)} fiyatına (${fmt(cur, cur >= 100 ? 0 : 2)} $) göre <b class="${cls(md / cur - 1)}">${fpct(md / cur - 1)}</b>. Aralık ${fmt(near[0], 0)} – ${fmt(near[near.length - 1], 0)} $.</p>` : ''}
-    ${L.length ? `<div class="scroll"><table><thead><tr><th>Kurum</th><th class="n">Hedef ($)</th><th>Vade</th><th class="n">Bugüne göre</th><th>Başlık</th></tr></thead><tbody>${L.slice(0, 14).map(x => `<tr><td><b>${esc(x.inst)}</b></td><td class="n">${fmt(x.v, x.v >= 100 ? 0 : 2)}</td><td>${x.y || '<span class="mut">belirtilmemiş</span>'}</td><td class="n ${cls(x.v / cur - 1)}">${fpct(x.v / cur - 1)}</td><td class="xs">${esc(x.v0.t)} <span class="mut">· ${dtr(x.v0.d)} · ${lnk(x.v0)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="sm mut">Başlıklarda sayısal hedef bulunamadı; aşağıdaki yorumlara bak.</p>'}
+  return `${md && near.length >= 3 ? `<p class="sm" style="margin:0 0 10px">Önümüzdeki ~1 yıl için ${near.length} hedefin ortası <b>${fmt(md, md >= 100 ? 0 : 2)} $</b>: bugünkü ${esc(curName)} fiyatına (${fmt(cur, cur >= 100 ? 0 : 2)} $) göre <b class="${cls(md / cur - 1)}">${fpct(md / cur - 1)}</b>. Aralık ${fmt(near[0], 0)} – ${fmt(near[near.length - 1], 0)} $.</p>` : ''}
+    ${L.length ? `<div class="scroll"><table><thead><tr><th>Kurum ve haber</th><th class="n">Hedef ($)</th><th>Vade</th><th class="n">Bugüne göre</th></tr></thead><tbody>${L.slice(0, 14).map(x => `<tr><td><b>${esc(x.inst)}</b><br><span class="xs">${esc(x.v0.t)}</span> <span class="xs mut">· ${dtr(x.v0.d)} · ${lnk(x.v0)}</span></td><td class="n"><b>${fmt(x.v, x.v >= 100 ? 0 : 2)}</b></td><td>${x.y || '<span class="mut">—</span>'}</td><td class="n ${cls(x.v / cur - 1)}">${fpct(x.v / cur - 1)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="sm mut">Başlıklarda sayısal hedef bulunamadı; aşağıdaki yorumlara bak.</p>'}
     ${low.length ? `<p class="sm" style="margin:10px 0 0"><b>Aşağı senaryo / destek seviyeleri:</b> ${low.map(x => `${esc(x.inst)} ${fmt(x.v, 0)} $${x.y ? ' (' + x.y + ')' : ''}`).join(' · ')}</p>` : ''}
     <p class="xs mut" style="margin:8px 0 0">Hedefler son 60 günün haber başlıklarından otomatik çıkarılır (her kurumun en son açıkladığı). Yanlış eşleşme olabilir; başlığa tıklayıp doğrula.</p>`;
 }
@@ -1098,14 +1099,15 @@ function macroInner(a) {
   const drv = coin ? [tgt, ...(b === 'BTC' ? [] : ['BTC-USD']), '^NDX', 'DX-Y.NYB', 'GC=F', '^VIX'] : ({ gold: ['GC=F', 'DX-Y.NYB', '^TNX', '^IRX', 'BZ=F', '^VIX', '^GSPC', 'SI=F'], silver: ['SI=F', 'GC=F', 'HG=F', 'DX-Y.NYB', '^TNX', '^VIX', '^GSPC'], oil: ['BZ=F', 'DX-Y.NYB', '^GSPC', 'HG=F', '^VIX', '^TNX'], copper: ['HG=F', 'DX-Y.NYB', '^GSPC', 'BZ=F', '^VIX', 'GC=F'], platinum: ['PL=F', 'GC=F', 'HG=F', 'DX-Y.NYB', '^TNX', '^GSPC'] })[k];
   const name = coin ? (b === 'BTC' ? 'Bitcoin' : b) : MK_AD[k], key = coin ? new RegExp(`\\b(${b}|${({ BTC: 'bitcoin', ETH: 'ethereum|ether', SOL: 'solana', XRP: 'ripple', AVAX: 'avalanche', DOGE: 'dogecoin', ADA: 'cardano', BNB: 'binance coin' })[b] || b})\\b`, 'i') : MK_KEY[k];
   const ratio = k === 'silver' && P['GC=F'] && ser ? P['GC=F'][P['GC=F'].length - 1][1] / cur : null;
+  const side = coin ? coinMarket(b, M) : (gramSplit(a, P, k) + cotHtml(view && view.cot)).replace(/^<h3 style="margin-top:18px">/, '<h3>');
   return `<div class="grid g2">
     <div class="card"><h3>${esc(name)}: fiyatı ne etkiliyor?</h3>
       <ul class="why" style="margin-top:0">${(coin ? MK_TXT.coin : MK_TXT[k]).map(x => `<li>${x}</li>`).join('')}</ul>
       ${ratio ? `<p class="sm">Altın/gümüş oranı <b>${fmt(ratio, 1)}</b> <span class="mut">(uzun dönem ortalaması 60–70 civarı; yüksekse gümüş altına göre ucuz)</span></p>` : ''}
-      ${coin ? coinMarket(b, M) : gramSplit(a, P, k) + cotHtml(view && view.cot)}
     </div>
-    <div class="card"><h3>${coin ? 'Analist ve kurum hedefleri' : 'Uluslararası kurumların beklentileri'}</h3>${targetsHtml(view && view.views, key, cur, name, coin)}</div>
+    <div class="card">${side || '<p class="sm mut">Gösterge verisi yok.</p>'}</div>
   </div>
+  <div class="card" style="margin-top:24px"><h3>${coin ? 'Analist ve kurum hedefleri' : 'Uluslararası kurumların beklentileri'}</h3>${targetsHtml(view && view.views, key, cur, name, coin)}</div>
   ${ser ? `<div class="card" style="margin-top:24px"><h3>Etkenlerin son durumu ve ${esc(name)} ile ilişkisi <span class="xs mut">(dolar bazında)</span></h3>${driverTable(tgt, drv, P)}</div>` : ''}
   ${view && view.views && view.views.length ? `<div class="card" style="margin-top:24px"><h3>Son yorum ve analizler</h3>${viewsList(view.views, key)}</div>` : ''}
   <p class="xs mut" style="margin:8px 0 0">Kaynaklar: Yahoo Finance (fiyatlar), ${coin ? 'alternative.me, CoinGecko, OKX' : 'CFTC'}, Google Haberler. ${M.at ? 'Güncelleme ' + dtr(M.at.slice(0, 10)) + '.' : ''}</p>`;
