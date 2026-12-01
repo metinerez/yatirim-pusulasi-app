@@ -1049,6 +1049,7 @@ function targetsHtml(views, key, cur, curName, coin) {
   for (const v of rel) for (const t of v.tg || []) {
     if (!cur || t.v / cur < lo || t.v / cur > hi) continue; const inst = t.inst || v.inst; if (!inst) continue;
     if (t.lo) { if (low.length < 6) low.push({ ...t, inst, v0: v }); continue; }
+    const dup = [...best.entries()].find(([, x]) => x.inst === inst && Math.abs(x.v / t.v - 1) < .01); if (dup) { if (!dup[1].y && t.y) best.set(dup[0], { ...dup[1], y: t.y }); continue; }
     const k = inst + '|' + (t.y || ''); if (!best.has(k) || best.get(k).v0.d < v.d) best.set(k, { ...t, inst, v0: v });
   }
   const L = [...best.values()].sort((p, q) => (q.v0.d.localeCompare(p.v0.d)) || ((p.y || 9999) - (q.y || 9999)));
