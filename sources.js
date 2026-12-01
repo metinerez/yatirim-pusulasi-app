@@ -102,7 +102,7 @@ async function kapList(from, to, memberTypes) {
   });
 }
 // Risk sözcükleri: konkordato, iflas, tedbir, soruşturma … (KAP başlıkları ve haber başlıkları için)
-const RISK_RE = /konkordato|iflas|yakın izleme|tedbir|brüt takas|tek fiyat|işlem yasağı|işlem sırası[^.]{0,40}kapat|işlemlerin durdur|soruşturma|gözaltı|tutukla|suç duyurusu|kayyum|kayyım|haciz|temerrüt|borca batık|karşılıksız kal|ttk 376|376\. madde|kredi not[^.]{0,30}(düş|askı|izlemeye|negatif)|manipülasyon|aklama|masak|tasfiye|el konul|operasyon|dolandırıcılık|vurgun/;
+const RISK_RE = /konkordato|iflas|yakın izleme|tedbir|brüt takas|tek fiyat|işlem yasağı|işlem sırası[^.]{0,40}kapat|işlemlerin durdur|soruşturma|gözaltı|tutukla|suç duyurusu|kayyum|kayyım|haciz|temerrüt|borca batık|karşılıksız kal|ttk 376|376\. madde|kredi not[^.]{0,30}(düş|askı|izlemeye|negatif)|manipülasyon|aklama|masak|el konul|dolandırıcılık|vurgun|sermaye piyasası kurulu[^.]{0,60}(idari para|yaptırım)/;
 const isRisk = t => RISK_RE.test(String(t || '').toLocaleLowerCase('tr'));
 async function kapNews(syms, sinceISO, progress, rk) {
   const want = new Set(syms.map(s => s.toUpperCase())), out = {};

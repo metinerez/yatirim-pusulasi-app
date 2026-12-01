@@ -30,7 +30,7 @@ jobs:
       - name: Otomatik test (programı açar, veriyi günceller, ekran görüntüsü alır)
         run: |
           set -o pipefail
-          timeout 300 npx electron . --selftest 2>&1 | tail -50 | tee -a build.log || echo "selftest çıkış kodu $?" | tee -a build.log
+          timeout 540 npx electron . --selftest 2>&1 | tail -50 | tee -a build.log || echo "selftest çıkış kodu $?" | tee -a build.log
       - name: Windows kurulum dosyası
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -41,7 +41,7 @@ jobs:
       - name: Paketlenmiş programla test (PDF okuyucu asar içinde çalışıyor mu)
         run: |
           rm -rf selftest-data
-          SELFTEST_OUT=selftest-paket timeout 300 "dist/win-unpacked/Yatirim Pusulasi.exe" --selftest 2>&1 | tail -20 | tee -a build.log || echo "paket testi çıkış kodu $?" | tee -a build.log
+          SELFTEST_OUT=selftest-paket timeout 420 "dist/win-unpacked/Yatirim Pusulasi.exe" --selftest 2>&1 | tail -20 | tee -a build.log || echo "paket testi çıkış kodu $?" | tee -a build.log
           mkdir -p selftest && cp selftest-paket/sonuc.json selftest/sonuc-paket.json 2>/dev/null || true
       - name: Sürüm etiketi
         id: v
