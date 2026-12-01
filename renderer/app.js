@@ -1344,8 +1344,9 @@ function fundHoldCard(a) {
   const others = P.pos.filter(p => p.qty > 0 && p.sym !== a.sym && C.latestHold(S.assets[p.sym])).map(p => [p.sym, C.overlap(h, C.latestHold(S.assets[p.sym]))]).filter(x => x[1] > .05).sort((x, y) => y[1] - x[1]);
   const keyOf = r => r.key;
   return `<div class="card" style="margin-bottom:22px" id="fonIcerik"><div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px"><h3 style="margin:0">Fonun içinde ne var?</h3><span class="xs mut">KAP portföy dağılım raporu · ${dtr(h.date)}${h.idx ? (DESK ? ` · <a href="#" data-det="${esc(h.idx)}">raporu aç</a>` : ` · <a href="https://www.kap.org.tr/tr/Bildirim/${esc(h.idx)}" target="_blank" rel="noopener">raporu aç</a>`) : ''}</span></div>
-    <p class="sm" style="margin:10px 0 14px">Hisse senedi payı <b>%${fmt(eqW * 100, 1)}</b>; en büyük 10 kalemin toplam payı <b>%${fmt(top10 * 100, 1)}</b>${top10 > .6 ? ' (yoğun bir fon)' : ''}.${my ? ` Senin bu fondaki ${fm(my)}'lik payın aşağıdaki oranlarla dağılıyor.` : ''}${others.length ? ` Diğer fonlarınla örtüşme: ${others.map(([k, o]) => `<b>${esc(k)}</b> %${fmt(o * 100, 0)}`).join(', ')}.` : ''}</p>
-    <div class="scroll"><table><thead><tr><th>#</th><th>Varlık</th><th>Sektör</th><th class="n">Fondaki ağırlık</th>${my ? '<th class="n">Senin payına düşen</th>' : ''}${ch ? `<th class="n">${dtr(ch.from)} raporuna göre</th>` : ''}</tr></thead><tbody>${rows.slice(0, 30).map((r, i) => { const s = secOf(r), d = chM.get(keyOf(r)); return `<tr${S.assets[r.key] ? ` class="click" data-go="${esc(r.key)}"` : ''}><td class="xs mut">${i + 1}</td><td><b>${esc(r.name)}</b>${r.key && !r.key.startsWith('N:') && r.key !== r.name ? ` <span class="xs mut">${esc(r.key)}</span>` : ''}</td><td class="sm">${esc(s.eq ? s.sec : r.cat)}${s.th ? ` <span class="xs mut">· ${esc(s.th)}</span>` : ''}</td><td class="n"><b>%${fmt(r.total * 100, 2)}</b></td>${my ? `<td class="n">${fm(my * r.total)}</td>` : ''}${ch ? `<td class="n xs">${added.has(keyOf(r)) ? '<span class="up">yeni girdi</span>' : d != null ? `<span class="${cls(d)}">${d > 0 ? '+' : '−'}${fmt(Math.abs(d) * 100, 1)} puan</span>` : '<span class="mut">—</span>'}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>
+    <p class="sm" style="margin:10px 0 14px">Hisse senedi payı <b>%${fmt(eqW * 100, 1)}</b>; en büyük 10 kalemin toplam payı <b>%${fmt(top10 * 100, 1)}</b>${top10 > .6 ? ' (yoğun bir fon)' : ''}.${my ? ` Senin bu fondaki ${fm(my)}'lik payın aşağıdaki oranlarla dağılıyor.` : ''}${(() => { const o = portOverlap(a); return o != null && o > .02 ? ` Emtia hariç portföyünle örtüşmesi <b>%${fmt(o * 100, 0)}</b>${o > .5 ? ' (portföyüne çok benziyor)' : ''}.` : ''; })()}${others.length ? ` Diğer fonlarınla örtüşme: ${others.map(([k, o]) => `<b>${esc(k)}</b> %${fmt(o * 100, 0)}`).join(', ')}.` : ''}</p>
+    <div class="scroll"><table><thead><tr><th>#</th><th>Varlık</th><th>Sektör</th><th class="n">Fondaki ağırlık</th>${my ? '<th class="n">Senin payına düşen</th>' : ''}${ch ? `<th class="n">${dtr(ch.from)} raporuna göre</th>` : ''}</tr></thead><tbody>${rows.slice(0, 30).map((r, i) => { const s = secOf(r), d = chM.get(keyOf(r)); return `<tr${(() => { if (S.assets[r.key] && S.assets[r.key].type === 'hisse') return ` class="click" data-go="${esc(r.key)}"`; const y = ySymOf(r); return y ? ` class="click" data-qc="${esc(y)}" data-qn="${esc(r.name)}" data-qs="${esc(s.sec || '')}" data-qi="${esc(s.ind || '')}" data-qw="${r.total}"${my ? ` data-qm="${my * r.total}"` : ''} title="Grafik ve veriler için tıkla"` : ''; })()}><td class="xs mut">${i + 1}</td><td><b>${esc(r.name)}</b>${r.key && !r.key.startsWith('N:') && r.key !== r.name ? ` <span class="xs mut">${esc(r.key)}</span>` : ''}</td><td class="sm">${esc(s.eq ? s.sec : r.cat)}${s.th ? ` <span class="xs mut">· ${esc(s.th)}</span>` : ''}</td><td class="n"><b>%${fmt(r.total * 100, 2)}</b></td>${my ? `<td class="n">${fm(my * r.total)}</td>` : ''}${ch ? `<td class="n xs">${added.has(keyOf(r)) ? '<span class="up">yeni girdi</span>' : d != null ? `<span class="${cls(d)}">${d > 0 ? '+' : '−'}${fmt(Math.abs(d) * 100, 1)} puan</span>` : '<span class="mut">—</span>'}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>
+    <p class="xs mut" style="margin:6px 0 0">Bir hisseye tıklayınca 1 yıllık grafiği ve verileri açılır.</p>
     ${rows.length > 30 ? `<p class="xs mut">İlk 30 kalem; toplam ${rows.length} kalem.</p>` : ''}
     ${ch && ch.removed.length ? `<p class="sm" style="margin:10px 0 0"><span class="dn">Çıkanlar:</span> ${ch.removed.slice(0, 8).map(i => esc(i.name || i.code)).join(', ')}</p>` : ''}
     <div class="grid g2" style="margin-top:16px">${sectorCard(lt1.rows, 'Sektör dağılımı', 'Fon')}<div class="card"><h3>Ülke ve varlık sınıfı</h3>${bars(lt1.byCc.slice(0, 8), lt1.total)}<div style="margin-top:12px">${bars(lt1.byCat.slice(0, 6), lt1.total)}</div></div></div></div>`;
@@ -1623,6 +1624,52 @@ async function pressFill(a) {
   if (selA !== a.sym || !$('#pNews')) return;
   a._gn = L; $('#pNews').outerHTML = `<div>${newsListHtml(L)}</div>`;
   if (L.some(x => x.r) && !$('#riskTop')) { const R = { kap: riskOf(a.sym, a).kap, gn: L.filter(x => x.r), n: 0 }; R.n = R.kap.length + R.gn.length; const b = $('#aBody'); if (b && R.n) b.insertAdjacentHTML('afterbegin', `<div id="riskTop">${riskBanner({ ...a, gn: L })}</div>`); }
+}
+
+/* ---- Fon içindeki bir hisseye hızlı bakış (grafik ve veriler) ---- */
+function ySymOf(r) {
+  const s = secOf(r); if (!s.eq) return null;
+  if (s.tr) { const k = r.key; return (/^TRA/.test(k) ? (S.radar?.rows?.[k.slice(3, 8)] ? k.slice(3, 8) : k.slice(3, 7)) : k) + '.IS'; }
+  const m = S.secmap?.map?.[r.key]; return m?.s || (S.assets[r.key]?.mkt === 'US' ? (S.assets[r.key].src || r.key) : null);
+}
+function lineSvg(px, cur) {
+  const W = 640, H = 200, P = 6, v = px.map(p => p[1]), mn = Math.min(...v), mx = Math.max(...v), rg = mx - mn || 1;
+  const pts = px.map((p, i) => `${(P + i / (px.length - 1) * (W - 2 * P)).toFixed(1)},${(P + (1 - (p[1] - mn) / rg) * (H - 2 * P)).toFixed(1)}`).join(' ');
+  const up = v[v.length - 1] >= v[0];
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="1 yıllık fiyat grafiği" style="display:block"><polyline points="${pts}" fill="none" stroke="var(${up ? '--up' : '--dn'})" stroke-width="2" stroke-linejoin="round"/></svg>
+    <div class="row xs mut" style="justify-content:space-between;margin-top:2px"><span>${dtr(px[0][0])}</span><span>en düşük ${fmt(mn, 2)} · en yüksek ${fmt(mx, 2)}${cur ? ' ' + esc(cur) : ''}</span><span>${dtr(px[px.length - 1][0])}</span></div>`;
+}
+async function openQuick(y, name, extra) {
+  const box = $('#det'); if (!box) return;
+  $('#detT').textContent = name || y; $('#detM').textContent = [y, extra.sec].filter(Boolean).join(' · ');
+  $('#detB').innerHTML = '<p class="mut">Fiyat verisi alınıyor…</p>';
+  box.classList.add('on'); box.setAttribute('aria-hidden', 'false');
+  const d = DESK ? await window.pusula.quickChart(y).catch(() => null) : null;
+  if (!d || !d.px || d.px.length < 5) { $('#detB').innerHTML = '<p class="mut">Bu hisse için fiyat verisi bulunamadı.</p>'; return; }
+  const px = d.px, last = px[px.length - 1][1], ago = n => { const t = px[px.length - 1 - n]; return t ? last / t[1] - 1 : null; };
+  const yb = (() => { const y0 = px.find(p => p[0] >= today().slice(0, 4) + '-01-01'); const i = px.indexOf(y0); return i > 0 ? last / px[i - 1][1] - 1 : null; })();
+  const k = (l, v) => `<div><span class="xs mut">${l}</span><b>${v}</b></div>`;
+  const tr = /\.IS$/.test(y), code = tr ? y.replace(/\.IS$/, '') : y, have = S.assets[code];
+  $('#detB').innerHTML = `${lineSvg(px, d.cur)}
+    <div class="rpk" style="margin-top:14px">${k('Son fiyat', fmt(last, 2) + (d.cur ? ' ' + esc(d.cur) : ''))}${k('Son gün', `<span class="${cls(ago(1))}">${fpct(ago(1))}</span>`)}${k('1 ay', `<span class="${cls(ago(21))}">${fpct(ago(21))}</span>`)}${k('3 ay', `<span class="${cls(ago(63))}">${fpct(ago(63))}</span>`)}${k('Yıl başından', `<span class="${cls(yb)}">${fpct(yb)}</span>`)}${k('1 yıl', `<span class="${cls(px.length > 240 ? last / px[0][1] - 1 : null)}">${px.length > 240 ? fpct(last / px[0][1] - 1) : '—'}</span>`)}${k('Zirveden uzaklık', `<span class="${cls(last / d.hi - 1)}">${fpct(last / d.hi - 1)}</span>`)}${extra.w != null ? k('Fondaki ağırlığı', '%' + fmt(extra.w * 100, 2)) : ''}${extra.my ? k('Senin payına düşen', fm(extra.my)) : ''}</div>
+    <p class="xs mut" style="margin:12px 0 0">Fiyatlar ${tr ? 'TL' : esc(d.cur || 'yerel para birimi')} cinsinden, Yahoo Finance günlük kapanışları.${extra.ind ? ' Endüstri: ' + esc(extra.ind) + '.' : ''}</p>
+    <div class="row" style="margin-top:16px;gap:10px">${have ? `<button class="ghost sm" type="button" data-close data-go="${esc(code)}">Tam analizi aç</button>` : `<button class="ghost sm" type="button" data-qadd="${esc(y)}" data-qn="${esc(name || '')}">Takibe al ve tam analizi aç</button>`}</div>`;
+}
+document.addEventListener('click', async e => {
+  const q = e.target.closest('[data-qc]'); if (q) { e.preventDefault(); openQuick(q.dataset.qc, q.dataset.qn, { sec: q.dataset.qs, ind: q.dataset.qi, w: q.dataset.qw ? +q.dataset.qw : null, my: q.dataset.qm ? +q.dataset.qm : null }); return; }
+  const ad = e.target.closest('[data-qadd]'); if (ad) {
+    const y = ad.dataset.qadd, tr = /\.IS$/.test(y), code = tr ? y.replace(/\.IS$/, '') : y.toUpperCase();
+    const a = ensureAsset(code, 'hisse'); if (!tr) { a.mkt = 'US'; a.src = y; } if (!a.name) a.name = ad.dataset.qn || '';
+    await putAsset(a); $('#det').classList.remove('on'); toast(`${code} İncele listesine eklendi; veriler çekiliyor.`); if (DESK) pRefresh([code]).catch(() => { }); goAnaliz(code);
+  }
+});
+// Fonun, emtia ve kripto hariç portföyünle örtüşmesi (gerçek maruziyet üzerinden)
+function portOverlap(a) {
+  const { lt } = lookThroughNow(); if (!lt.total) return null;
+  const P = lt.rows.filter(r => r.key !== 'DIGER' && !/Altın|maden|Kripto/i.test(r.cat || '')), tp = P.reduce((s, r) => s + r.total, 0); if (!tp) return null;
+  const F = C.lookThrough([{ sym: a.sym, value: 1 }], S.assets).rows.filter(r => r.key !== 'DIGER'), tf = F.reduce((s, r) => s + r.total, 0); if (!tf) return null;
+  const fm2 = new Map(F.map(r => [r.key, r.total / tf])); let o = 0; for (const r of P) { const w = fm2.get(r.key); if (w) o += Math.min(w, r.total / tp); }
+  return o;
 }
 
 /* ---------------- Mali tablolar ---------------- */

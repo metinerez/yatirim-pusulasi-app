@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('pusula', {
   detail: index => ipcRenderer.invoke('detail', index),
   liveMoves: syms => ipcRenderer.invoke('live-moves', syms),
   pressNews: (sym, name) => ipcRenderer.invoke('press-news', sym, name),
+  quickChart: sym => ipcRenderer.invoke('quick-chart', sym),
   writeMobile: (json, now) => ipcRenderer.invoke('write-mobile', json, !!now),
   mobileStatus: () => ipcRenderer.invoke('mobile-status'),
   updateStatus: () => ipcRenderer.invoke('update-status'),

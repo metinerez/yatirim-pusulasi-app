@@ -148,6 +148,13 @@ ipcMain.handle('detail', async (e, index) => {
   if (detCache.has(index)) return detCache.get(index);
   const d = await sources.kapDetail(index); detCache.set(index, d); return d;
 });
+// Fon içindeki bir hissenin 1 yıllık fiyatı (fon detayında hızlı bakış; 30 dk önbellek)
+const qcCache = new Map();
+ipcMain.handle('quick-chart', async (e, sym) => {
+  if (typeof sym !== 'string' || !/^[A-Za-z0-9.^=\-]{1,20}$/.test(sym)) return null;
+  const c = qcCache.get(sym); if (c && Date.now() - c.t < 30 * 60e3) return c.v;
+  try { const r = await sources.yahoo(sym, '1y'); const v = { px: r.map(x => [x[0], x[4]]), hi: Math.max(...r.map(x => x[2])), lo: Math.min(...r.map(x => x[3])), cur: r.currency || null, name: r.name || null }; qcCache.set(sym, { t: Date.now(), v }); return v; } catch (err) { return null; }
+});
 // Portföy dışı hisseler için anlık basın haberleri (analiz ve radar; 12 saat önbellek)
 const pressCache = new Map();
 ipcMain.handle('press-news', async (e, sym, name) => {
@@ -293,6 +300,10 @@ async function selftest() {
     await win.webContents.executeJavaScript("scrollTo(0,0); window.pusulaGo('AFT')"); await wait(6000); await shot('23-fon-gunluk');
     result.fonGunluk = await win.webContents.executeJavaScript("document.querySelector('#fonGunluk')?.innerText.slice(0,1500)||null");
     await win.webContents.executeJavaScript("document.querySelector('#fonIcerik')?.scrollIntoView()"); await wait(800); await shot('23-fon-icerik');
+    result.fonOrtusme = await win.webContents.executeJavaScript("document.querySelector('#fonIcerik p')?.innerText||null");
+    await win.webContents.executeJavaScript("document.querySelector('#fonIcerik [data-qc]')?.click()"); await wait(4000); await shot('37-fon-hisse-grafik');
+    result.hizliBakis = await win.webContents.executeJavaScript("document.querySelector('#detB')?.innerText.slice(0,400)||null");
+    await win.webContents.executeJavaScript("document.querySelector('#det [data-close]')?.click()"); await wait(400);
     await win.webContents.executeJavaScript("location.hash='dolayli'"); await wait(2000); await win.webContents.executeJavaScript("[...document.querySelectorAll('#dBody h3')].find(h=>h.textContent.startsWith('Sektör'))?.scrollIntoView()"); await wait(800); await shot('24-sektor');
     await win.webContents.executeJavaScript("location.hash='plan'"); await wait(2000); await win.webContents.executeJavaScript("document.querySelector('#scnBox')?.closest('.card')?.scrollIntoView()"); await wait(800); await shot('25-senaryo');
     await win.webContents.executeJavaScript("document.querySelector('#auBox')?.closest('.card')?.scrollIntoView()"); await wait(800); await shot('26-karne');
