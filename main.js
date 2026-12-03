@@ -103,7 +103,7 @@ async function refresh(why, only) {
   catch (e) { res = { patches: {}, errors: [String(e && e.message || e)], updated: [] }; }
   // Yamaları güncel veriye uygula (kullanıcı bu sırada düzenleme yapmış olabilir)
   data.assets = data.assets || {};
-  for (const [id, p] of Object.entries(res.patches || {})) data.assets[id] = { ...(data.assets[id] || {}), ...p };
+  for (const [id, p] of Object.entries(res.patches || {})) { if (!data.assets[id]) continue; data.assets[id] = { ...data.assets[id], ...p }; } // güncelleme sürerken silinen varlık geri gelmesin
   for (const [id, n] of Object.entries(res.news || {})) { data.news = data.news || {}; data.news[id] = n; }
   if (res.radar) { data.radar = { main: res.radar }; }
   if (res.bench) { data.bench = { main: res.bench }; }
@@ -313,6 +313,11 @@ async function selftest() {
     await win.webContents.executeJavaScript("scrollTo(0,0); window.pusulaGo('BTC')"); await wait(3000);
     await win.webContents.executeJavaScript("document.querySelector('#mkBox')?.scrollIntoView()"); await wait(800); await shot('42-btc-gostergeler');
     result.coinGosterge = await win.webContents.executeJavaScript("document.querySelector('#mkBox')?.innerText.slice(0,1500)||null");
+    await win.webContents.executeJavaScript("scrollTo(0,0); location.hash='hisseler'"); await wait(1500);
+    await win.webContents.executeJavaScript("[...document.querySelectorAll('#sSig [data-risky]')].pop()?.click()"); await wait(1200);
+    await win.webContents.executeJavaScript("document.querySelector('#sSig')?.scrollIntoView()"); await wait(500); await shot('43-riskli-liste');
+    result.riskliListe = await win.webContents.executeJavaScript("[...document.querySelectorAll('#sSig tr.grp')].map(x=>x.innerText).join(' | ')+' · unwatch:'+document.querySelectorAll('#sSig [data-unwatch]').length");
+    await win.webContents.executeJavaScript("document.querySelector('#sSig tr.risky [data-risky]')?.click()"); await wait(800);
     await win.webContents.executeJavaScript("location.hash='radar'; scrollTo(0,0)"); await wait(1500);
     result.radarRisk = await win.webContents.executeJavaScript("document.querySelector('#rdRiskN')?.textContent||null");
     // Yeni menü: fon grubu alt sekmeleri
