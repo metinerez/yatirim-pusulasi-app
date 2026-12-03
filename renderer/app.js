@@ -505,7 +505,7 @@ function rAlarms() {
   const rows = []; for (const a of list) (a.alarms || []).forEach((x, i) => rows.push({ a, x, i }));
   $('#alTable').innerHTML = !rows.length ? '<tbody><tr><td class="mut sm">Alarm yok.</td></tr></tbody>' : `<thead><tr><th>Varlık</th><th>Koşul</th><th class="n">Seviye</th><th class="n">Şimdi</th><th>Durum</th><th></th></tr></thead><tbody>${rows.map(({ a, x, i }) => `<tr><td><b>${esc(a.sym)}</b></td><td class="sm">${x.dir === 'ust' ? 'üstüne çıkarsa' : 'altına düşerse'}</td><td class="n">${fp(x.px)}</td><td class="n">${lastOf(a).v ? fp(lastOf(a).v) : '—'}</td><td class="sm">${x.fired ? `<span class="up">tetiklendi ${dtr(x.fired)}</span>` : 'bekliyor'}</td><td><button class="ghost sm" data-aldel="${esc(a.sym)}|${i}">Sil</button></td></tr>`).join('')}</tbody>`;
 }
-function rPlan() { rCash(); rBench(); rTargets(); rSim(); rDiv(); rRisk(); rScen(); rJournal(); rAudit(); rAlarms(); $('#depRate').value = S.settings.depRate || ''; }
+function rPlan() { { const i = $('#alAmt'); if (i && !i.value && S.settings.monthly) i.value = S.settings.monthly; } rAlloc(); rCash(); rBench(); rTargets(); rSim(); rDiv(); rRisk(); rScen(); rJournal(); rAudit(); rAlarms(); $('#depRate').value = S.settings.depRate || ''; }
 // ana sayfadaki "dikkat" kutusu
 const staleDays = a => { const L = lastOf(a); if (!L.d || a.noAuto) return null; const d = Math.floor(dayDiff(L.d, today())); return d > (a.type === 'coin' ? 2 : 4) ? d : null; };
 function rDikkat() {
@@ -1048,6 +1048,82 @@ function rAnaliz() {
 }
 $('#aSel').addEventListener('change', e => { selA = e.target.value; render(); });
 $('#rng').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { range = +b.dataset.r; render(); } });
+
+/* ================= Yatırım dağıtıcı: tutarı hedeflere ve metriklere göre dağıtır, nedenleriyle ================= */
+const strip = h => String(h || '').replace(/<[^>]+>/g, '');
+function fundMetric(sym) {
+  const all = fonRows(); if (!all.length) return null; const r = all.find(x => x.kod === sym); if (!r || r.g1y == null) return null;
+  const L = all.filter(x => x.tip === r.tip && x.tur === r.tur && x.g1y != null).sort((a, b) => b.g1y - a.g1y), i = L.findIndex(x => x.kod === sym);
+  const med = L.length ? L[L.length >> 1].g1y : null, c12 = cpiN(12);
+  return { g: r.g1y / 100, rank: i + 1, n: L.length, med: med != null ? med / 100 : null, real: c12 != null ? (1 + r.g1y / 100) / (1 + c12) - 1 : null, tur: r.tur };
+}
+function scoreAsset(a, P, w) {
+  const s = sig(a), c = s?.comb, t = c?.t, pro = [], con = []; let sc = 50, out = null;
+  if (a.risky) out = 'riskli listende';
+  else if (a.type === 'hisse' && riskOf(a.sym, a).n) out = 'son dönemde risk haberi var';
+  else if (staleDays(a)) out = `fiyatı ${staleDays(a)} gündür güncellenmemiş`;
+  else if (c && (c.label === 'SAT' || c.label === 'GÜÇLÜ SAT')) out = `sinyal ${c.label} (puan ${c.score})`;
+  if (out) return { out };
+  if (c) { sc += c.score * .5; (c.score >= 20 ? pro : c.score <= -5 ? con : []).push(`sinyal ${c.label} (${c.score > 0 ? '+' : ''}${c.score})`); }
+  else con.push('sinyal için fiyat geçmişi az');
+  if (t && t.rsi != null) { if (t.rsi > 75) { sc -= 15; con.push(`RSI ${fmt(t.rsi, 0)}: kısa vadede ısınmış`); } else if (t.rsi < 35) { sc += 8; pro.push(`RSI ${fmt(t.rsi, 0)}: ucuzlamış`); } }
+  if (t && t.last && t.zone && t.last <= t.zone[1] * 1.01) { sc += 6; pro.push('fiyat alım bölgesinde'); }
+  if (s?.ch?.pend) con.push('sinyal değişimi onay bekliyor');
+  if (a.type === 'hisse') {
+    const k = karne(a); sc += Math.min(4, k.good.length) * 5 - Math.min(4, k.bad.length) * 6;
+    k.good.slice(0, 2).forEach(x => pro.push(strip(x).replace(/\.$/, ''))); k.bad.slice(0, 2).forEach(x => con.push(strip(x).replace(/\.$/, '')));
+  } else if (a.type === 'fon') {
+    const f = fundMetric(a.sym);
+    if (f) { const q = f.rank / f.n; if (q <= .25) { sc += 15; pro.push(`türünde ilk %25 (${f.rank}/${f.n}, 1 yıl ${fpct(f.g)})`); } else if (q > .75) { sc -= 15; con.push(`türünde son %25 (${f.rank}/${f.n})`); } else pro.push(`türünde ${f.rank}/${f.n}`);
+      if (f.real != null) { if (f.real < 0) { sc -= 10; con.push(`son 1 yılda enflasyonun altında (reel ${fpct(f.real)})`); } else if (f.real > .1) { sc += 5; pro.push(`reel getiri ${fpct(f.real)}`); } } }
+  }
+  if (w > .15) { sc -= 20; con.push(`zaten portföyün %${fmt(w * 100, 0)}'i`); } else if (w > .10) { sc -= 8; con.push(`portföyün %${fmt(w * 100, 0)}'i`); }
+  return { sc: Math.max(0, Math.min(120, sc)), pro, con };
+}
+function allocate(amount, withWatch) {
+  const P = portfolio(), T = targets(), cash = cashTL(), tsum = TGC.reduce((s, k) => s + (+T[k] || 0), 0);
+  const V = {}; TGC.forEach(k => V[k] = 0); P.pos.filter(p => p.qty > 0).forEach(p => { if (V[p.type] != null) V[p.type] += p.value; }); V.nakit = cash;
+  const tot = Object.values(V).reduce((a, b) => a + b, 0), after = tot + amount, cls = {}, why = {};
+  if (tsum > 0) {
+    const need = {}; TGC.forEach(k => need[k] = Math.max(0, after * (+T[k] || 0) / tsum - V[k])); const ns = Object.values(need).reduce((a, b) => a + b, 0);
+    TGC.forEach(k => { cls[k] = ns > 0 ? amount * need[k] / ns : amount * (+T[k] || 0) / tsum; const cur = tot ? V[k] / tot : 0, tg = (+T[k] || 0) / tsum; why[k] = `şu an %${fmt(cur * 100, 1)}, hedef %${fmt(tg * 100, 0)}`; });
+  } else {
+    const base = CLASSES.filter(k => V[k] > 0); const bs = base.reduce((s, k) => s + V[k], 0);
+    CLASSES.forEach(k => { cls[k] = bs ? amount * V[k] / bs : amount / CLASSES.length; why[k] = 'hedef dağılım girilmediği için bugünkü ağırlığa göre'; });
+  }
+  const lines = [], skipped = [], moved = [];
+  const order = TGC.filter(k => cls[k] >= 1).sort((a, b) => cls[b] - cls[a]);
+  let carry = 0;
+  for (const k of order) {
+    let amt = cls[k]; if (k === 'nakit') { lines.push({ k, amt, rows: [], note: 'Nakit payın hedefin altında; bu kısmı mevduatta/para piyasasında tut.' }); continue; }
+    const held = P.pos.filter(p => p.qty > 0 && p.type === k).map(p => p.sym);
+    const cand = Object.values(S.assets).filter(a => a.type === k && (held.includes(a.sym) || (withWatch && isWatch(a) && (a.px || []).length >= 30)));
+    const scored = [];
+    for (const a of cand) { const p = P.pos.find(q => q.sym === a.sym), w = p && tot ? p.value / tot : 0, r = scoreAsset(a, P, w); if (r.out) { skipped.push({ a, why: r.out }); continue; } if (!held.includes(a.sym) && (!sig(a)?.comb || sig(a).comb.score < 20)) continue; scored.push({ a, w, ...r, held: held.includes(a.sym) }); }
+    const ok = scored.filter(x => x.sc > 0);
+    if (!ok.length) { carry += amt; moved.push(k); continue; }
+    let ssum = ok.reduce((s, x) => s + x.sc, 0); ok.forEach(x => x.amt = amt * x.sc / ssum);
+    const cap = ok.length > 1 ? amt * .5 : amt; let extra = 0; ok.forEach(x => { if (x.amt > cap) { extra += x.amt - cap; x.amt = cap; } });
+    if (extra) { const rest = ok.filter(x => x.amt < cap), rs = rest.reduce((s, x) => s + x.sc, 0); rest.forEach(x => x.amt += rs ? extra * x.sc / rs : 0); }
+    const minA = Math.max(250, amt * .05); let small = ok.filter(x => x.amt < minA); if (small.length && small.length < ok.length) { const sm = small.reduce((s, x) => s + x.amt, 0); const big = ok.filter(x => x.amt >= minA), bs = big.reduce((s, x) => s + x.amt, 0); big.forEach(x => x.amt += sm * x.amt / bs); small.forEach(x => { x.amt = 0; x.con.push('payı çok küçük kaldığı için bu ay atlandı'); }); }
+    lines.push({ k, amt, rows: ok.filter(x => x.amt > 0).sort((p, q) => q.amt - p.amt) });
+  }
+  if (carry > 0) { const L = lines.filter(l => l.k !== 'nakit' && l.rows.length); const ls = L.reduce((s, l) => s + l.amt, 0); if (ls) L.forEach(l => { const add = carry * l.amt / ls; l.amt += add; l.rows.forEach(r => r.amt += add * r.amt / (l.amt - add)); }); else lines.push({ k: 'nakit', amt: carry, rows: [], note: 'Uygun aday bulunamayan sınıfların payı: nakitte beklet.' }); }
+  return { amount, lines, skipped, moved, why, cls, T, tsum, V, tot };
+}
+function rAlloc() {
+  const box = $('#alBox'); if (!box) return;
+  const amt = C.num($('#alAmt')?.value), ww = $('#alWatch')?.checked;
+  if (!(amt > 0)) { box.innerHTML = '<p class="sm mut" style="margin:0">Yatırmayı düşündüğün tutarı yaz; hedef dağılımına, sinyallere, değerlemeye, fon sıralamasına ve risk uyarılarına göre nereye ne kadar koyabileceğini nedenleriyle göstereyim.</p>'; return; }
+  const R = allocate(amt, ww), unit = (a, v) => { const L = lastOf(a).v; if (!L) return ''; const q = v / L; return a.type === 'hisse' ? (q >= 1 ? `~${fmt(Math.floor(q), 0)} adet` : '<span class="dn">1 adet bile değil</span>') : a.type === 'fon' ? `~${fmt(q, 0)} pay` : `~${fmt(q, q < 1 ? 4 : 2)} ${a.type === 'emtia' ? 'birim' : ''}`; };
+  box.innerHTML = `<div class="scroll"><table><thead><tr><th>Varlık</th><th class="n">Tutar</th><th class="n">Yaklaşık</th><th>Neden</th></tr></thead><tbody>${R.lines.map(l => `<tr class="grp"><td colspan="2">${badgeSvg(l.k, 16) || ''} ${CLS_AD[l.k] || l.k}: ${fm(l.amt)}</td><td colspan="2" class="xs" style="font-weight:400">${esc(R.why[l.k] || '')}${R.moved.length && l.k !== 'nakit' ? '' : ''}</td></tr>` + (l.note ? `<tr><td colspan="4" class="sm">${esc(l.note)}</td></tr>` : '') + l.rows.map(x => `<tr><td>${ico(x.a.type, x.a.sym)}<b>${esc(x.a.sym)}</b>${x.held ? '' : ' <span class="tag xs">yeni</span>'}<br><span class="xs mut">puan ${fmt(x.sc, 0)}</span></td><td class="n"><b>${fm(x.amt)}</b><br><span class="xs mut">%${fmt(x.amt / R.amount * 100, 0)}</span></td><td class="n sm">${unit(x.a, x.amt)}</td>
+    <td class="sm">${x.pro.slice(0, 3).map(p => `<span class="up">+</span> ${esc(p)}`).join('<br>')}${x.con.length ? (x.pro.length ? '<br>' : '') + x.con.slice(0, 3).map(p => `<span class="dn">−</span> ${esc(p)}`).join('<br>') : ''}</td></tr>`).join('')).join('')}</tbody></table></div>
+    ${R.moved.length ? `<p class="sm" style="margin:10px 0 0">${R.moved.map(k => CLS_AD[k]).join(', ')} için uygun aday çıkmadı (hepsi SAT sinyalinde, riskli ya da fiyatı eski); o pay diğer sınıflara dağıtıldı.</p>` : ''}
+    ${R.skipped.length ? `<details style="margin-top:10px"><summary class="sm">Bu ay dışarıda bırakılanlar (${R.skipped.length})</summary><ul class="li2">${R.skipped.map(x => `<li><b>${esc(x.a.sym)}</b>: ${esc(x.why)}</li>`).join('')}</ul></details>` : ''}
+    <p class="xs mut" style="margin:10px 0 0">Nasıl dağıttım: önce sınıflar arasında hedefin altında kalanlara (hedef yoksa bugünkü ağırlığa göre); sonra sınıf içinde puana göre. Puan 50'den başlar; sinyal puanının yarısı eklenir, RSI, alım bölgesi, karne (hisse) ya da türündeki sıralama ve reel getiri (fon) ile portföydeki ağırlık puanı artırır ya da azaltır. SAT sinyalli, riskli listedeki, risk haberli ve fiyatı eski olanlar alınmaz; bir varlığa sınıf payının yarısından fazlası gitmez. Kurallara dayalı bir hesap, yatırım tavsiyesi değildir; komisyon dahil değildir.</p>`;
+}
+document.addEventListener('input', e => { if (e.target.id === 'alAmt') { clearTimeout(window.__alT); window.__alT = setTimeout(rAlloc, 300); } });
+document.addEventListener('change', e => { if (e.target.id === 'alWatch') rAlloc(); });
 
 /* ================= Bedelsiz/bölünme, temettü ve nakit ================= */
 // İşlemlerin bedelsiz/bölünmeye göre düzeltilmiş görünümü (kayıtlar değişmez; onaylanan olaylar uygulanır)

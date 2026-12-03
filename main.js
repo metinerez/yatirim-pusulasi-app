@@ -338,6 +338,10 @@ async function selftest() {
     result.coinListe = await win.webContents.executeJavaScript("[...document.querySelectorAll('#sSig tr')].map(r=>r.innerText.split('\\n')[0]).join(' | ').slice(0,400)");
     await win.webContents.executeJavaScript("scrollTo(0,0); window.pusulaGo('THYAO')"); await wait(2000); await shot('49-sinyal-degisim');
     result.sinyalDegisim = await win.webContents.executeJavaScript("document.querySelector('#aBody .note')?.innerText||null");
+    await win.webContents.executeJavaScript("scrollTo(0,0); location.hash='plan'"); await wait(1500);
+    await win.webContents.executeJavaScript("(()=>{const i=document.querySelector('#alAmt'); i.value='25000'; i.dispatchEvent(new Event('input',{bubbles:true})); })()"); await wait(1500);
+    await win.webContents.executeJavaScript("document.querySelector('#alBox')?.closest('.card')?.scrollIntoView()"); await wait(400); await shot('50-yatirim-dagitici');
+    result.dagitici = await win.webContents.executeJavaScript("document.querySelector('#alBox')?.innerText.slice(0,1800)||null");
     await win.webContents.executeJavaScript("(()=>{const b=document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]'); b?.click(); setTimeout(()=>document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]')?.click(),300);})()"); await wait(2500);
     result.takiptenCikar = await win.webContents.executeJavaScript("!document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]') && !Object.keys(window.__pusulaS?.assets||{}).includes('ASML.AS') ? 'silindi' : 'duruyor'");
     await wait(1500); result.takiptenCikarDiskte = Object.keys(data.assets || {}).filter(k => k.startsWith('ASML')).join(',') || 'yok';
