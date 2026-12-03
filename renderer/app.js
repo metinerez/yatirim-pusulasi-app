@@ -37,8 +37,10 @@ function w(path, data) {
     .catch(e => toast('Kaydedilemedi: ' + (e && (e.message || e.code) || e)));
   chain[path] = p; return p;
 }
-const putAsset = a => { S.assets[a.sym] = a; return w('assets/' + sid(a.sym), a); };
-const delAsset = sym => { delete S.assets[sym]; return w('assets/' + sid(sym), null); };
+const putAsset = a => { S.assets[a.sym] = a; const id = sid(a.sym), extra = (AIDS[a.sym] || []).filter(x => x !== id); if (extra.length) { extra.forEach(x => w('assets/' + x, null)); AIDS[a.sym] = [id]; } return w('assets/' + id, a); };
+var AIDS = {};
+// Aynı varlığın eski sürümlerden kalma farklı anahtarlı kopyaları da silinir (yoksa silinen varlık geri gelir)
+const delAsset = sym => { delete S.assets[sym]; const L = new Set([sid(sym), ...(AIDS[sym] || [])]); delete AIDS[sym]; return Promise.all([...L].map(id => w('assets/' + id, null))); };
 const putTx = t => { S.txns[t.id] = t; return w('txns/' + t.id, t); };
 const delTx = id => { delete S.txns[id]; return w('txns/' + id, null); };
 const putSettings = () => w('settings/main', S.settings);
@@ -2270,7 +2272,7 @@ window.addEventListener('hashchange', route); route();
   };
   const fail = e => { clearTimeout(timer); setSt('Kayıt hatası: ' + (e && e.code || 'bilinmiyor'), 'warn'); };
   S.assets = {}; S.txns = {};
-  db.collection('assets').onSnapshot(s => { const o = {}; s.docs.forEach(d => { const v = d.data(); if (v && v.sym) o[v.sym] = JSON.parse(JSON.stringify(v)); }); S.assets = o; done('a', s); render(); if (window.checkSignals) setTimeout(window.checkSignals, 60); }, fail);
+  db.collection('assets').onSnapshot(s => { const o = {}, ids = {}; s.docs.forEach(d => { const v = d.data(); if (!v || !v.sym) return; (ids[v.sym] = ids[v.sym] || []).push(d.id); if (o[v.sym] && d.id !== sid(v.sym)) return; o[v.sym] = JSON.parse(JSON.stringify(v)); }); S.assets = o; AIDS = ids; done('a', s); render(); if (window.checkSignals) setTimeout(window.checkSignals, 60); }, fail);
   db.collection('txns').onSnapshot(s => { const o = {}; s.docs.forEach(d => { const v = d.data(); if (v && v.id) o[v.id] = { ...v }; }); S.txns = o; done('t', s); render(); }, fail);
   db.collection('bench').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.bench = d ? d.data() : null; if (view === 'plan') render(); }, () => { });
   db.collection('mk').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.mk = d ? d.data() : null; mkTmp = {}; if (view === 'analiz') render(); }, () => { });

@@ -318,6 +318,9 @@ async function selftest() {
     await win.webContents.executeJavaScript("document.querySelector('#sSig')?.scrollIntoView()"); await wait(500); await shot('43-riskli-liste');
     result.riskliListe = await win.webContents.executeJavaScript("[...document.querySelectorAll('#sSig tr.grp')].map(x=>x.innerText).join(' | ')+' · unwatch:'+document.querySelectorAll('#sSig [data-unwatch]').length");
     await win.webContents.executeJavaScript("document.querySelector('#sSig tr.risky [data-risky]')?.click()"); await wait(800);
+    await win.webContents.executeJavaScript("(()=>{const b=document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]'); b?.click(); setTimeout(()=>document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]')?.click(),300);})()"); await wait(2500);
+    result.takiptenCikar = await win.webContents.executeJavaScript("!document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]') && !Object.keys(window.__pusulaS?.assets||{}).includes('ASML.AS') ? 'silindi' : 'duruyor'");
+    await wait(1500); result.takiptenCikarDiskte = Object.keys(data.assets || {}).filter(k => k.startsWith('ASML')).join(',') || 'yok';
     await win.webContents.executeJavaScript("location.hash='radar'; scrollTo(0,0)"); await wait(1500);
     result.radarRisk = await win.webContents.executeJavaScript("document.querySelector('#rdRiskN')?.textContent||null");
     // Yeni menü: fon grubu alt sekmeleri
