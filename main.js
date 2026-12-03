@@ -264,6 +264,7 @@ async function selftest() {
     data.assets.ASELS = { sym: 'ASELS', name: 'Test (bedelsiz)', type: 'hisse', px: [], fin: [] }; data.txns.tAS1 = { id: 'tAS1', sym: 'ASELS', side: 'AL', d: '2023-01-10', qty: 100, price: 40, fee: 0 };
     data.settings.main.cash = [{ name: 'Vadeli mevduat', amt: 50000, cur: 'TRY', rate: 40 }, { name: 'Dolar hesabı', amt: 1000, cur: 'USD' }];
     send('data', data);
+    for (let k = 0; k < 120 && refreshing; k++) await wait(2000);  // açılıştaki güncelleme bitsin, test verisi de çekilsin
     const t0 = Date.now(); result.refresh = await refresh('test'); result.refreshMs = Date.now() - t0;
     result.news = Object.entries(data.news || {}).filter(([k]) => k.startsWith('k')).slice(0, 10);
     try { result.kapLink = (await fetch('https://www.kap.org.tr/tr/Bildirim/1702071', { signal: AbortSignal.timeout(20000) })).status; } catch (e) { result.kapLink = String(e); }
