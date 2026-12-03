@@ -111,6 +111,7 @@ async function refresh(why, only) {
   if (res.fonlar) { data.fonlar = { main: res.fonlar }; }
   if (res.risk) { data.risk = { main: res.risk }; }
   if (res.mk) { data.mk = { main: res.mk }; }
+  if (res.logos) { data.logos = { main: { ...((data.logos && data.logos.main) || {}), ...res.logos } }; }
   if (res.secmap) { const old = (data.secmap && data.secmap.main && data.secmap.main.map) || {}; data.secmap = { main: { map: { ...old, ...res.secmap }, at: new Date().toISOString() } }; }
   if (res.macro) {
     const mm = { ...((data.macro || {}).main || {}) };
@@ -260,6 +261,8 @@ async function selftest() {
     data.assets = { ...data.assets, THYAO: { sym: 'THYAO', name: 'Test hissesi', type: 'hisse', px: [], fin: [], hold: [] }, ALTIN: { sym: 'ALTIN', name: 'Gram altın', type: 'emtia', px: [], fin: [], hold: [] }, BTC: { sym: 'BTC', name: 'Bitcoin', type: 'coin', px: [], fin: [], hold: [] }, AKBNK: { sym: 'AKBNK', name: 'Test bankası', type: 'hisse', px: [], fin: [], hold: [] }, NVDA: { sym: 'NVDA', name: '', type: 'hisse', mkt: 'US', px: [], fin: [], hold: [] }, 'ASML.AS': { sym: 'ASML.AS', name: '', type: 'hisse', mkt: 'US', px: [], fin: [], hold: [] }, CEYREK: { sym: 'CEYREK', name: '', type: 'emtia', px: [], fin: [], hold: [] }, CUMHURIYET: { sym: 'CUMHURIYET', name: '', type: 'emtia', px: [], fin: [], hold: [], prem: 2 } };
     data.txns = { ...data.txns, tNV1: { id: 'tNV1', sym: 'NVDA', side: 'AL', d: '2025-02-03', qty: 5, price: 4300, fee: 10 }, tNV2: { id: 'tNV2', sym: 'NVDA', side: 'SAT', d: '2026-06-15', qty: 3, price: 7000, fee: 10 } };
     data.settings = data.settings || {}; data.settings.main = { ...(data.settings.main || {}), monthly: 20000, dcaDay: 1, kapSince: new Date(Date.now() - 10 * 864e5).toISOString().slice(0, 10) };
+    data.assets.ASELS = { sym: 'ASELS', name: 'Test (bedelsiz)', type: 'hisse', px: [], fin: [] }; data.txns.tAS1 = { id: 'tAS1', sym: 'ASELS', side: 'AL', d: '2023-01-10', qty: 100, price: 40, fee: 0 };
+    data.settings.main.cash = [{ name: 'Vadeli mevduat', amt: 50000, cur: 'TRY', rate: 40 }, { name: 'Dolar hesabı', amt: 1000, cur: 'USD' }];
     send('data', data);
     const t0 = Date.now(); result.refresh = await refresh('test'); result.refreshMs = Date.now() - t0;
     result.news = Object.entries(data.news || {}).filter(([k]) => k.startsWith('k')).slice(0, 10);
@@ -318,6 +321,22 @@ async function selftest() {
     await win.webContents.executeJavaScript("document.querySelector('#sSig')?.scrollIntoView()"); await wait(500); await shot('43-riskli-liste');
     result.riskliListe = await win.webContents.executeJavaScript("[...document.querySelectorAll('#sSig tr.grp')].map(x=>x.innerText).join(' | ')+' · unwatch:'+document.querySelectorAll('#sSig [data-unwatch]').length");
     await win.webContents.executeJavaScript("document.querySelector('#sSig tr.risky [data-risky]')?.click()"); await wait(800);
+    await win.webContents.executeJavaScript("scrollTo(0,0); location.hash='hisseler'"); await wait(1500);
+    await win.webContents.executeJavaScript("document.querySelector('#sCorp')?.scrollIntoView()"); await wait(500); await shot('44-bedelsiz-temettu');
+    result.bedelsiz = await win.webContents.executeJavaScript("document.querySelector('#sCorp')?.innerText.slice(0,900)||null");
+    await win.webContents.executeJavaScript("document.querySelector('[data-spl$=\"|1\"]')?.click()"); await wait(1500);
+    result.bedelsizSonra = await win.webContents.executeJavaScript("[...document.querySelectorAll('#posTable tr')].find(r=>r.innerText.includes('ASELS'))?.innerText.replace(/\\s+/g,' ').slice(0,160)||null");
+    await win.webContents.executeJavaScript("document.querySelector('[data-dvok]')?.click()"); await wait(1500);
+    await win.webContents.executeJavaScript("document.querySelector('#sCorp')?.scrollIntoView()"); await wait(500); await shot('45-temettu-kayit');
+    result.temettu = await win.webContents.executeJavaScript("document.querySelector('#sCorp')?.innerText.slice(0,500)||null");
+    await win.webContents.executeJavaScript("scrollTo(0,0); location.hash='ana'"); await wait(2000); await shot('46-ana-nakit');
+    result.dikkat = await win.webContents.executeJavaScript("document.querySelector('#dikkat')?.innerText.slice(0,900)||null");
+    result.clsBar = await win.webContents.executeJavaScript("document.querySelector('#clsBar')?.innerText.slice(0,300)||null");
+    await win.webContents.executeJavaScript("location.hash='plan'"); await wait(1500); await win.webContents.executeJavaScript("document.querySelector('#cashBox')?.scrollIntoView()"); await wait(400); await shot('47-plan-nakit');
+    await wait(15000); await win.webContents.executeJavaScript("scrollTo(0,0); location.hash='coin'"); await wait(2500); await win.webContents.executeJavaScript("document.querySelector('#sSig')?.scrollIntoView()"); await wait(500); await shot('48-coin-liste');
+    result.coinListe = await win.webContents.executeJavaScript("[...document.querySelectorAll('#sSig tr')].map(r=>r.innerText.split('\\n')[0]).join(' | ').slice(0,400)");
+    await win.webContents.executeJavaScript("scrollTo(0,0); window.pusulaGo('THYAO')"); await wait(2000); await shot('49-sinyal-degisim');
+    result.sinyalDegisim = await win.webContents.executeJavaScript("document.querySelector('#aBody .note')?.innerText||null");
     await win.webContents.executeJavaScript("(()=>{const b=document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]'); b?.click(); setTimeout(()=>document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]')?.click(),300);})()"); await wait(2500);
     result.takiptenCikar = await win.webContents.executeJavaScript("!document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]') && !Object.keys(window.__pusulaS?.assets||{}).includes('ASML.AS') ? 'silindi' : 'duruyor'");
     await wait(1500); result.takiptenCikarDiskte = Object.keys(data.assets || {}).filter(k => k.startsWith('ASML')).join(',') || 'yok';

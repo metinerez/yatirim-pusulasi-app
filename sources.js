@@ -40,6 +40,14 @@ async function yahoo(symbol, range) {
   });
   const out = dedupe(rows); out.currency = res.meta && res.meta.currency; out.name = res.meta && (res.meta.longName || res.meta.shortName); return out;
 }
+// Bedelsiz/bölünme ve temettü olayları (Yahoo; temettü tutarları sonraki bölünmelere göre düzeltilmiş gelir)
+async function corpEvents(symbol) {
+  const j = await getJSON(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=10y&interval=1mo&events=div,splits`);
+  const res = j && j.chart && j.chart.result && j.chart.result[0]; if (!res) return null;
+  const ev = res.events || {}, iso = t => new Date(t * 1000).toISOString().slice(0, 10);
+  return { spl: Object.values(ev.splits || {}).map(x => [iso(x.date), +(x.numerator / x.denominator).toFixed(6)]).filter(x => x[1] > 0 && x[1] !== 1).sort((a, b) => a[0].localeCompare(b[0])),
+    dvs: Object.values(ev.dividends || {}).map(x => [iso(x.date), +x.amount]).filter(x => x[1] > 0).sort((a, b) => a[0].localeCompare(b[0])), cur: res.meta && res.meta.currency };
+}
 function dedupe(rows) { const m = new Map(); for (const r of rows) m.set(r[0], r); return [...m.values()].sort((a, b) => a[0].localeCompare(b[0])); }
 const r6 = v => Math.round(v * 1e6) / 1e6;
 async function gramMetal(futures, range) {      // ons (USD) × USD/TRY ÷ 31,1035 = gram TL
@@ -75,10 +83,12 @@ function emtiaSource(a) {
 }
 
 /* ---------- Coin ---------- */
+// Yahoo'da başka bir varlıkla çakışan kripto sembolleri
+const YCOIN = { 'UNI-USD': 'UNI7083-USD' };
 const coinBase = sym => String(sym).toUpperCase().replace(/(TRY|USDT|USD)$/, '').replace(/[^A-Z0-9]/g, '');
 async function coin(sym, range) {            // Yahoo: COIN-USD × USD/TRY
   const base = coinBase(sym);
-  const [c, fx] = await Promise.all([yahoo(`${base}-USD`, range), yahoo('USDTRY=X', range)]);
+  const [c, fx] = await Promise.all([yahoo(YCOIN[`${base}-USD`] || `${base}-USD`, range), yahoo('USDTRY=X', range)]);
   const usd = new Map(fx.map(r => [r[0], r[4]])); let lastFx = null; const out = [];
   for (const r of c) { const k = usd.get(r[0]) ?? lastFx; if (usd.has(r[0])) lastFx = usd.get(r[0]); if (!k) continue; out.push([r[0], r6(r[1] * k), r6(r[2] * k), r6(r[3] * k), r6(r[4] * k), 0]); }
   return out;
@@ -147,6 +157,41 @@ async function pressNews(sym, name, days = 45) {
 }
 
 
+
+/* ---------- Logolar: coinlerde CoinGecko, hisselerde şirketin web sitesi simgesi ----------
+   Görseller indirilip veri adresi (data:) olarak saklanır; uygulama dışarıdan resim yüklemez. */
+async function imgData(u, minBytes = 200) {
+  const r = await fetch(u, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) return null; const ct = (r.headers.get('content-type') || '').split(';')[0]; if (!/^image\//.test(ct)) return null;
+  const b = Buffer.from(await r.arrayBuffer()); if (b.length < minBytes || b.length > 60000) return null;
+  return `data:${ct};base64,${b.toString('base64')}`;
+}
+async function assetLogos(assets, old, progress) {
+  const now = Date.now(), out = {}; let n = 0;
+  for (const a of Object.values(assets)) {
+    if (!a || !a.sym || (a.type !== 'hisse' && a.type !== 'coin') || a.noAuto) continue;
+    const o = old && old[a.sym]; if (o && (o.u || now - Date.parse(o.at) < 30 * 864e5)) continue;
+    if (++n > 40) break;
+    let u = null;
+    try {
+      progress && progress(`${a.sym} logosu`);
+      if (a.type === 'coin') {
+        const b = coinBase(a.sym), j = await getJSON(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(b)}`);
+        const c = ((j && j.coins) || []).find(x => String(x.symbol).toUpperCase() === b);
+        if (c && c.large) u = await imgData(c.large.replace('/large/', '/small/'));
+        await new Promise(r => setTimeout(r, 1500));
+      } else {
+        await yahooSession();
+        const ys = a.mkt === 'US' ? (a.src || a.sym) : `${a.sym}.IS`;
+        const j = await getJSON(`https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(ys)}?modules=assetProfile&crumb=${encodeURIComponent(yCrumb)}`, { headers: { 'User-Agent': 'Mozilla/5.0', Cookie: yCk } });
+        const w = j && j.quoteSummary && j.quoteSummary.result && j.quoteSummary.result[0] && j.quoteSummary.result[0].assetProfile && j.quoteSummary.result[0].assetProfile.website;
+        if (w) { const host = new URL(/^https?:/.test(w) ? w : 'https://' + w).hostname.replace(/^www\./, ''); u = await imgData(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`, 250); }
+      }
+    } catch (e) { }
+    out[a.sym] = { u: u || '', at: new Date().toISOString() };
+  }
+  return out;
+}
 
 /* ---------- Emtia ve kripto: etkenler, konumlanma, kurum beklentileri ----------
    Yahoo günlük seriler, CFTC (fon yöneticilerinin vadeli pozisyonları), alternative.me korku-açgözlülük,
@@ -219,7 +264,7 @@ async function marketView(kinds, coins, progress) {
   const syms = new Set();
   for (const k of kinds) (MK_DRV[k] || []).forEach(s => syms.add(s));
   for (const c of coins) [`${c}-USD`, 'BTC-USD', '^NDX', 'DX-Y.NYB', 'GC=F', '^VIX', 'USDTRY=X'].forEach(s => syms.add(s));
-  for (const s of syms) { try { progress && progress('Piyasa etkenleri: ' + s); const r = await yahoo(s, '2y'); out.px[s] = r.map(x => [x[0], x[4]]); } catch (e) { out.errors.push(`${s}: ${e.message || e}`); } }
+  for (const s of syms) { try { progress && progress('Piyasa etkenleri: ' + s); const r = await yahoo(YCOIN[s] || s, '2y'); out.px[s] = r.map(x => [x[0], x[4]]); } catch (e) { out.errors.push(`${s}: ${e.message || e}`); } }
   for (const k of kinds) {
     const v = {}; progress && progress('Kurum beklentileri: ' + k);
     if (MK_COT[k]) { try { v.cot = await cotSeries(MK_COT[k]); } catch (e) { out.errors.push(`CFTC ${k}: ${e.message || e}`); } }
@@ -831,6 +876,9 @@ async function refreshAll(data, progress, only) {
       if (a.mkt !== 'US') { try { const c = await isyCard(a.sym); if (c) { ins.i = c; ok = true; } } catch (e) { } }
       if (ok) { patch.ins = ins; patch.insAt = new Date().toISOString(); }
     }
+    if (a.type === 'hisse' && !a.noAuto && (!a.evAt || now - Date.parse(a.evAt) > 6 * 864e5 || (want && want.has(String(a.sym).toUpperCase()) && !a.spl))) {
+      try { const ev = await corpEvents(a.mkt === 'US' ? (a.src || a.sym) : (a.src || `${a.sym}.IS`)); if (ev) { patch.spl = ev.spl; patch.dvs = ev.dvs; patch.dvCur = ev.cur; patch.evAt = new Date().toISOString(); } } catch (e) { }
+    }
     if (Object.keys(patch).length) patches[id] = patch;
     await sleep(250);
   }
@@ -905,7 +953,8 @@ async function refreshAll(data, progress, only) {
       progress && progress('Karşılaştırma serileri');
       const c = r => r.map(x => [x[0], x[4]]);
       const [usd, gold, xu] = await Promise.all([yahoo('USDTRY=X', '5y'), gramMetal('GC=F', '5y'), yahoo('XU100.IS', '5y')]);
-      bench = { at: new Date().toISOString(), usd: c(usd), gold: c(gold), xu100: c(xu) };
+      let eur = null; try { eur = await yahoo('EURTRY=X', '1y'); } catch (e) { }
+      bench = { at: new Date().toISOString(), usd: c(usd), gold: c(gold), xu100: c(xu), ...(eur ? { eur: c(eur) } : {}) };
       // ABD endeksleri TL'ye çevrilerek (her gün o günün dolar kuruyla)
       const fxm = new Map(bench.usd); let lastFx = null;
       const inTL = r => r.map(x => { const f = fxm.get(x[0]); if (f) lastFx = f; return lastFx ? [x[0], x[4] * lastFx] : null; }).filter(Boolean);
@@ -933,7 +982,9 @@ async function refreshAll(data, progress, only) {
       try { mk = await marketView([...kinds], [...coins], progress); updated.push('emtia/kripto etkenleri'); } catch (e) { errors.push(`Piyasa etkenleri: ${e.message || e}`); }
     }
   }
-  return { patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap, risk, mk };
+  let logos = null;
+  if (!want) { try { const L = await assetLogos(assets, data.logos && data.logos.main, progress); if (Object.keys(L).length) logos = L; } catch (e) { } }
+  return { patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap, risk, mk, logos };
 }
 
 module.exports = { marketView, MK_KIND, coinBase, headlineTargets, refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };
