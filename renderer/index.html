@@ -36,8 +36,8 @@ h3{font-size:17px;margin:0 0 10px;font-weight:700}
 .mut{color:var(--mut)}.sm{font-size:14px}.xs{font-size:13px}
 .chip{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:4px 12px}
 .chip i{width:8px;height:8px;border-radius:50%;background:var(--mut)}.chip.ok i{background:var(--up)}.chip.warn i{background:var(--gold)}
-nav{display:flex;gap:4px;overflow-x:auto;margin-top:20px;border-bottom:1px solid var(--line)}
-nav a{flex:none;display:inline-flex;align-items:center;gap:7px;padding:12px 16px;min-height:44px;color:var(--mut);text-decoration:none;font-weight:600;border-bottom:3px solid transparent}
+nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin-top:20px;border-bottom:1px solid var(--line)}nav::-webkit-scrollbar{display:none}
+nav a{flex:none;display:inline-flex;align-items:center;gap:7px;padding:12px clamp(8px,1.1vw,16px);min-height:44px;color:var(--mut);text-decoration:none;font-weight:600;border-bottom:3px solid transparent}
 nav a.on{color:var(--ink);border-color:var(--gold)}
 .ni{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}nav a:not(.on) .ni[style]{opacity:.85}
 .nb{flex:none;border-radius:6.5px;display:block}.ti svg.nb{width:22px;height:22px;fill:initial;stroke:none}.ti-img{width:22px;height:22px;border-radius:6px;margin-right:6px;vertical-align:-6px;object-fit:contain;background:#fff;box-shadow:0 0 0 1px var(--line)}
