@@ -144,7 +144,8 @@ function route() {
   render();
 }
 let raf = 0;
-function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { try { if (DESK && window.deskStatus) setSt(...window.deskStatus()); renderLists(); ({ ana: rAna, sinif: () => rSinif(curType), analiz: rAnaliz, mali: rMali, dolayli: rDolayli, radar: rRadar, fonsec: rFonsec, incele: rIncele, vergi: rVergi, rapor: rRapor, plan: rPlan, veri: rVeri })[view](); } catch (e) { console.error(e); } }); }
+function renderNow() { try { if (DESK && window.deskStatus) setSt(...window.deskStatus()); renderLists(); ({ ana: rAna, sinif: () => rSinif(curType), analiz: rAnaliz, mali: rMali, dolayli: rDolayli, radar: rRadar, fonsec: rFonsec, incele: rIncele, vergi: rVergi, rapor: rRapor, plan: rPlan, veri: rVeri })[view](); } catch (e) { console.error(e); } }
+function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
 function renderLists() {
   const syms = Object.keys(S.assets).sort();
   $('#symList').innerHTML = syms.map(s => `<option value="${esc(s)}">`).join('') + GOLD_UNITS.filter(u => !S.assets[u[0]]).map(u => `<option value="${u[0]}" label="${esc(u[1])}">`).join('');
@@ -584,14 +585,14 @@ document.addEventListener('click', async e => {
   const u = e.target.closest('[data-unwatch]'); if (!u) return;
   const k = u.dataset.unwatch; if (!isWatch(S.assets[k] || {})) { toast('Bu varlıkta işlem var; önce işlemleri sil.'); return; }
   if (!u.dataset.arm) { const t0 = u.textContent; u.dataset.arm = 1; u.textContent = 'Emin misin? Tekrar tıkla'; setTimeout(() => { if (u.isConnected) { delete u.dataset.arm; u.textContent = t0; } }, 4000); return; }
-  if (selA === k) selA = null; await delAsset(k); toast(`${k} takip listesinden çıkarıldı.`); render();
+  if (selA === k) selA = null; await delAsset(k); toast(`${k} takip listesinden çıkarıldı.`); renderNow();
 });
 // Riskli liste: kırmızıyla ayrı tutulur, sinyal ve uyarılarda ayrıca belirtilir
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-risky]'); if (!b) return; const a = S.assets[b.dataset.risky]; if (!a) return;
-  if (a.risky) { delete a.risky; delete a.riskNote; await putAsset(a); toast(`${a.sym} riskli listeden çıkarıldı.`); render(); return; }
+  if (a.risky) { delete a.risky; delete a.riskNote; await putAsset(a); toast(`${a.sym} riskli listeden çıkarıldı.`); renderNow(); return; }
   const rk = riskOf(a.sym, a), first = rk.kap[0] || rk.gn[0];
-  a.risky = today(); a.riskNote = first ? 'Neden: ' + String(first.t || '').slice(0, 90) : 'Elle riskli olarak işaretlendi'; await putAsset(a); toast(`${a.sym} riskli listeye alındı (kırmızı).`); render();
+  a.risky = today(); a.riskNote = first ? 'Neden: ' + String(first.t || '').slice(0, 90) : 'Elle riskli olarak işaretlendi'; await putAsset(a); toast(`${a.sym} riskli listeye alındı (kırmızı).`); renderNow();
 });
 
 /* ---------- Fırsat radarı ---------- */
