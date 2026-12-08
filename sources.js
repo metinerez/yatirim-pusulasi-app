@@ -15,6 +15,47 @@ const isoUTC = d => d.toISOString().slice(0, 10);
 const trDate = d => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
 const sid = s => String(s).toUpperCase().replace(/[^A-Z0-9_~:@+-]/g, '-').slice(0, 120) || 'X';
 
+/* ---------- Veri sağlığı: her isteği kaynağa göre say (başarılı/başarısız, son hata) ---------- */
+const SRC_AD = [[/^news\.google\.com$/, 'Google Haberler'], [/^www\.google\.com$/, 'Logo (site simgeleri)'], [/(^|\.)yahoo\.com$/, 'Yahoo Finance'], [/tefas\.gov\.tr$/, 'TEFAS'], [/isyatirim\.com\.tr$/, 'İş Yatırım'], [/kap\.org\.tr$/, 'KAP'], [/^evds\d\.tcmb\.gov\.tr$/, 'TCMB EVDS'], [/tcmb\.gov\.tr$/, 'TCMB'], [/cftc\.gov$/, 'CFTC'], [/coingecko\.com$/, 'CoinGecko'], [/okx\.com$/, 'OKX'], [/alternative\.me$/, 'Korku-açgözlülük endeksi'], [/sec\.gov$/, 'SEC'], [/github\.com$/, 'GitHub (güncelleme)']];
+let HEALTH = {};
+const srcOf = u => { try { const h = new URL(u).hostname; const m = SRC_AD.find(([re]) => re.test(h)); return m ? m[1] : h; } catch (e) { return 'diğer'; } };
+function hMark(u, ok, err) {
+  const k = srcOf(u), h = HEALTH[k] = HEALTH[k] || { ok: 0, fail: 0 };
+  if (ok) { h.ok++; h.lastOk = new Date().toISOString(); } else { h.fail++; h.lastErr = String(err || '').slice(0, 160); h.lastErrAt = new Date().toISOString(); }
+}
+const fetch0 = globalThis.fetch;
+const fetch = async (u, o) => {
+  try { const r = await fetch0(u, o); hMark(String(u), r.ok || (r.status >= 300 && r.status < 400), r.ok ? null : `HTTP ${r.status}`); return r; }
+  catch (e) { hMark(String(u), false, e && (e.cause && e.cause.code || e.name === 'TimeoutError' && 'zaman aşımı' || e.message)); throw e; }
+};
+const healthReset = () => { HEALTH = {}; };
+const healthSnap = () => JSON.parse(JSON.stringify(HEALTH));
+
+/* ---------- TCMB EVDS (anahtar istek başlığında; önce EVDS 3, olmazsa EVDS 2) ---------- */
+const EVDS_BASES = ['https://evds3.tcmb.gov.tr/igmevdsms-dis/', 'https://evds2.tcmb.gov.tr/service/evds/'];
+const dmy = d => { const x = typeof d === 'string' ? new Date(d) : d; return `${String(x.getDate()).padStart(2, '0')}-${String(x.getMonth() + 1).padStart(2, '0')}-${x.getFullYear()}`; };
+async function evds(codes, start, end, key, extra = '') {
+  if (!key) throw new Error('EVDS anahtarı yok');
+  const q = `series=${codes.join('-')}&startDate=${dmy(start)}&endDate=${dmy(end)}&type=json${extra}`;
+  let lastErr = null;
+  for (const base of EVDS_BASES) {
+    try {
+      const r = await fetch(base + q, { headers: { key, 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
+      if (!r.ok) { lastErr = new Error(`${new URL(base).hostname} ${r.status}${r.status === 403 ? ' (anahtar geçersiz ya da yetkisiz)' : ''}`); continue; }
+      const j = await r.json(), items = j.items || [];
+      const iso = t => { const m = String(t).match(/^(\d{2})-(\d{2})-(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : String(t); };
+      const out = {}; for (const c of codes) { const f = c.replace(/\./g, '_'); out[c] = items.map(it => [iso(it.Tarih), it[f] == null || it[f] === '' ? null : +String(it[f]).replace(',', '.')]).filter(x => x[1] != null && !isNaN(x[1])); }
+      return { base, series: out };
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('EVDS erişilemedi');
+}
+async function evdsTest(key) {
+  const end = new Date(), start = new Date(Date.now() - 20 * 864e5);
+  const r = await evds(['TP.DK.USD.S.YTL'], start, end, key); const s = r.series['TP.DK.USD.S.YTL'] || [];
+  return { ok: s.length > 0, base: new URL(r.base).hostname, n: s.length, last: s[s.length - 1] || null };
+}
+
 async function getJSON(url, opts = {}) {
   const r = await fetch(url, { ...opts, headers: { 'User-Agent': UA, Accept: 'application/json', ...(opts.headers || {}) }, signal: AbortSignal.timeout(30000) });
   if (!r.ok) throw new Error(`${new URL(url).hostname} ${r.status}`);
@@ -812,6 +853,7 @@ function mergePx(old, rows) {
   return [...m.values()].sort((a, b) => a[0].localeCompare(b[0])).slice(-2500);
 }
 async function refreshAll(data, progress, only) {
+  healthReset();
   const assets = data.assets || {}, patches = {}, errors = [], updated = [];
   const want = only && only.length ? new Set(only.map(x => String(x).toUpperCase())) : null;
   const rangeFor = a => (a.px && a.px.length > 30 ? '3mo' : '5y');
@@ -984,7 +1026,7 @@ async function refreshAll(data, progress, only) {
   }
   let logos = null;
   if (!want) { try { const L = await assetLogos(assets, data.logos && data.logos.main, progress); if (Object.keys(L).length) logos = L; } catch (e) { } }
-  return { patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap, risk, mk, logos };
+  return { patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap, risk, mk, logos, health: healthSnap(), full: !want };
 }
 
-module.exports = { marketView, MK_KIND, coinBase, headlineTargets, refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };
+module.exports = { healthReset, healthSnap, evds, evdsTest, marketView, MK_KIND, coinBase, headlineTargets, refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };

@@ -111,6 +111,11 @@ async function refresh(why, only) {
   if (res.fonlar) { data.fonlar = { main: res.fonlar }; }
   if (res.risk) { data.risk = { main: res.risk }; }
   if (res.mk) { data.mk = { main: res.mk }; }
+  if (res.health) {   // kaynak başına son başarılı çekim korunur, son çalışmanın sonucu üzerine yazılır
+    const H = (data.health && data.health.main) || { src: {} }, at = new Date().toISOString();
+    for (const [k, v] of Object.entries(res.health)) { const o = H.src[k] || {}; H.src[k] = { lastOk: v.lastOk || o.lastOk || null, run: { ok: v.ok, fail: v.fail, err: v.fail ? v.lastErr : null, at }, lastErr: v.lastErr || o.lastErr || null, lastErrAt: v.lastErrAt || o.lastErrAt || null }; }
+    H.at = at; if (res.full) H.fullAt = at; data.health = { main: H };
+  }
   if (res.logos) { data.logos = { main: { ...((data.logos && data.logos.main) || {}), ...res.logos } }; }
   if (res.secmap) { const old = (data.secmap && data.secmap.main && data.secmap.main.map) || {}; data.secmap = { main: { map: { ...old, ...res.secmap }, at: new Date().toISOString() } }; }
   if (res.macro) {
@@ -149,6 +154,28 @@ ipcMain.handle('detail', async (e, index) => {
   index = parseInt(index, 10); if (!(index > 0)) throw new Error('geçersiz bildirim');
   if (detCache.has(index)) return detCache.get(index);
   const d = await sources.kapDetail(index); detCache.set(index, d); return d;
+});
+// TCMB EVDS anahtarı: yalnızca bu bilgisayarda, işletim sisteminin şifreli deposuyla (yedeğe ve telefona gitmez)
+const EVDS_F = () => path.join(app.getPath('userData'), 'evds.key');
+function evdsKey() {
+  try { const b = fs.readFileSync(EVDS_F()); const { safeStorage } = require('electron'); return b[0] === 0x7b ? JSON.parse(b.toString()).k : (safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(b) : null); } catch (e) { return null; }
+}
+ipcMain.handle('evds-key-set', async (e, k) => {
+  if (typeof k !== 'string' || !/^[A-Za-z0-9]{6,80}$/.test(k.trim())) return { ok: false, err: 'Anahtar biçimi geçersiz (yalnız harf ve rakam).' };
+  const { safeStorage } = require('electron'); k = k.trim();
+  fs.writeFileSync(EVDS_F(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(k) : Buffer.from(JSON.stringify({ k })), { mode: 0o600 });
+  try { const t = await sources.evdsTest(k); return { ok: true, test: t, enc: safeStorage.isEncryptionAvailable() }; } catch (err) { return { ok: true, testErr: String(err.message || err), enc: safeStorage.isEncryptionAvailable() }; }
+});
+ipcMain.handle('evds-key-status', async () => { const k = evdsKey(); return k ? { set: true, masked: k.slice(0, 3) + '•••' + k.slice(-2) } : { set: false }; });
+ipcMain.handle('evds-key-del', async () => { try { fs.unlinkSync(EVDS_F()); } catch (e) { } return true; });
+ipcMain.handle('evds-test', async () => { const k = evdsKey(); if (!k) return { ok: false, err: 'Anahtar kayıtlı değil.' }; try { return await sources.evdsTest(k); } catch (err) { return { ok: false, err: String(err.message || err) }; } });
+// Yedek doğrulama: en son günlük yedeği aç, sayıları bugünkü veriyle karşılaştır
+ipcMain.handle('backup-verify', async () => {
+  try {
+    const dir = path.join(app.getPath('userData'), 'yedek'); const L = fs.readdirSync(dir).filter(x => x.startsWith('pusula-')).sort(); if (!L.length) return { ok: false, err: 'Henüz günlük yedek yok.' };
+    const f = L[L.length - 1], d = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), cnt = x => Object.keys((x && x.assets) || {}).length + '/' + Object.keys((x && x.txns) || {}).length;
+    return { ok: true, file: f, n: L.length, backup: cnt(d), now: cnt(data), ext: !!(data.settings && data.settings.main && data.settings.main.backupDir) };
+  } catch (err) { return { ok: false, err: String(err.message || err) }; }
 });
 // Takip listesine yeni eklenen emtia/kripto için anlık etkenler (6 saat önbellek)
 const mvCache = new Map();
@@ -342,6 +369,11 @@ async function selftest() {
     await win.webContents.executeJavaScript("(()=>{const i=document.querySelector('#alAmt'); i.value='25000'; i.dispatchEvent(new Event('input',{bubbles:true})); })()"); await wait(1500);
     await win.webContents.executeJavaScript("document.querySelector('#alBox')?.closest('.card')?.scrollIntoView()"); await wait(400); await shot('50-yatirim-dagitici');
     result.dagitici = await win.webContents.executeJavaScript("document.querySelector('#alBox')?.innerText.slice(0,1800)||null");
+    await win.webContents.executeJavaScript("scrollTo(0,0); location.hash='veri'"); await wait(2500); await shot('51-veri-sagligi');
+    result.veriSagligi = await win.webContents.executeJavaScript("document.querySelector('#hlBox')?.innerText.slice(0,1500)||null");
+    result.evds = await win.webContents.executeJavaScript("document.querySelector('#evBox')?.innerText.slice(0,300)||null");
+    await win.webContents.executeJavaScript("document.querySelector('[data-bkv]')?.click()"); await wait(1500);
+    result.yedekDogrula = await win.webContents.executeJavaScript("document.querySelector('#bkvOut')?.innerText||null");
     await win.webContents.executeJavaScript("(()=>{const b=document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]'); b?.click(); setTimeout(()=>document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]')?.click(),300);})()"); await wait(2500);
     result.takiptenCikar = await win.webContents.executeJavaScript("!document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]') && !Object.keys(window.__pusulaS?.assets||{}).includes('ASML.AS') ? 'silindi' : 'duruyor'");
     await wait(1500); result.takiptenCikarDiskte = Object.keys(data.assets || {}).filter(k => k.startsWith('ASML')).join(',') || 'yok';

@@ -520,6 +520,7 @@ function rDikkat() {
   try { const d = dcaStatus(); if (d && d.due) items.push(`Aylık alım günün geldi: bu ay ${d.done > 0 ? fm(d.done) + ' alım girdin, ' + fm(d.left) + ' kaldı' : fm(d.mon) + ' alım planın var'}. <a href="#plan">Önerilen dağılım</a>`); } catch (e) { }
   if (+today().slice(8, 10) <= 7 && Object.keys(S.txns).length) items.push(`${AYADI[+prevYm(ymNow()).slice(5) - 1]} ayının raporu hazır. <a href="#rapor">Aylık rapor</a>`);
   try { const up = upcomingAll(); if (up.length) items.push('Yaklaşan: ' + up.slice(0, 5).map(x => `<b>${esc(x.sym)}</b> ${esc(x.t.toLocaleLowerCase('tr-TR'))} ${dtr(x.d)}`).join(' · ') + (up.length > 5 ? ` +${up.length - 5}` : '') + '.'); } catch (e) { }
+  try { const bad = healthRows().filter(r => r.st === 'dn' && !/Logo|GitHub|Korku|OKX|CoinGecko|CFTC|Google Haberler/.test(r.k)); if (bad.length) items.push(`Veri kaynağı sorunu: ${bad.map(r => `<b>${esc(r.k)}</b> (son başarılı ${r.v.lastOk ? esc(dtr(r.v.lastOk.slice(0, 10))) : 'hiç'})`).join(', ')}. <a href="#veri">Ayarlar › Veri sağlığı</a>`); } catch (e) { }
   try { const ps = pendingSplits(); if (ps.length) items.push(`Bedelsiz/bölünme kontrolü bekleyen: ${ps.map(x => `<b>${esc(x.a.sym)}</b> (${dtr(x.d)})`).join(', ')}. <a href="#hisseler">Hisseler</a> sayfasında onayla; yoksa kâr/zarar yanlış görünür.`); } catch (e) { }
   try { const ds = divSuggest(); if (ds.length) items.push(`${ds.length} temettü ödemesi kaydedilmemiş (${[...new Set(ds.map(x => esc(x.a.sym)))].slice(0, 5).join(', ')}). <a href="#hisseler">Hisseler › Temettüler</a>`); } catch (e) { }
   try { const ch = Object.values(S.assets).filter(a => a.type !== 'fon' || held0.has(a.sym)).filter(a => held0.has(a.sym) || isWatch(a)).map(a => ({ a, c: sig(a)?.ch })).filter(x => x.c && x.c.chg && dayDiff(x.c.a.d, today()) <= 3);
@@ -1048,6 +1049,82 @@ function rAnaliz() {
 }
 $('#aSel').addEventListener('change', e => { selA = e.target.value; render(); });
 $('#rng').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { range = +b.dataset.r; render(); } });
+
+/* ================= Veri sağlığı, tutarlılık taraması ve gerçek veriyle kontrol ================= */
+const hAge = iso => iso ? (Date.now() - Date.parse(iso)) / 864e5 : Infinity;
+function healthRows() {
+  const H = S.health && S.health.src; if (!H) return [];
+  return Object.entries(H).map(([k, v]) => { const age = hAge(v.lastOk), bad = v.run && v.run.fail && !v.run.ok; return { k, v, age, st: bad || age > 7 ? 'dn' : age > 2 || (v.run && v.run.fail) ? 'warn' : 'up' }; }).sort((a, b) => ({ dn: 0, warn: 1, up: 2 })[a.st] - ({ dn: 0, warn: 1, up: 2 })[b.st] || a.k.localeCompare(b.k));
+}
+function dataChecks() {
+  const out = [], tx = Object.values(S.txns), P = portfolio(), td = today();
+  const add = (lvl, txt, sym) => out.push({ lvl, txt, sym });
+  for (const p of P.pos) if (p.qty < -1e-6) add('dn', `<b>${esc(p.sym)}</b>: elindekinden fazla satış görünüyor (adet ${fmt(p.qty, 4)}). Bir alış eksik ya da bedelsiz düzeltmesi gerekiyor olabilir.`, p.sym);
+  const seen = new Map();
+  for (const t of tx) {
+    if (!(+t.qty > 0)) add('dn', `<b>${esc(t.sym)}</b> ${dtr(t.d)} işleminde adet yok ya da sıfır.`, t.sym);
+    if (!(+t.price >= 0) || (t.side === 'SAT' && !(+t.price > 0))) add('warn', `<b>${esc(t.sym)}</b> ${dtr(t.d)} ${t.side} işleminde fiyat eksik.`, t.sym);
+    if (t.d > td) add('warn', `<b>${esc(t.sym)}</b> işleminin tarihi ileride (${dtr(t.d)}).`, t.sym);
+    if (!S.assets[t.sym]) add('dn', `<b>${esc(t.sym)}</b> işlemi var ama varlık kaydı yok.`, t.sym);
+    const k = [t.sym, t.d, t.side, +t.qty, +t.price].join('|'); if (seen.has(k)) add('warn', `<b>${esc(t.sym)}</b> ${dtr(t.d)} tarihinde aynı ${t.side} işlemi iki kez girilmiş olabilir.`, t.sym); else seen.set(k, 1);
+  }
+  for (const p of P.pos.filter(p => p.qty > 0)) {
+    const a = S.assets[p.sym]; if (!a) continue; const sd = staleDays(a);
+    if (!lastOf(a).v) add('dn', `<b>${esc(p.sym)}</b>: elinde var ama fiyatı yok; portföy değerine katılamıyor.`, p.sym);
+    else if (sd) add('warn', `<b>${esc(p.sym)}</b>: fiyat ${sd} gündür güncellenmemiş.`, p.sym);
+    if (a.type === 'hisse' && !(a.fin || []).length && !a.noAuto) add('info', `<b>${esc(p.sym)}</b>: mali tablo gelmemiş; temel puan ve karne eksik kalır.`, p.sym);
+    if (a.type === 'fon' && !C.latestHold(a)) add('info', `<b>${esc(p.sym)}</b>: KAP portföy dağılım raporu yok; gerçek maruziyette "diğer" sayılır.`, p.sym);
+  }
+  try { for (const x of pendingSplits()) add('warn', `<b>${esc(x.a.sym)}</b>: ${dtr(x.d)} bedelsiz/bölünme kararı bekliyor.`, x.a.sym); } catch (e) { }
+  return out;
+}
+const CK_LIST = [
+  ['pos', 'Her pozisyonun adedini aracı kurum ekstresiyle karşılaştır (Fonlar, Hisseler, Emtia, Kripto sayfaları).'],
+  ['cost', 'Ortalama maliyetleri ekstredeki maliyetle karşılaştır; fark varsa komisyon ve bedelsiz kayıtlarına bak.'],
+  ['split', 'Bedelsiz/bölünme kontrolü kartı çıktıysa her satırı doğrula (Hisseler sayfası).'],
+  ['div', 'Son 1 yılın temettülerini hesap ekstrendeki net tutarlarla karşılaştırıp kaydet.'],
+  ['val', 'Ana sayfadaki toplam değeri aracı kurum uygulamasındaki toplamla karşılaştır (gün sonu fiyatlarıyla).'],
+  ['fund', 'Fonlarda TEFAS fiyat tarihini kontrol et: fon fiyatı bir gün geriden gelir.'],
+  ['tax', 'Vergi sayfasında yurt dışı satışların alış-satış tarihlerini ve kurları kontrol et.'],
+  ['cash', 'Nakit ve mevduat hesaplarını Plan sayfasına gir; dağılım ve dağıtıcı buna göre hesaplanır.'],
+  ['bk', '"Yedeği doğrula" ile günlük yedeğin açıldığını gör.']
+];
+function rHealth() {
+  const hb = $('#hlBox'); if (!hb) return;
+  const R = healthRows(), H = S.health, C2 = dataChecks(), ck = S.settings.ck2 || {};
+  const dot = st => `<span class="hdot ${st}" aria-hidden="true"></span>`;
+  hb.innerHTML = `${R.length ? `<div class="scroll"><table><thead><tr><th>Kaynak</th><th>Son başarılı çekim</th><th>Son güncellemede</th><th>Son hata</th></tr></thead><tbody>${R.map(({ k, v, st }) => `<tr><td>${dot(st)} <b>${esc(k)}</b></td><td>${v.lastOk ? esc(new Date(v.lastOk).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })) : '<span class="dn">hiç</span>'}</td><td>${v.run ? `<span class="up">${v.run.ok} başarılı</span>${v.run.fail ? ` · <span class="dn">${v.run.fail} hata</span>` : ''}` : '—'}</td><td class="xs ${v.lastErr ? 'mut' : ''}">${v.lastErr ? esc(v.lastErr) + (v.lastErrAt ? ' · ' + esc(dtr(v.lastErrAt.slice(0, 10))) : '') : '—'}</td></tr>`).join('')}</tbody></table></div>
+    <p class="xs mut" style="margin:6px 0 0">Yeşil: son 2 günde çalıştı. Sarı: arada hata var ya da 2–7 gündür veri yok. Kırmızı: son güncellemede hiç çalışmadı ya da 7 günü geçti. ${H && H.fullAt ? 'Son tam güncelleme ' + esc(new Date(H.fullAt).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })) + '.' : ''}</p>` : '<p class="sm mut">Kaynak durumu ilk tam güncellemeden sonra görünür.</p>'}
+    <h3 style="margin-top:18px">Tutarlılık taraması</h3>
+    ${C2.length ? `<ul class="li2" style="margin:0">${C2.slice(0, 40).map(x => `<li>${dot(x.lvl === 'info' ? 'mut' : x.lvl)} ${x.txt}${x.sym && S.assets[x.sym] ? ` <a href="#" data-go="${esc(x.sym)}" class="xs">aç</a>` : ''}</li>`).join('')}</ul>${C2.length > 40 ? `<p class="xs mut">+${C2.length - 40} madde daha</p>` : ''}` : '<p class="sm up" style="margin:0">Sorun bulunmadı: eksi adet, eksik fiyat, mükerrer işlem ya da sahipsiz kayıt yok.</p>'}
+    <h3 style="margin-top:18px">Gerçek veriyle kontrol listesi</h3>
+    <p class="sm mut" style="margin-top:0">Uygulamaya güvenmeden önce bir kez aracı kurum ekstrenle karşılaştır. İşaretlediklerin hatırlanır.</p>
+    <ul class="li2" style="margin:0;list-style:none;padding:0">${CK_LIST.map(([k, t]) => `<li><label class="chk-l" style="white-space:normal"><input type="checkbox" data-ck2="${k}"${ck[k] ? ' checked' : ''}> ${esc(t)}</label></li>`).join('')}</ul>
+    <p class="sm" style="margin:8px 0 0">${Object.keys(ck).filter(k => ck[k]).length}/${CK_LIST.length} tamamlandı.</p>
+    <div class="row" style="gap:10px;margin-top:12px;flex-wrap:wrap"><button class="ghost sm" data-bkv>Yedeği doğrula</button><button class="ghost sm" data-diag>Tanılama dosyası indir</button><span id="bkvOut" class="sm"></span></div>
+    <p class="xs mut" style="margin:6px 0 0">Tanılama dosyası sürüm, kaynak durumu, sayımlar ve son hataları içerir; adet, fiyat, maliyet ve tutar içermez. Sorun bildirmek için kullanabilirsin.</p>`;
+}
+async function rEvds() {
+  const b = $('#evBox'); if (!b || !DESK) return;
+  const st = await window.pusula.evdsKeyStatus().catch(() => ({ set: false }));
+  b.innerHTML = st.set ? `<p class="sm" style="margin:0 0 10px">Anahtar kayıtlı: <b>${esc(st.masked)}</b>. Yalnızca bu bilgisayarda, şifreli saklanıyor; yedeğe ve telefon dosyasına gitmez.</p><div class="row" style="gap:10px"><button class="ghost sm" data-evtest>Bağlantıyı test et</button><button class="ghost sm" data-evdel>Anahtarı sil</button></div><p id="evOut" class="sm" style="margin:8px 0 0"></p>`
+    : `<p class="sm" style="margin:0 0 10px">Türkiye makro verileri (faiz, enflasyon, rezervler, yabancı akımları) için TCMB'nin ücretsiz veri servisi anahtarı. EVDS'de oturum aç → kullanıcı adın → Profilim → "API KEY KOPYALA".</p><div class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap"><div><label for="evKey">EVDS anahtarı</label><input id="evKey" type="password" autocomplete="off" spellcheck="false" style="width:240px"></div><button class="sm" data-evsave>Kaydet ve test et</button></div><p id="evOut" class="sm" style="margin:8px 0 0"></p>`;
+}
+const evMsg = r => r.ok ? `<span class="up">Bağlantı çalışıyor</span> (${esc(r.base)}): son dolar kuru ${r.last ? esc(dtr(r.last[0])) + ' ' + fmt(r.last[1], 4) : '—'}.` : `<span class="dn">Bağlantı kurulamadı:</span> ${esc(r.err || 'veri gelmedi')}`;
+document.addEventListener('click', async e => {
+  const t = e.target;
+  if (t.closest('[data-evsave]')) { const k = $('#evKey').value; $('#evOut').textContent = 'Kaydediliyor…'; const r = await window.pusula.evdsKeySet(k); if (!r.ok) { $('#evOut').innerHTML = `<span class="dn">${esc(r.err)}</span>`; return; } await rEvds(); $('#evOut').innerHTML = r.test ? evMsg(r.test) : `<span class="dn">Anahtar kaydedildi ama test başarısız:</span> ${esc(r.testErr || '')}`; }
+  else if (t.closest('[data-evtest]')) { $('#evOut').textContent = 'Deneniyor…'; $('#evOut').innerHTML = evMsg(await window.pusula.evdsTest()); }
+  else if (t.closest('[data-evdel]')) { await window.pusula.evdsKeyDel(); toast('EVDS anahtarı silindi.'); rEvds(); }
+  else if (t.closest('[data-bkv]')) { const r = await window.pusula.backupVerify(); $('#bkvOut').innerHTML = r.ok ? `<span class="up">Yedek açıldı</span>: ${esc(r.file)} (varlık/işlem ${esc(r.backup)}; şu an ${esc(r.now)}; ${r.n} günlük yedek${r.ext ? ', bulut klasörüne de kopyalanıyor' : ', bulut klasörü seçilmemiş'}).` : `<span class="dn">${esc(r.err)}</span>`; }
+  else if (t.closest('[data-diag]')) {
+    if (DESK && !S.ver) S.ver = await window.pusula.version().catch(() => null);
+    const by = {}; Object.values(S.assets).forEach(a => by[a.type] = (by[a.type] || 0) + 1);
+    const d = { app: S.ver || null, at: new Date().toISOString(), counts: { assets: by, txns: Object.keys(S.txns).length, divs: Object.keys(S.divs || {}).length, cash: (S.settings.cash || []).length }, health: S.health || null, lastRefresh: S.settings.lastRefresh ? { at: S.settings.lastRefresh.at, errors: (S.settings.lastRefresh.errors || []).slice(0, 40) } : null, checks: dataChecks().map(x => ({ lvl: x.lvl, txt: strip(x.txt).replace(/\d[\d.,]*/g, '#') })) };
+    const blob = new Blob([JSON.stringify(d, null, 1)], { type: 'application/json' }), u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = `pusula-tanilama-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+  }
+});
+document.addEventListener('change', async e => { const c = e.target.closest('[data-ck2]'); if (!c) return; S.settings.ck2 = { ...(S.settings.ck2 || {}), [c.dataset.ck2]: c.checked ? today() : 0 }; await putSettings(); rHealth(); });
 
 /* ================= Yatırım dağıtıcı: tutarı hedeflere ve metriklere göre dağıtır, nedenleriyle ================= */
 const strip = h => String(h || '').replace(/<[^>]+>/g, '');
@@ -2426,6 +2503,7 @@ $('#qBtn').addEventListener('click', async () => {
   $('#qMsg').textContent = `${n} fiyat güncellendi.` + (bad.length ? ` Okunamayan: ${bad.slice(0, 3).join(', ')}` : ''); if (n) $('#qTxt').value = ''; render();
 });
 function rVeri() {
+  try { rHealth(); } catch (e) { console.error(e); } rEvds();
   if (DESK && window.pusula.mobileStatus) window.pusula.mobileStatus().then(st => { if (st && (st.at || st.err)) mobLast = st; rMob(); }).catch(() => { });
   if (DESK) try { rBk(); } catch (e) { }
   if (DESK) { const lr = S.settings.lastRefresh; $('#deskErr').innerHTML = lr ? `<b>Son güncelleme:</b> ${esc(new Date(lr.at).toLocaleString('tr-TR'))}${(lr.updated || []).length ? ` · güncellenen: ${lr.updated.map(esc).join(', ')}` : ''}${(lr.errors || []).length ? `<ul class="dn" style="margin:6px 0 0;padding-left:18px">${lr.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}` : 'Henüz güncelleme yapılmadı.'; }
@@ -2524,6 +2602,7 @@ window.addEventListener('hashchange', route); route();
   db.collection('assets').onSnapshot(s => { const o = {}, ids = {}; s.docs.forEach(d => { const v = d.data(); if (!v || !v.sym) return; (ids[v.sym] = ids[v.sym] || []).push(d.id); if (o[v.sym] && d.id !== sid(v.sym)) return; o[v.sym] = JSON.parse(JSON.stringify(v)); }); S.assets = o; AIDS = ids; done('a', s); render(); if (window.checkSignals) setTimeout(window.checkSignals, 60); }, fail);
   db.collection('txns').onSnapshot(s => { const o = {}; s.docs.forEach(d => { const v = d.data(); if (v && v.id) o[v.id] = { ...v }; }); S.txns = o; done('t', s); render(); }, fail);
   db.collection('bench').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.bench = d ? d.data() : null; if (view === 'plan') render(); }, () => { });
+  db.collection('health').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.health = d ? d.data() : null; if (view === 'veri') rHealth(); }, () => { });
   db.collection('divs').onSnapshot(s => { const o = {}; s.docs.forEach(d => { const v = d.data(); if (v && v.id) o[v.id] = { ...v }; }); S.divs = o; render(); }, () => { });
   db.collection('logos').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.logos = d ? d.data() : {}; render(); }, () => { });
   db.collection('mk').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.mk = d ? d.data() : null; mkTmp = {}; if (view === 'analiz') render(); }, () => { });
