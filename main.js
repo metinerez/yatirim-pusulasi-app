@@ -182,6 +182,11 @@ ipcMain.handle('evds-key-set', async (e, k) => {
 });
 ipcMain.handle('evds-key-status', async () => { const k = evdsKey(); return k ? { set: true, masked: k.slice(0, 3) + '•••' + k.slice(-2) } : { set: false }; });
 ipcMain.handle('evds-key-del', async () => { try { fs.unlinkSync(EVDS_F()); } catch (e) { } return true; });
+ipcMain.handle('evds-macro', async (e, force) => {
+  const k = evdsKey(); if (!k) return null; const f = path.join(app.getPath('userData'), 'evds-makro.json');
+  try { const c = JSON.parse(fs.readFileSync(f, 'utf8')); if (!force && Date.now() - Date.parse(c.at) < 12 * 3600e3) return c; } catch (err) { }
+  try { const v = await sources.evdsMacro(k); if (Object.keys(v.s).length) fs.writeFileSync(f, JSON.stringify(v)); return v; } catch (err) { return { err: String(err.message || err) }; }
+});
 ipcMain.handle('evds-test', async () => { const k = evdsKey(); if (!k) return { ok: false, err: 'Anahtar kayıtlı değil.' }; try { return await sources.evdsTest(k); } catch (err) { return { ok: false, err: String(err.message || err) }; } });
 // Yedek doğrulama: en son günlük yedeği aç, sayıları bugünkü veriyle karşılaştır
 ipcMain.handle('backup-verify', async () => {
@@ -390,6 +395,11 @@ async function selftest() {
     result.yedekDogrula = await win.webContents.executeJavaScript("document.querySelector('#bkvOut')?.innerText||null");
     await win.webContents.executeJavaScript("scrollTo(0,0); location.hash='makro'"); await wait(2500); await shot('52-makro');
     await win.webContents.executeJavaScript("document.querySelector('#mkPanel .grid.g2')?.scrollIntoView()"); await wait(500); await shot('53-makro-grafik');
+    // EVDS paneli örnek veriyle (testte anahtar yok)
+    result.evdsPanel = await win.webContents.executeJavaScript(`(()=>{ try { const w=(n,f,v0,st)=>Array.from({length:n},(_,i)=>{const d=new Date(Date.UTC(2023,0,6+i*(st||7)));return [d.toISOString().slice(0,10), v0+f(i)];}); const m=(n,v0,f)=>Array.from({length:n},(_,i)=>{const d=new Date(Date.UTC(2023,i,1));return [d.toISOString().slice(0,7), v0+f(i)];});
+      const E={res:w(200,i=>i*300,80000),fStk:w(200,i=>Math.sin(i)*300,0),fBond:w(200,i=>Math.cos(i)*200,0),dep3:w(200,i=>-i*.02,48),depAll:w(200,i=>0,45),lCons:w(200,i=>-i*.03,65),lCom:w(200,i=>-i*.02,55),reer:m(46,90,i=>i*.4),ca:m(45,-3000,i=>i*50),kko:m(46,74,i=>0),conf:m(46,80,i=>i*.1),ip:m(45,100,i=>i*.3),unemp:m(46,9,i=>-i*.02),card:w(200,i=>i*1e6,5e8)};
+      const h=evdsPanel(E); document.querySelector('#evBox2').innerHTML=h; return document.querySelector('#evBox2').innerText.slice(0,900); } catch(e) { return 'HATA '+e.message; } })()`);
+    await win.webContents.executeJavaScript("document.querySelector('#evBox2')?.scrollIntoView()"); await wait(500); await shot('58-evds-ornek');
     result.makro = await win.webContents.executeJavaScript("document.querySelector('#mkPanel')?.innerText.slice(0,2000)||null");
     await win.webContents.executeJavaScript("scrollTo(0,0); window.pusulaGo('THYAO')"); await wait(2000);
     await win.webContents.executeJavaScript("[...document.querySelectorAll('#aBody h3')].find(h=>h.textContent.startsWith('Al/sat'))?.scrollIntoView()"); await wait(500); await shot('55-sinyal-testi');

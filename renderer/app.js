@@ -1260,12 +1260,61 @@ function rMakro() {
     <div class="card"><h3>Takvim ve EVDS</h3><ul class="li2" style="margin:0"><li>Sonraki TÜFE açıklaması (TÜİK): <b>${nextCpi.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })}</b> 10:00 <span class="xs mut">(her ayın 3'ü; resmî tatilde kayabilir)</span></li><li>Piyasa katılımcıları anketi: her ay ortasında TCMB.</li><li>PPK kararları: TCMB yıllık takviminde; son karar ${pr ? dtr(pr[0]) : '—'}.</li></ul>
       <div id="evMacro" style="margin-top:12px"></div></div>
   </div>
+  <div id="evBox2"></div>
   <p class="xs mut" style="margin:10px 0 0">Kaynaklar: TCMB (faiz kararları, fiyat endeksleri, piyasa katılımcıları anketi), Yahoo Finance (kurlar, BIST endeksleri, MSCI Türkiye ETF).${M.mAt ? ' Güncelleme ' + esc(dtr(M.mAt.slice(0, 10))) + '.' : ''}</p>`;
   evMacroFill();
 }
 async function evMacroFill() {
   const b = $('#evMacro'); if (!b || !DESK) return; const st = await window.pusula.evdsKeyStatus().catch(() => ({ set: false }));
-  b.innerHTML = st.set ? '<p class="sm mut" style="margin:0">EVDS anahtarın kayıtlı. Rezervler, yabancı akımları ve DİBS getirileri bir sonraki adımda buraya eklenecek.</p>' : '<p class="sm mut" style="margin:0">Rezervler, yabancı yatırımcı akımları ve tahvil getirileri için <a href="#veri">Ayarlar</a>\'a TCMB EVDS anahtarını gir.</p>';
+  if (!st.set) { b.innerHTML = '<p class="sm mut" style="margin:0">Rezervler, yabancı yatırımcı akımları, mevduat ve kredi faizleri, cari denge ve öncü göstergeler için <a href="#veri">Ayarlar</a>\'a TCMB EVDS anahtarını gir.</p>'; $('#evBox2') && ($('#evBox2').innerHTML = ''); return; }
+  b.innerHTML = '<p class="sm mut" style="margin:0">TCMB EVDS verileri alınıyor…</p>';
+  const r = await window.pusula.evdsMacro(false).catch(() => null);
+  if (!r || !r.s) { b.innerHTML = `<p class="sm dn" style="margin:0">EVDS verisi alınamadı${r && r.err ? ': ' + esc(r.err) : ''}.</p>`; return; }
+  b.innerHTML = `<p class="sm" style="margin:0">EVDS verileri ${esc(new Date(r.at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }))} tarihli.${r.errs && r.errs.length ? ` <span class="dn xs">${r.errs.length} seri alınamadı.</span>` : ''}</p>`;
+  const box = $('#evBox2'); if (box) box.innerHTML = evdsPanel(r.s);
+}
+function evdsPanel(E) {
+  const last = a => a && a.length ? a[a.length - 1] : null, back = (a, n) => a && a.length > n ? a[a.length - 1 - n] : null;
+  const sumLast = (a, n) => a && a.length ? a.slice(-n).reduce((s, x) => s + x[1], 0) : null;
+  const k = (l, v, sub, hap) => `<div class="card mkpi"><span class="sm mut">${l}${hap ? ` <span class="hap" tabindex="0" title="${esc(hap)}">?</span>` : ''}</span><b>${v}</b><span class="xs mut">${sub || ''}</span></div>`;
+  const dd = d => d.length === 7 ? d.slice(5) + '/' + d.slice(0, 4) : dtr(d);
+  const res = E.res || [], rl = last(res), r4 = back(res, 4), r52 = back(res, 52);
+  const fs = E.fStk || [], fb = E.fBond || [], fs4 = sumLast(fs, 4), fb4 = sumLast(fb, 4), fs13 = sumLast(fs, 13), fb13 = sumLast(fb, 13);
+  const ca = E.ca || [], ca12 = ca.length >= 12 ? ca.slice(-12).reduce((s, x) => s + x[1], 0) : null, ca12p = ca.length >= 24 ? ca.slice(-24, -12).reduce((s, x) => s + x[1], 0) : null;
+  const reer = E.reer || [], re = last(reer), re12 = back(reer, 12);
+  const ip = E.ip || [], ipY = ip.length > 12 ? last(ip)[1] / back(ip, 12)[1] - 1 : null;
+  const card = E.card || [], c4 = card.length >= 56 ? sumLast(card, 4) / card.slice(-56, -52).reduce((s, x) => s + x[1], 0) - 1 : null, cpiY = (() => { const y = cpiYoY(); return y.length ? y[y.length - 1][1] : null; })();
+  const pr = (S.macro?.ppk || []).slice(-1)[0], dep = last(E.dep3), lc = last(E.lCons), lm = last(E.lCom), un = last(E.unemp), kko = last(E.kko), cf = last(E.conf), cf12 = back(E.conf, 12);
+  const fmB = v => v == null ? '—' : `${v >= 0 ? '+' : '−'}${fmt(Math.abs(v) / 1000, 2)} mlr $`, fmM = v => v == null ? '—' : `<span class="${cls(v)}">${v >= 0 ? '+' : '−'}${fmt(Math.abs(v), 0)} mn $</span>`;
+  const notes = [];
+  if (fs4 != null) notes.push(`Yabancılar son 4 haftada hisse senedinde ${fs4 >= 0 ? '<b class="up">net alıcı</b>' : '<b class="dn">net satıcı</b>'} (${fmM(fs4)}), DİBS'te ${fb4 >= 0 ? 'net alıcı' : 'net satıcı'} (${fmM(fb4)}). Yabancı girişleri genelde BIST ve TL'yi destekler.`);
+  if (rl && r4) notes.push(`TCMB brüt rezervleri son 4 haftada ${fmB(rl[1] - r4[1])}${r52 ? `, son 1 yılda ${fmB(rl[1] - r52[1])}` : ''}. Rezerv artışı kur istikrarı için olumlu sinyal.`);
+  if (dep && pr) notes.push(`3 aya kadar TL mevduat faizi %${fmt(dep[1], 2)}, politika faizi %${fmt(pr[1], 2)}${cpiY != null ? `; yıllık enflasyona göre mevduatın reel getirisi yaklaşık %${fmt(((1 + dep[1] / 100) / (1 + cpiY) - 1) * 100, 1)} (stopaj öncesi)` : ''}.`);
+  if (ca12 != null) notes.push(`Son 12 ayın cari dengesi ${fmB(ca12)}${ca12p != null ? ` (bir önceki 12 ay ${fmB(ca12p)})` : ''}. Cari açığın daralması TL için olumlu.`);
+  if (c4 != null && cpiY != null) notes.push(`Kartlı harcamalar son 4 haftada yıllık %${fmt(c4 * 100, 1)} arttı; enflasyondan arındırılınca ${c4 > cpiY ? '<b>reel artış</b>: iç talep güçlü' : '<b>reel düşüş</b>: iç talep yavaşlıyor'} (perakende ve tüketim şirketleri için ipucu).`);
+  const bars = (a, n) => { const L = (a || []).slice(-n); if (!L.length) return ''; const mx = Math.max(...L.map(x => Math.abs(x[1]))) || 1, W = 300, H = 60, bw = W / L.length; return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="haftalık akım"><line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="var(--line)"/>${L.map((x, i) => { const h = Math.abs(x[1]) / mx * (H / 2 - 2); return `<rect x="${i * bw + 1}" width="${bw - 2}" y="${x[1] >= 0 ? H / 2 - h : H / 2}" height="${h}" fill="${x[1] >= 0 ? 'var(--up)' : 'var(--dn)'}" opacity=".7"><title>${dtr(x[0])}: ${fmt(x[1], 0)} mn $</title></rect>`; }).join('')}</svg>`; };
+  const yr2 = new Date(Date.now() - 2 * 365 * 864e5).toISOString().slice(0, 10);
+  return `<div class="grid g4" style="margin-top:24px">
+    ${k('TCMB brüt rezervleri', rl ? fmt(rl[1] / 1000, 1) + ' mlr $' : '—', rl ? `${dtr(rl[0])} · 4 hafta ${fmB(r4 ? rl[1] - r4[1] : null)}` : '', 'Altın ve döviz dahil brüt rezervler (haftalık, TCMB).')}
+    ${k('Yabancı hisse akımı', fmM(fs4), `son 4 hafta · 13 hafta ${fs13 != null ? fmt(fs13, 0) + ' mn $' : '—'}`, 'Yurt dışı yerleşiklerin BIST\'te fiyat etkisinden arındırılmış net hisse alımı.')}
+    ${k('Yabancı DİBS akımı', fmM(fb4), `son 4 hafta · 13 hafta ${fb13 != null ? fmt(fb13, 0) + ' mn $' : '—'}`, 'Yurt dışı yerleşiklerin devlet tahvili net alımı (kesin alım).')}
+    ${k('TL mevduat faizi (3 ay)', dep ? '%' + fmt(dep[1], 2) : '—', dep ? dtr(dep[0]) + ' haftası' : '', 'Bankaların yeni açılan 3 aya kadar vadeli TL mevduata verdiği ortalama faiz.')}
+    ${k('Tüketici / ticari kredi faizi', lc && lm ? `%${fmt(lc[1], 1)} / %${fmt(lm[1], 1)}` : '—', 'yeni açılan krediler', 'Yeni kullandırılan TL kredilerin ortalama faizi.')}
+    ${k('Cari denge (12 ay)', fmB(ca12), ca.length ? 'son veri ' + dd(last(ca)[0]) : '', 'Son 12 ayın cari işlemler dengesi toplamı.')}
+    ${k('Reel efektif kur (TÜFE)', re ? fmt(re[1], 1) : '—', re && re12 ? `12 ayda ${fpct(re[1] / re12[1] - 1)} · yükselme TL'nin reel değerlenmesi` : '', 'TL\'nin enflasyon farkına göre düzeltilmiş değeri (2025=100).')}
+    ${k('Sanayi üretimi', ipY != null ? `<span class="${cls(ipY)}">${fpct(ipY)}</span>` : '—', ip.length ? 'yıllık · ' + dd(last(ip)[0]) : '', 'Mevsim ve takvim etkisinden arındırılmış sanayi üretim endeksinin yıllık değişimi.')}
+    ${k('Kapasite kullanımı', kko ? '%' + fmt(kko[1], 1) : '—', kko ? dd(kko[0]) : '', 'İmalat sanayinde kapasite kullanım oranı.')}
+    ${k('Tüketici güveni', cf ? fmt(cf[1], 1) : '—', cf && cf12 ? `bir yıl önce ${fmt(cf12[1], 1)} · 100 altı kötümser` : '', 'TÜİK-TCMB tüketici güven endeksi.')}
+    ${k('İşsizlik oranı', un ? '%' + fmt(un[1], 1) : '—', un ? dd(un[0]) + ' · mevsimsellikten arındırılmış' : '', 'TÜİK işgücü istatistikleri.')}
+    ${k('Kartlı harcama (yıllık)', c4 != null ? fpct(c4) : '—', cpiY != null && c4 != null ? `enflasyon %${fmt(cpiY * 100, 1)}` : '', 'Son 4 haftanın kartlı harcama tutarının geçen yılın aynı dönemine göre değişimi.')}
+  </div>
+  ${notes.length ? `<div class="card" style="margin-top:24px"><h3>EVDS göstergeleri ne anlatıyor?</h3><ul class="why" style="margin:0">${notes.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}
+  <div class="grid g2" style="margin-top:24px">
+    <div class="card"><h3>Yabancı akımları (haftalık, son 26 hafta)</h3><p class="xs mut" style="margin:0 0 4px">Hisse senedi</p>${bars(fs, 26)}<p class="xs mut" style="margin:8px 0 4px">DİBS</p>${bars(fb, 26)}</div>
+    <div class="card"><h3>Faizler (2 yıl)</h3>${multiLine([{ n: 'Politika faizi', c: 'var(--blue)', pts: (S.macro?.ppk || []).filter(x => x[0] >= yr2).map(x => [x[0], x[1] / 100]) }, { n: 'TL mevduat (3 ay)', c: 'var(--up)', pts: (E.dep3 || []).filter(x => x[0] >= yr2).map(x => [x[0], x[1] / 100]) }, { n: 'Tüketici kredisi', c: 'var(--dn)', pts: (E.lCons || []).filter(x => x[0] >= yr2).map(x => [x[0], x[1] / 100]) }], { pct: 1, label: 'Faizler', h: 190 })}</div>
+  </div>
+  <div class="card" style="margin-top:24px"><h3>TCMB brüt rezervleri (2 yıl, milyar $)</h3>${multiLine([{ n: 'Brüt rezerv', c: 'var(--gold)', pts: res.filter(x => x[0] >= yr2).map(x => [x[0], x[1] / 1000]) }], { label: 'Rezervler', h: 170 })}</div>
+  <p class="xs mut" style="margin:8px 0 0">Kaynak: TCMB EVDS (rezervler, menkul kıymet istatistikleri, faiz istatistikleri, ödemeler dengesi, reel efektif kur, TÜİK sanayi üretimi ve işgücü, tüketici güveni, kart harcamaları). Veriler 12 saatte bir yenilenir.</p>`;
 }
 
 /* ================= Veri sağlığı, tutarlılık taraması ve gerçek veriyle kontrol ================= */

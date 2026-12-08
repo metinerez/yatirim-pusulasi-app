@@ -44,12 +44,19 @@ async function evds(codes, start, end, key, extra = '') {
       if (!r.ok) { lastErr = lastErr || new Error(`${new URL(base).hostname} ${r.status}${r.status === 403 ? ' (anahtar geçersiz ya da yetkisiz)' : ''}`); continue; }
       if (!/json/.test(r.headers.get('content-type') || '')) { lastErr = lastErr || new Error(`${new URL(base).hostname} JSON dönmedi`); continue; }
       const j = await r.json(), items = j.items || [];
-      const iso = t => { const m = String(t).match(/^(\d{2})-(\d{2})-(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : String(t); };
+      const iso = t => { let m = String(t).match(/^(\d{2})-(\d{2})-(\d{4})$/); if (m) return `${m[3]}-${m[2]}-${m[1]}`; m = String(t).match(/^(\d{4})-(\d{1,2})$/); return m ? `${m[1]}-${m[2].padStart(2, '0')}` : String(t); };
       const out = {}; for (const c of codes) { const f = c.replace(/\./g, '_'); out[c] = items.map(it => [iso(it.Tarih), it[f] == null || it[f] === '' ? null : +String(it[f]).replace(',', '.')]).filter(x => x[1] != null && !isNaN(x[1])); }
       return { base, series: out };
     } catch (e) { lastErr = lastErr || e; }
   }
   throw lastErr || new Error('EVDS erişilemedi');
+}
+// Makro panel için EVDS serileri (seri kodları EVDS 3 meta verisinden doğrulandı, 12.2026)
+const EVDS_MACRO = { res: 'TP.AB.TOPLAM', fStk: 'TP.MKNETHAR.M7', fBond: 'TP.MKNETHAR.M8', dep3: 'TP.TRY.MT02', depAll: 'TP.TRY.MT06', lCons: 'TP.KTFTUK', lCom: 'TP.KTF17', reer: 'TP.RK.T1.Y', ca: 'TP.ODANA6.Q01', kko: 'TP.KKO2.IS.TOP', conf: 'TP.TG2.Y01', ip: 'TP.TSANAYMT2021.BCD', unemp: 'TP.MEA.TOPLAM.TIG08', card: 'TP.KKHARTUT.KT1' };
+async function evdsMacro(key) {
+  const end = new Date(), start = new Date(Date.UTC(end.getFullYear() - 4, 0, 1)), out = {}, errs = [];
+  for (const [k, c] of Object.entries(EVDS_MACRO)) { try { const r = await evds([c], start, end, key); out[k] = r.series[c] || []; } catch (e) { errs.push(`${c}: ${e.message || e}`); } }
+  return { at: new Date().toISOString(), s: out, errs };
 }
 async function evdsTest(key) {
   const end = new Date(), start = new Date(Date.now() - 20 * 864e5);
@@ -1049,4 +1056,4 @@ async function refreshAll(data, progress, only) {
   return { patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap, risk, mk, logos, health: healthSnap(), full: !want };
 }
 
-module.exports = { healthReset, healthSnap, evds, evdsTest, marketView, MK_KIND, coinBase, headlineTargets, refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };
+module.exports = { healthReset, healthSnap, evds, evdsTest, evdsMacro, marketView, MK_KIND, coinBase, headlineTargets, refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };

@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('pusula', {
   evdsKeyStatus: () => ipcRenderer.invoke('evds-key-status'),
   evdsKeyDel: () => ipcRenderer.invoke('evds-key-del'),
   evdsTest: () => ipcRenderer.invoke('evds-test'),
+  evdsMacro: force => ipcRenderer.invoke('evds-macro', force),
   backupVerify: () => ipcRenderer.invoke('backup-verify'),
   bulkPrices: syms => ipcRenderer.invoke('bulk-prices', syms),
   writeMobile: (json, now) => ipcRenderer.invoke('write-mobile', json, !!now),
