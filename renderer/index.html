@@ -81,6 +81,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0;background:transparent;color:var(--mut);min-height:38px;font-size:14px}.seg button.on{background:var(--btn);color:var(--btni)}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .hdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mut);vertical-align:1px}.hdot.up{background:var(--up)}.hdot.dn{background:var(--dn)}.hdot.warn{background:var(--gold)}.hdot.mut{background:var(--line)}
+.g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.mkpi{display:flex;flex-direction:column;gap:4px}.mkpi b{font-size:22px;line-height:1.2}
 .chk-l{display:inline-flex;gap:4px;align-items:center;cursor:pointer;white-space:nowrap}.chk-l input{margin:0}.chk-l .lg{flex:none;width:12px;height:4px;border-radius:2px;margin:0 2px 0 4px}
 .fig{position:relative;min-height:380px}.fig.s{min-height:120px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.4;display:none;z-index:2;white-space:nowrap;box-shadow:0 4px 14px var(--shadow)}
@@ -241,6 +242,11 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
     <div class="scroll"><table id="taxTable"></table></div>
   </div>
   <div class="card" style="margin-top:22px"><h3>BIST hisseleri</h3><p class="sm" style="margin:0">Borsa İstanbul'da işlem gören hisselerin alım-satım kazancı bireysel yatırımcı için şu an %0 stopaja tabidir ve beyan edilmez. BIST temettülerinden şirket %15 stopaj keser; yurt içi temettüler belirli bir tutarı aşarsa beyana tabi olabilir (bu durumda brüt temettünün yarısı istisnadır). Sınırı her yıl GİB duyurusundan kontrol et.</p></div>
+</section>
+
+<section data-v="makro">
+  <h2>Türkiye makro</h2>
+  <div id="mkPanel"></div>
 </section>
 
 <section data-v="rapor">

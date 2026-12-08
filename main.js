@@ -122,6 +122,8 @@ async function refresh(why, only) {
     const mm = { ...((data.macro || {}).main || {}) };
     if (res.macro.ufe) Object.assign(mm, { ufe: res.macro.ufe, tufe: res.macro.tufe, at: res.macro.at });
     if (res.macro.pka) mm.pka = { ...res.macro.pka, at: new Date().toISOString() };
+    if (res.macro.tufeY) mm.tufeY = res.macro.tufeY;
+    if (res.macro.ppk) { mm.ppk = res.macro.ppk; mm.mpx = res.macro.px; mm.mAt = new Date().toISOString(); }
     data.macro = { main: mm };
     // TÜFE tablosunu otomatik tamamla (elle girilen aylar korunur)
     const st = data.settings = data.settings || {}; const cur = (st.cpi && st.cpi.m) || {};
@@ -374,6 +376,9 @@ async function selftest() {
     result.evds = await win.webContents.executeJavaScript("document.querySelector('#evBox')?.innerText.slice(0,300)||null");
     await win.webContents.executeJavaScript("document.querySelector('[data-bkv]')?.click()"); await wait(1500);
     result.yedekDogrula = await win.webContents.executeJavaScript("document.querySelector('#bkvOut')?.innerText||null");
+    await win.webContents.executeJavaScript("scrollTo(0,0); location.hash='makro'"); await wait(2500); await shot('52-makro');
+    await win.webContents.executeJavaScript("document.querySelector('#mkPanel .grid.g2')?.scrollIntoView()"); await wait(500); await shot('53-makro-grafik');
+    result.makro = await win.webContents.executeJavaScript("document.querySelector('#mkPanel')?.innerText.slice(0,2000)||null");
     await win.webContents.executeJavaScript("(()=>{const b=document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]'); b?.click(); setTimeout(()=>document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]')?.click(),300);})()"); await wait(2500);
     result.takiptenCikar = await win.webContents.executeJavaScript("!document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]') && !Object.keys(window.__pusulaS?.assets||{}).includes('ASML.AS') ? 'silindi' : 'duruyor'");
     await wait(1500); result.takiptenCikarDiskte = Object.keys(data.assets || {}).filter(k => k.startsWith('ASML')).join(',') || 'yok';

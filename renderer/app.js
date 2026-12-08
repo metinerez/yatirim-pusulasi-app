@@ -160,18 +160,18 @@ const badgeSvg = (t, sz = 22) => BADGE[t] ? `<svg class="nb" viewBox="0 0 24 24"
 // Varlık simgesi: gerçek logo varsa o, yoksa türün renkli rozeti
 const ico = (t, sym) => { const L = sym && S.logos && S.logos[sym] && S.logos[sym].u; if (L && /^data:image\//.test(L)) return `<img class="ti-img" src="${esc(L)}" alt="" loading="lazy">`; return BADGE[t] ? `<span class="ti" title="${CLS_AD[t] || ''}">${badgeSvg(t, 22)}</span>` : ''; };
 
-const VIEWS = ['ana', 'fonlar', 'hisseler', 'emtia', 'coin', 'analiz', 'mali', 'dolayli', 'plan', 'radar', 'fonsec', 'incele', 'vergi', 'rapor', 'veri'];
+const VIEWS = ['ana', 'fonlar', 'hisseler', 'emtia', 'coin', 'analiz', 'mali', 'dolayli', 'plan', 'radar', 'fonsec', 'incele', 'vergi', 'rapor', 'makro', 'veri'];
 const ALIAS = { pusula: 'ana', portfoy: 'fonlar' };
 let view = 'ana', hash = 'ana', curType = null, selA = null, selM = null, range = 260, totRange = 99999, newsF = 'tum';
 // Üst menü grupları ve her grubun alt sekmeleri
 let aType = null;   // Analiz sekmesinin hangi varlık sınıfında açıldığı
-const GRP = { ana: 'ana', fonlar: 'fonlar', dolayli: 'fonlar', fonsec: 'fonlar', hisseler: 'hisseler', mali: 'hisseler', radar: 'hisseler', emtia: 'emtia', coin: 'coin', plan: 'plan', vergi: 'plan', rapor: 'plan', incele: 'incele', veri: 'veri' };
+const GRP = { ana: 'ana', fonlar: 'fonlar', dolayli: 'fonlar', fonsec: 'fonlar', hisseler: 'hisseler', mali: 'hisseler', radar: 'hisseler', emtia: 'emtia', coin: 'coin', plan: 'plan', vergi: 'plan', rapor: 'plan', makro: 'plan', incele: 'incele', veri: 'veri' };
 const SUB = {
   fonlar: [['fonlar', 'Fonlarım'], ['analiz', 'Fon detayı', 'fon'], ['dolayli', 'Dolaylı portföy'], ['fonsec', 'Fon seçici']],
   hisseler: [['hisseler', 'Hisselerim'], ['analiz', 'Analiz', 'hisse'], ['mali', 'Mali tablolar'], ['radar', 'Fırsat radarı']],
   emtia: [['emtia', 'Emtialarım'], ['analiz', 'Analiz', 'emtia']],
   coin: [['coin', 'Kriptolarım'], ['analiz', 'Analiz', 'coin']],
-  plan: [['plan', 'Plan ve risk'], ['vergi', 'Vergi'], ['rapor', 'Aylık rapor']]
+  plan: [['plan', 'Plan ve risk'], ['makro', 'Türkiye makro'], ['vergi', 'Vergi'], ['rapor', 'Aylık rapor']]
 };
 function goAnaliz(sym) { if (!S.assets[sym]) return; selA = sym; aType = S.assets[sym].type; if (location.hash === '#analiz') route(); else location.hash = 'analiz'; }
 window.pusulaGo = goAnaliz;
@@ -188,7 +188,7 @@ function route() {
   render();
 }
 let raf = 0;
-function renderNow() { try { if (DESK && window.deskStatus) setSt(...window.deskStatus()); renderLists(); ({ ana: rAna, sinif: () => rSinif(curType), analiz: rAnaliz, mali: rMali, dolayli: rDolayli, radar: rRadar, fonsec: rFonsec, incele: rIncele, vergi: rVergi, rapor: rRapor, plan: rPlan, veri: rVeri })[view](); } catch (e) { console.error(e); } }
+function renderNow() { try { if (DESK && window.deskStatus) setSt(...window.deskStatus()); renderLists(); ({ ana: rAna, sinif: () => rSinif(curType), analiz: rAnaliz, mali: rMali, dolayli: rDolayli, radar: rRadar, fonsec: rFonsec, incele: rIncele, vergi: rVergi, rapor: rRapor, makro: rMakro, plan: rPlan, veri: rVeri })[view](); } catch (e) { console.error(e); } }
 function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
 function renderLists() {
   const syms = Object.keys(S.assets).sort();
@@ -1049,6 +1049,71 @@ function rAnaliz() {
 }
 $('#aSel').addEventListener('change', e => { selA = e.target.value; render(); });
 $('#rng').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { range = +b.dataset.r; render(); } });
+
+/* ================= Türkiye makro paneli ================= */
+const ymAdd = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+function cpiYoY() {   // aylık TÜFE (Ayarlar + TCMB) → yıllık seri
+  const ty = S.macro?.tufeY; if (ty && Object.keys(ty).length > 12) return Object.entries(ty).sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => [k, v / 100]);
+  const ms = C.cpiMonths(S.cpi), out = []; for (let i = 11; i < ms.length; i++) out.push([ms[i], ms.slice(i - 11, i + 1).reduce((f, m) => f * (1 + (+S.cpi[m] || 0) / 100), 1) - 1]); return out;
+}
+function rateAt(ppk, d) { let v = null; for (const [dd, r] of ppk) { if (dd > d) break; v = r; } return v; }
+function multiLine(series, opt = {}) {
+  const W = 680, H = opt.h || 220, L = 44, R = 10, T = 10, B = 24, all = series.flatMap(s => s.pts.map(p => p[1])).filter(v => v != null && isFinite(v)); if (!all.length) return '';
+  let mn = Math.min(...all), mx = Math.max(...all); if (opt.zero) mn = Math.min(mn, 0); const pd = (mx - mn) * .06 || 1; mn -= pd; mx += pd;
+  const xs = [...new Set(series.flatMap(s => s.pts.map(p => p[0])))].sort(), X = d => L + xs.indexOf(d) / Math.max(1, xs.length - 1) * (W - L - R), Y = v => T + (mx - v) / (mx - mn) * (H - T - B);
+  let g = ''; for (const v of ticks(mn, mx, 4)) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${COL.line}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="${COL.mut}">${esc(opt.pct ? '%' + fmt(v * 100, 0) : fmt(v, v >= 100 ? 0 : 1))}</text>`;
+  const step = Math.max(1, Math.ceil(xs.length / 6)); for (let i = 0; i < xs.length; i += step) g += `<text x="${X(xs[i])}" y="${H - 6}" text-anchor="middle" font-size="11" fill="${COL.mut}">${esc(xs[i].length === 7 ? xs[i].slice(5) + '/' + xs[i].slice(2, 4) : dshort(xs[i]))}</text>`;
+  for (const s of series) { const pts = s.pts.filter(p => p[1] != null && isFinite(p[1])); if (!pts.length) continue; g += `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('')}" fill="none" stroke="${s.c}" stroke-width="${s.w || 1.8}"${s.dash ? ' stroke-dasharray="4 3"' : ''} stroke-linejoin="round"${s.step ? '' : ''}/>`; }
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(opt.label || 'grafik')}">${g}</svg><div class="row xs" style="gap:14px;flex-wrap:wrap;margin-top:4px">${series.map(s => `<span><i class="lg" style="background:${s.c};display:inline-block;width:12px;height:3px;vertical-align:3px"></i> ${esc(s.n)}</span>`).join('')}</div>`;
+}
+function rMakro() {
+  const box = $('#mkPanel'); if (!box) return; const M = S.macro || {}, ppk = M.ppk || [], pka = M.pka, yoy = cpiYoY(), usd = S.bench?.usd || [], px = M.mpx || {};
+  if (!ppk.length && !yoy.length) { box.innerHTML = '<div class="note">Makro veriler ilk tam güncellemede gelir (sağ üstten "Verileri güncelle").</div>'; return; }
+  const pr = ppk.length ? ppk[ppk.length - 1] : null, prPrev = ppk.length > 1 ? ppk[ppk.length - 2] : null;
+  const cpi = yoy.length ? yoy[yoy.length - 1] : null, cpiPrev = yoy.length > 1 ? yoy[yoy.length - 2] : null, cpi12a = yoy.length > 12 ? yoy[yoy.length - 13] : null;
+  const mon = S.cpi && cpi ? +S.cpi[cpi[0]] : null, exp12 = pka?.tufe12 != null ? pka.tufe12 / 100 : null;
+  const realExp = pr && exp12 != null ? (1 + pr[1] / 100) / (1 + exp12) - 1 : null, realPast = pr && cpi ? (1 + pr[1] / 100) / (1 + cpi[1]) - 1 : null;
+  const chg = (ser, n) => ser && ser.length > n ? ser[ser.length - 1][1] / ser[ser.length - 1 - n][1] - 1 : null;
+  const u1 = chg(usd, 21), u12 = chg(usd, 250), xu = px['XU100.IS'], xuUsd = xu && usd.length ? (() => { const um = new Map(usd); let lu = null; return xu.map(([d, v]) => { lu = um.get(d) ?? lu; return lu ? [d, v / lu] : null; }).filter(Boolean); })() : null;
+  const realFx = u12 != null && cpi ? (1 + u12) / (1 + cpi[1]) - 1 : null;
+  const k = (l, v, sub, hap) => `<div class="card mkpi"><span class="sm mut">${l}${hap ? ` <span class="hap" tabindex="0" title="${esc(hap)}">?</span>` : ''}</span><b>${v}</b><span class="xs mut">${sub || ''}</span></div>`;
+  const notes = [];
+  if (realExp != null) notes.push(realExp > .03 ? `<b>Reel faiz pozitif</b> (beklenen enflasyona göre %${fmt(realExp * 100, 1)}): para politikası sıkı. TL mevduat ve kısa vadeli TL fonlar enflasyonu yenebiliyor; kredi ve büyüme yavaşlar, hisselerde değerleme baskısı olabilir.` : realExp < 0 ? `<b>Reel faiz negatif</b>: TL'de tutmak enflasyona karşı eriyebilir; döviz, altın ve hisse gibi reel varlıklara talep artar.` : 'Reel faiz sıfıra yakın: para politikası nötr bölgede.');
+  if (pr && prPrev) notes.push(pr[1] < prPrev[1] ? `Son karar <b>indirim</b> (${dtr(pr[0])}, %${fmt(prPrev[1], 2)} → %${fmt(pr[1], 2)}): faiz indirim döngüsü genelde bankalar ve borçlu şirketler için olumlu, mevduat getirisi için olumsuz.` : pr[1] > prPrev[1] ? `Son karar <b>artırım</b> (${dtr(pr[0])}): sıkılaşma, TL varlık getirilerini artırır, hisse piyasasını baskılayabilir.` : `Son kararda faiz sabit (${dtr(pr[0])}).`);
+  if (cpi && cpi12a) notes.push(cpi[1] < cpi12a[1] ? `Yıllık enflasyon bir yıl önceki %${fmt(cpi12a[1] * 100, 1)} seviyesinden %${fmt(cpi[1] * 100, 1)}'e geriledi: <b>dezenflasyon</b> sürüyor; faiz indirimi beklentisini destekler.` : `Yıllık enflasyon bir yıl öncesine göre yükseldi (%${fmt(cpi12a[1] * 100, 1)} → %${fmt(cpi[1] * 100, 1)}).`);
+  if (realFx != null) notes.push(realFx < -.03 ? `Dolar/TL son 1 yılda enflasyondan az arttı (reel %${fmt(realFx * 100, 1)}): <b>TL reel olarak değerleniyor</b>. Dolar bazlı varlıkların TL getirisi enflasyonun gerisinde kalabilir; ihracatçılar zorlanır.` : realFx > .03 ? 'Dolar/TL son 1 yılda enflasyondan hızlı arttı: TL reel olarak değer kaybetti; ihracatçılar ve dolar bazlı varlıklar avantajlı.' : 'Dolar/TL son 1 yılda enflasyona yakın arttı: reel kur yatay.');
+  if (xuUsd && xuUsd.length > 250) { const r = xuUsd[xuUsd.length - 1][1] / xuUsd[xuUsd.length - 251][1] - 1; notes.push(`BIST 100 dolar bazında son 1 yılda <b class="${cls(r)}">${fpct(r)}</b>${r < 0 ? ': TL getirisi kur artışını karşılamadı.' : '.'}`); }
+  const from = ymAdd(today().slice(0, 7), -48);
+  const rateM = yoy.filter(([m]) => m >= from).map(([m]) => [m, (rateAt(ppk, m + '-28') || 0) / 100]);
+  const n100 = (ser, from) => { const s = (ser || []).filter(p => p[0] >= from); if (!s.length) return []; const b = s[0][1]; return s.map(([d, v]) => [d, v / b * 100]); };
+  const f3 = new Date(Date.now() - 3 * 365 * 864e5).toISOString().slice(0, 10), cpiIdx = (() => { const ms = C.cpiMonths(S.cpi); let f = 1; const m = new Map(); for (const k of ms) { f *= 1 + (+S.cpi[k] || 0) / 100; m.set(k, f); } return m; })();
+  const xuReal = (() => { const s = (xu || []).filter(p => p[0] >= f3); if (!s.length) return []; const c0 = cpiIdx.get(s[0][0].slice(0, 7)) || cpiIdx.get(ymAdd(s[0][0].slice(0, 7), -1)); let last = c0; return s.map(([d, v]) => { const c = cpiIdx.get(d.slice(0, 7)) || last; last = c; return [d, c0 && c ? v / s[0][1] * 100 / (c / c0) : null]; }); })();
+  const nextCpi = (() => { const d = new Date(); let t = new Date(d.getFullYear(), d.getMonth() + (d.getDate() > 3 ? 1 : 0), 3, 10); return t; })();
+  box.innerHTML = `<div class="grid g4">${k('Politika faizi', pr ? '%' + fmt(pr[1], 2) : '—', pr ? `son karar ${dtr(pr[0])}${prPrev ? ` (önce %${fmt(prPrev[1], 2)})` : ''}` : '', 'TCMB bir hafta vadeli repo ihale faizi. Tüm TL faizlerin (mevduat, kredi, tahvil) çıpası.')}
+    ${k('Yıllık enflasyon (TÜFE)', cpi ? '%' + fmt(cpi[1] * 100, 1) : '—', cpi ? `${cpi[0].slice(5)}/${cpi[0].slice(0, 4)}${mon != null && !isNaN(mon) ? ` · aylık %${fmt(mon, 2)}` : ''}${cpiPrev ? ` · önceki ay %${fmt(cpiPrev[1] * 100, 1)}` : ''}` : '', 'Tüketici fiyatlarının son 12 aydaki artışı (TÜİK, TCMB sayfasından).')}
+    ${k('12 ay sonrası beklenti', exp12 != null ? '%' + fmt(exp12 * 100, 1) : '—', pka ? `piyasa katılımcıları anketi${pka.ay ? ' · ' + esc(pka.ay) : ''}` : '', 'TCMB anketinde ekonomistlerin 12 ay sonrası için yıllık enflasyon beklentisi.')}
+    ${k('Reel politika faizi', realExp != null ? `<span class="${cls(realExp)}">%${fmt(realExp * 100, 1)}</span>` : '—', realPast != null ? `beklentiye göre · gerçekleşene göre %${fmt(realPast * 100, 1)}` : '', 'Politika faizinin enflasyondan arındırılmış hali: (1+faiz)/(1+enflasyon)−1. Pozitifse para politikası sıkı.')}
+    ${k('Dolar/TL', usd.length ? fmt(usd[usd.length - 1][1], 4) : '—', `1 ay ${fpct(u1)} · 1 yıl ${fpct(u12)}`, 'Kurun 1 aylık ve 1 yıllık değişimi.')}
+    ${k('Reel kur değişimi (1 yıl)', realFx != null ? `<span class="${cls(-realFx)}">${fpct(realFx)}</span>` : '—', 'dolar/TL artışı − enflasyon', 'Eksi değer TL\'nin enflasyona göre reel değer kazandığını gösterir.')}
+    ${k('Beklenen politika faizi', pka?.faiz != null ? '%' + fmt(pka.faiz, 2) : '—', 'anket: 12 ay sonrası', 'Anket katılımcılarının 12 ay sonrası için politika faizi beklentisi.')}
+    ${k('Beklenen dolar/TL', pka?.usd12 != null ? fmt(pka.usd12, 2) : '—', usd.length && pka?.usd12 ? `bugüne göre ${fpct(pka.usd12 / usd[usd.length - 1][1] - 1)}` : 'anket: 12 ay sonrası', 'Anket katılımcılarının 12 ay sonrası dolar/TL beklentisi.')}</div>
+  <div class="card" style="margin-top:24px"><h3>Ne anlatıyor?</h3><ul class="why" style="margin:0">${notes.map(n => `<li>${n}</li>`).join('')}</ul><p class="xs mut" style="margin:8px 0 0">Kurallara dayalı otomatik yorum; yatırım tavsiyesi değildir.</p></div>
+  <div class="grid g2" style="margin-top:24px">
+    <div class="card"><h3>Politika faizi ve yıllık enflasyon</h3>${multiLine([{ n: 'Politika faizi', c: 'var(--blue)', pts: rateM }, { n: 'Yıllık TÜFE', c: 'var(--dn)', pts: yoy.filter(([m]) => m >= from) }, ...(exp12 != null ? [{ n: '12 ay beklenti', c: 'var(--mut)', dash: 1, pts: [[yoy[yoy.length - 1][0], exp12], [ymAdd(yoy[yoy.length - 1][0], 12), exp12]] }] : [])], { pct: 1, label: 'Politika faizi ve enflasyon' })}<p class="xs mut" style="margin:6px 0 0">Mavi çizgi kırmızının üstündeyse reel faiz pozitiftir.</p></div>
+    <div class="card"><h3>BIST 100: TL, dolar ve reel (3 yıl, başlangıç = 100)</h3>${multiLine([{ n: 'TL', c: 'var(--ink)', pts: n100(xu, f3) }, { n: 'Dolar bazında', c: 'var(--blue)', pts: n100(xuUsd, f3) }, { n: 'Enflasyondan arındırılmış', c: 'var(--gold)', pts: xuReal }], { label: 'BIST 100' })}<p class="xs mut" style="margin:6px 0 0">Dolar ve reel çizgiler borsanın kur ve enflasyon karşısındaki gerçek performansını gösterir.</p></div>
+  </div>
+  <div class="grid g2" style="margin-top:24px">
+    <div class="card"><h3>Sektör endeksleri (1 yıl, başlangıç = 100)</h3>${(() => { const f1 = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10); return multiLine([{ n: 'BIST 100', c: 'var(--ink)', pts: n100(xu, f1) }, { n: 'Banka', c: 'var(--blue)', pts: n100(px['XBANK.IS'], f1) }, { n: 'Sanayi', c: 'var(--gold)', pts: n100(px['XUSIN.IS'], f1) }, { n: 'MSCI Türkiye ETF (dolar)', c: 'var(--teal)', dash: 1, pts: n100(px.TUR, f1) }], { label: 'Sektör endeksleri' }); })()}<p class="xs mut" style="margin:6px 0 0">Faiz indirim dönemlerinde bankalar genelde endeksten iyi gider; MSCI Türkiye ETF yabancı yatırımcının dolar bazlı bakışını yansıtır.</p></div>
+    <div class="card"><h3>Takvim ve EVDS</h3><ul class="li2" style="margin:0"><li>Sonraki TÜFE açıklaması (TÜİK): <b>${nextCpi.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })}</b> 10:00 <span class="xs mut">(her ayın 3'ü; resmî tatilde kayabilir)</span></li><li>Piyasa katılımcıları anketi: her ay ortasında TCMB.</li><li>PPK kararları: TCMB yıllık takviminde; son karar ${pr ? dtr(pr[0]) : '—'}.</li></ul>
+      <div id="evMacro" style="margin-top:12px"></div></div>
+  </div>
+  <p class="xs mut" style="margin:10px 0 0">Kaynaklar: TCMB (faiz kararları, fiyat endeksleri, piyasa katılımcıları anketi), Yahoo Finance (kurlar, BIST endeksleri, MSCI Türkiye ETF).${M.mAt ? ' Güncelleme ' + esc(dtr(M.mAt.slice(0, 10))) + '.' : ''}</p>`;
+  evMacroFill();
+}
+async function evMacroFill() {
+  const b = $('#evMacro'); if (!b || !DESK) return; const st = await window.pusula.evdsKeyStatus().catch(() => ({ set: false }));
+  b.innerHTML = st.set ? '<p class="sm mut" style="margin:0">EVDS anahtarın kayıtlı. Rezervler, yabancı akımları ve DİBS getirileri bir sonraki adımda buraya eklenecek.</p>' : '<p class="sm mut" style="margin:0">Rezervler, yabancı yatırımcı akımları ve tahvil getirileri için <a href="#veri">Ayarlar</a>\'a TCMB EVDS anahtarını gir.</p>';
+}
 
 /* ================= Veri sağlığı, tutarlılık taraması ve gerçek veriyle kontrol ================= */
 const hAge = iso => iso ? (Date.now() - Date.parse(iso)) / 864e5 : Infinity;
@@ -2609,7 +2674,7 @@ window.addEventListener('hashchange', route); route();
   db.collection('risk').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.risk = d ? d.data() : null; if (['radar', 'analiz', 'ana'].includes(view)) render(); }, () => { });
   db.collection('secmap').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.secmap = d ? d.data() : null; if (['analiz', 'dolayli', 'plan'].includes(view)) render(); }, () => { });
   db.collection('fonlar').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.fonlar = d ? d.data() : null; if (view === 'fonsec') render(); }, () => { });
-  db.collection('macro').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.macro = d ? d.data() : null; if (['vergi', 'fonsec', 'rapor', 'analiz', 'mali'].includes(view)) render(); }, () => { });
+  db.collection('macro').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.macro = d ? d.data() : null; if (['vergi', 'fonsec', 'rapor', 'analiz', 'mali', 'makro'].includes(view)) render(); }, () => { });
   db.collection('cal').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.cal = d ? d.data() : null; if (view === 'ana' || view === 'analiz') render(); }, () => { });
   db.collection('radar').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.radar = d ? d.data() : null; if (view === 'radar') render(); }, () => { });
   db.collection('news').orderBy('d', 'desc').limit(60).onSnapshot(s => { S.news = s.docs.map(d => ({ ...d.data() })); render(); }, () => { });

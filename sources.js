@@ -41,12 +41,13 @@ async function evds(codes, start, end, key, extra = '') {
   for (const base of EVDS_BASES) {
     try {
       const r = await fetch(base + q, { headers: { key, 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
-      if (!r.ok) { lastErr = new Error(`${new URL(base).hostname} ${r.status}${r.status === 403 ? ' (anahtar geçersiz ya da yetkisiz)' : ''}`); continue; }
+      if (!r.ok) { lastErr = lastErr || new Error(`${new URL(base).hostname} ${r.status}${r.status === 403 ? ' (anahtar geçersiz ya da yetkisiz)' : ''}`); continue; }
+      if (!/json/.test(r.headers.get('content-type') || '')) { lastErr = lastErr || new Error(`${new URL(base).hostname} JSON dönmedi`); continue; }
       const j = await r.json(), items = j.items || [];
       const iso = t => { const m = String(t).match(/^(\d{2})-(\d{2})-(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : String(t); };
       const out = {}; for (const c of codes) { const f = c.replace(/\./g, '_'); out[c] = items.map(it => [iso(it.Tarih), it[f] == null || it[f] === '' ? null : +String(it[f]).replace(',', '.')]).filter(x => x[1] != null && !isNaN(x[1])); }
       return { base, series: out };
-    } catch (e) { lastErr = e; }
+    } catch (e) { lastErr = lastErr || e; }
   }
   throw lastErr || new Error('EVDS erişilemedi');
 }
@@ -624,15 +625,27 @@ async function tcmbPrices() {
   const num = s => { const v = parseFloat(String(s).replace(',', '.')); return isFinite(v) ? v : null; };
   const tufe = {}, ufe = {};
   const t = (await getBuf(B)).toString('utf8');
-  for (const r of rows(t)) { const k = ym(r[0]); if (k && r.length >= 3 && num(r[2]) != null) tufe[k] = num(r[2]); }
+  const tufeY = {};
+  for (const r of rows(t)) { const k = ym(r[0]); if (k && r.length >= 3 && num(r[2]) != null) { tufe[k] = num(r[2]); if (num(r[1]) != null) tufeY[k] = num(r[1]); } }
   await sleep(300);
   const u = (await getBuf(B + '/Uretici+Fiyatlari')).toString('utf8');
   for (const r of rows(u)) { const k = ym(r[0]); if (!k || r.length < 5) continue; const v = num(r[4]) ?? num(r[3]); if (v != null) ufe[k] = v; }
   if (Object.keys(tufe).length < 24 || Object.keys(ufe).length < 24) throw new Error('TCMB tablo yapısı değişmiş');
-  return { tufe, ufe, at: new Date().toISOString() };
+  return { tufe, tufeY, ufe, at: new Date().toISOString() };
 }
 
 /* ---------- TCMB Piyasa Katılımcıları Anketi (aylık): enflasyon, kur, faiz, büyüme beklentileri ---------- */
+// TCMB politika faizi kararları (1 hafta repo, açık sayfa) ve Türkiye piyasa göstergeleri (Yahoo)
+async function trMacro() {
+  const out = {};
+  const h = (await getBuf('https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Temel+Faaliyetler/Para+Politikasi/Merkez+Bankasi+Faiz+Oranlari/1+Hafta+Repo')).toString('utf8');
+  const L = [...h.matchAll(/<tr[\s\S]*?<\/tr>/g)].map(m => [...m[0].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(c => c[1].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim()))
+    .map(r => { const m = r[0] && r[0].match(/^(\d{2})\.(\d{2})\.(\d{4})$/); const v = r[2] && +r[2].replace(',', '.'); return m && v ? [`${m[3]}-${m[2]}-${m[1]}`, v] : null; }).filter(Boolean);
+  if (L.length < 5) throw new Error('TCMB faiz tablosu okunamadı'); out.ppk = L;
+  out.px = {};
+  for (const s of ['XU100.IS', 'XBANK.IS', 'XUSIN.IS', 'TUR']) { try { out.px[s] = (await yahoo(s, '5y')).map(x => [x[0], x[4]]); } catch (e) { } }
+  return out;
+}
 async function tcmbSurvey() {
   const base = 'https://www.tcmb.gov.tr';
   const h = (await getBuf(base + '/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Istatistikler/Egilim+Anketleri/Piyasa+Katilimcilari+Anketi/')).toString('utf8');
@@ -983,6 +996,7 @@ async function refreshAll(data, progress, only) {
   if (!want) {
     try { progress && progress('TCMB enflasyon verileri'); macro = await tcmbPrices(); } catch (e) { errors.push(`TCMB enflasyon: ${e.message || e}`); }
     try { progress && progress('TCMB beklenti anketi'); const pka = await tcmbSurvey(); macro = { ...(macro || {}), pka }; } catch (e) { errors.push(`TCMB anket: ${e.message || e}`); }
+    try { progress && progress('TCMB politika faizi ve BIST endeksleri'); const tm = await trMacro(); macro = { ...(macro || {}), ...tm }; } catch (e) { errors.push(`Türkiye makro: ${e.message || e}`); }
     try { progress && progress('TEFAS fon kataloğu'); fonlar = await tefasCatalog(); } catch (e) { errors.push(`TEFAS katalog: ${e.message || e}`); }
   }
   // KAP şirket takvimi: yalnız tam güncellemede
