@@ -379,6 +379,11 @@ async function selftest() {
     await win.webContents.executeJavaScript("scrollTo(0,0); location.hash='makro'"); await wait(2500); await shot('52-makro');
     await win.webContents.executeJavaScript("document.querySelector('#mkPanel .grid.g2')?.scrollIntoView()"); await wait(500); await shot('53-makro-grafik');
     result.makro = await win.webContents.executeJavaScript("document.querySelector('#mkPanel')?.innerText.slice(0,2000)||null");
+    for (const sym of ['THYAO', 'AKBNK']) {
+      await win.webContents.executeJavaScript(`scrollTo(0,0); window.pusulaGo('${sym}')`); await wait(2500);
+      await win.webContents.executeJavaScript("[...document.querySelectorAll('#aBody h3')].find(h=>h.textContent.startsWith('Değerleme'))?.scrollIntoView()"); await wait(600); await shot('54-degerleme-' + sym);
+      result['degerleme' + sym] = await win.webContents.executeJavaScript("[...document.querySelectorAll('#aBody h3')].find(h=>h.textContent.startsWith('Değerleme'))?.closest('.card')?.innerText.slice(0,1800)||null");
+    }
     await win.webContents.executeJavaScript("(()=>{const b=document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]'); b?.click(); setTimeout(()=>document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]')?.click(),300);})()"); await wait(2500);
     result.takiptenCikar = await win.webContents.executeJavaScript("!document.querySelector('#sSig [data-unwatch=\"ASML.AS\"]') && !Object.keys(window.__pusulaS?.assets||{}).includes('ASML.AS') ? 'silindi' : 'duruyor'");
     await wait(1500); result.takiptenCikarDiskte = Object.keys(data.assets || {}).filter(k => k.startsWith('ASML')).join(',') || 'yok';

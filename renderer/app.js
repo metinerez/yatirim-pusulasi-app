@@ -1041,7 +1041,7 @@ function rAnaliz() {
       ${t.res.slice().reverse().map(x => `<span class="dn">Direnç</span><span>${esc(fp(x.v))} <span class="xs mut">${fpct(x.v / t.last - 1)}</span></span>`).join('')}
       ${t.sup.map(x => `<span class="up">Destek</span><span>${esc(fp(x.v))} <span class="xs mut">${fpct(x.v / t.last - 1)}</span></span>`).join('')}
     </div><p class="xs mut" style="margin:10px 0 0">${(a.px || []).length} günlük veri, ${dtr(a.px[0][0])} – ${dtr(t.date)}. ${S.settings.rf ? `Risksiz faiz %${esc(S.settings.rf)}.` : 'Sharpe için risksiz faizi Ayarlar\'dan gir.'}</p></div>
-  </div>${btCard(a, t, hist)}${macroCardHtml(a)}${insightGrid(a)}${newsCardHtml(a)}`;
+  </div>${btCard(a, t, hist)}${macroCardHtml(a)}${valCard(a)}${insightGrid(a)}${newsCardHtml(a)}`;
   if (a.type === 'fon') fundLiveFill(a);
   if (a.type === 'hisse') pressFill(a);
   if (a.type === 'emtia' || a.type === 'coin') macroFill(a);
@@ -1049,6 +1049,39 @@ function rAnaliz() {
 }
 $('#aSel').addEventListener('change', e => { selA = e.target.value; render(); });
 $('#rng').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { range = +b.dataset.r; render(); } });
+
+/* ================= Değerleme ve adil değer (hisse) ================= */
+const VAL_AD = { pe_hist: 'Kendi 5 yıllık F/K medyanı', pb_hist: 'Kendi 5 yıllık PD/DD medyanı', ev_hist: 'Kendi 5 yıllık FD/FAVÖK medyanı', pe_sec: 'Sektör F/K medyanı', pb_sec: 'Sektör PD/DD medyanı', pb_just: 'Kârlılığa göre hak edilen PD/DD', dcf: 'İndirgenmiş nakit akışı (basit)', graham: 'Graham formülü', analyst: 'Analist hedef ortalaması' };
+function valOf(a) {
+  const v = { ...a, last: lastOf(a).v }, o = S.settings.val || {}, sk = sektorOf(a), y = a.ins?.y, i = a.ins?.i;
+  const target = i?.hedef > 0 && y?.mean > 0 ? (i.hedef + y.mean) / 2 : i?.hedef > 0 ? i.hedef : y?.mean > 0 && y?.n >= 2 ? y.mean : null;
+  try { return C.fairValue(v, { sk, inf: infl(), rReal: o.r ?? 10, gReal: o.g ?? 2, target }); } catch (e) { return null; }
+}
+function bandBar(st, fmtv) {
+  if (!st) return '<span class="mut">—</span>';
+  const lo = st.min, hi = st.max, X = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo || 1) * 100));
+  return `<div style="position:relative;height:14px;background:var(--soft);border-radius:7px;min-width:140px" title="en düşük ${fmtv(st.min)} · çeyrekler ${fmtv(st.q1)} – ${fmtv(st.q3)} · en yüksek ${fmtv(st.max)}"><div style="position:absolute;left:${X(st.q1)}%;width:${X(st.q3) - X(st.q1)}%;top:3px;bottom:3px;background:color-mix(in srgb,var(--blue) 25%,transparent);border-radius:4px"></div><div style="position:absolute;left:${X(st.med)}%;top:1px;bottom:1px;width:2px;background:var(--blue)"></div>${st.cur != null ? `<div style="position:absolute;left:calc(${X(st.cur)}% - 5px);top:2px;width:10px;height:10px;border-radius:50%;background:var(--ink);border:2px solid var(--card)"></div>` : ''}</div>`;
+}
+function valCard(a) {
+  if (a.type !== 'hisse') return '';
+  const V = valOf(a); if (!V) return '';
+  const o = S.settings.val || {}, P = V.P, H = V.H, cp = V.cp, x = n => fmt(n, n >= 100 ? 0 : 2);
+  const lbl = V.mos == null ? '' : V.mos > .2 ? '<span class="tag up">ucuz görünüyor</span>' : V.mos < -.15 ? '<span class="tag dn">pahalı görünüyor</span>' : '<span class="tag">makul aralıkta</span>';
+  const mrow = (k, st, f) => `<tr><td>${k}</td><td class="n"><b>${st && st.cur != null ? f(st.cur) : '—'}</b></td><td class="n">${st ? f(st.med) : '—'}</td><td>${bandBar(st, f)}</td><td class="n">${st && st.rank != null ? `%${fmt(st.rank * 100, 0)}` : '—'}</td></tr>`;
+  const fx1 = v => fmt(v, 1) + 'x', fx2 = v => fmt(v, 2) + 'x';
+  const asum = m => m.k === 'pe_hist' || m.k === 'pe_sec' ? `${fmt(m.a.m, 1)}x × hisse başı kâr ${fmt(m.a.e, 2)}` : m.k === 'pb_hist' || m.k === 'pb_sec' ? `${fmt(m.a.m, 2)}x × hisse başı özkaynak ${fmt(V.bvps, 2)}` : m.k === 'ev_hist' ? `${fmt(m.a.m, 1)}x × FAVÖK − net borç` : m.k === 'pb_just' ? `reel ÖK kârlılığı %${fmt(m.a.roeR * 100, 1)}, iskonto %${o.r ?? 10}, büyüme %${o.g ?? 2} → ${fmt(m.a.pbj, 2)}x` : m.k === 'dcf' ? `serbest nakit akışı ${fmt(m.a.fcf / 1e6, 0)} mn, 5 yıl reel %4, sonra %${o.g ?? 2}` : m.k === 'graham' ? '√(22,5 × kâr × özkaynak); düşük enflasyon için tasarlanmıştır' : 'İş Yatırım ve Yahoo analist hedefleri';
+  const core = cp && Math.abs(cp.oneShare || 0) > .25 ? `<div class="note" style="margin-top:14px"><b>Tek seferlik / faaliyet dışı etki:</b> son 12 ayın vergi öncesi kârının %${fmt(Math.abs(cp.oneShare) * 100, 0)}'i diğer faaliyet, yatırım faaliyeti ve diğer kalemlerden geliyor (${fmt(cp.one / 1e6, 0)} mn TL). Bunlar çıkarılıp %25 vergiyle normalleştirilince çekirdek net kâr <b>${fmt(cp.coreNi / 1e6, 0)} mn TL</b> (raporlanan ${fmt(cp.ni / 1e6, 0)} mn). ${cp.coreNi < cp.ni ? `F/K buna göre ${V.coreEps > 0 ? fmt(P / V.coreEps, 1) + 'x' : 'hesaplanamıyor'} (raporlanana göre ${V.eps > 0 ? fmt(P / V.eps, 1) + 'x' : '—'}); adil değer hesabında çekirdek kâr kullanıldı.` : 'Çekirdek kâr raporlanandan yüksek: faaliyet dışı kalemler kârı aşağı çekmiş.'}<br><span class="xs mut">Diğer faaliyet gelirleri kur farkı gibi tekrarlayan kalemler de içerebilir; dipnotlara bakmak gerekir.</span></div>` : cp ? `<p class="xs mut" style="margin:10px 0 0">Kârın büyük kısmı esas faaliyetten geliyor (faaliyet dışı kalemlerin payı %${fmt(Math.abs(cp.oneShare || 0) * 100, 0)}).</p>` : '';
+  const br = V.bank ? C.bankRatios({ ...a }) : null;
+  const bankH = br ? `<h3 style="margin-top:18px">Banka oranları</h3><div class="lv">${[['Net faiz marjı (yaklaşık)', br.nim, 'Net faiz geliri / ortalama aktif'], ['Gider / gelir', br.ci, 'Faaliyet giderleri / faaliyet gelirleri; düşük olması iyi'], ['Karşılık / gelir', br.provInc, 'Kredi karşılıkları / faaliyet gelirleri; yükselmesi aktif kalitesinin bozulduğunu gösterebilir'], ['Özkaynak kârlılığı', br.roe], ['Aktif kârlılığı', br.roa], ['Özkaynak / aktif', br.eqTa], ['Mevduat / aktif', br.depTa], ['Net faiz geliri büyümesi', br.niiG], ['Komisyon büyümesi', br.feeG], ['Parasal pozisyonun kâra etkisi', br.monShare, 'Enflasyon muhasebesinden gelen net parasal pozisyon kâr/zararının vergi öncesi kâra oranı']].filter(r => r[1] != null && isFinite(r[1])).map(([l, v, h]) => `<span>${l}${h ? ` <span class="hap" tabindex="0" title="${esc(h)}">?</span>` : ''}</span><span>${l.includes('büyüme') ? fpct(v) : '%' + fmt(v * 100, 1)}</span>`).join('')}</div>` : '';
+  return `<div class="card" style="margin-top:24px"><h3>Değerleme ve adil değer ${lbl}</h3>
+    ${V.few ? '<p class="sm mut">Adil değer için yeterli veri yok (en az iki yöntem gerekir: mali tablo geçmişi, sektör verisi ya da analist hedefi).</p>' : `<div class="row" style="gap:28px;flex-wrap:wrap;align-items:baseline"><div><span class="sm mut">Adil değer (ağırlıklı medyan)</span><br><b style="font-size:26px">${x(V.fv)} TL</b> <span class="sm mut">aralık ${x(V.lo)} – ${x(V.hi)}</span></div><div><span class="sm mut">Bugünkü fiyat</span><br><b style="font-size:20px">${x(P)}</b></div><div><span class="sm mut">Güvenlik marjı</span><br><b style="font-size:20px" class="${cls(V.mos)}">${fpct(V.mos)}</b></div></div>
+    <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Yöntem</th><th class="n">Değer</th><th class="n">Bugüne göre</th><th>Varsayım</th></tr></thead><tbody>${V.M.slice().sort((p, q) => q.w - p.w).map(m => `<tr><td>${esc(VAL_AD[m.k] || m.k)}${m.w < .7 ? ' <span class="xs mut">(düşük ağırlık)</span>' : ''}</td><td class="n"><b>${x(m.v)}</b></td><td class="n ${cls(m.v / P - 1)}">${fpct(m.v / P - 1)}</td><td class="xs">${esc(asum(m))}</td></tr>`).join('')}</tbody></table></div>`}
+    ${H && (H.pe || H.pb || H.ev) ? `<h3 style="margin-top:18px">Kendi geçmişine göre (son ${H.pe?.from ? Math.round(dayDiff(H.pe.from, today()) / 365) || 1 : 5} yıl)</h3><div class="scroll"><table><thead><tr><th>Çarpan</th><th class="n">Bugün</th><th class="n">Medyan</th><th>Aralık <span class="hap" tabindex="0" title="Gri: en düşük–en yüksek; mavi bant: orta %50; mavi çizgi: medyan; siyah nokta: bugün">?</span></th><th class="n">Yüzdelik <span class="hap" tabindex="0" title="Geçmiş günlerin yüzde kaçında çarpan bugünkünden düşüktü. %20 altı tarihsel olarak ucuz, %80 üstü pahalı bölge.">?</span></th></tr></thead><tbody>${mrow('F/K', H.pe, fx1)}${mrow('PD/DD', H.pb, fx2)}${V.bank ? '' : mrow('FD/FAVÖK', H.ev, fx1)}</tbody></table></div>
+      ${H.ser.pe.length > 30 ? `<div style="margin-top:10px">${multiLine([{ n: 'F/K', c: 'var(--ink)', pts: H.ser.pe }, { n: 'medyan', c: 'var(--blue)', dash: 1, pts: [[H.ser.pe[0][0], H.pe.med], [H.ser.pe[H.ser.pe.length - 1][0], H.pe.med]] }], { h: 170, label: 'F/K geçmişi' })}</div>` : ''}` : ''}
+    ${core}${bankH}
+    <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:14px"><div><label for="valR">Reel iskonto oranı %</label><input id="valR" data-val="r" inputmode="decimal" style="width:90px" value="${esc(String(o.r ?? 10))}"></div><div><label for="valG">Uzun vade reel büyüme %</label><input id="valG" data-val="g" inputmode="decimal" style="width:90px" value="${esc(String(o.g ?? 2))}"></div><span class="xs mut" style="max-width:520px">Tarihsel çarpanlar bugünkü pay adedi ve bölünmeye göre düzeltilmiş fiyatlarla hesaplanır; 2023 sonrası enflasyon muhasebesi geçmiş yıllarla karşılaştırmayı bozabilir. Kurallara dayalı tahmindir, yatırım tavsiyesi değildir.</span></div></div>`;
+}
+document.addEventListener('change', async e => { const i = e.target.closest('[data-val]'); if (!i) return; const v = C.num(i.value); if (!(v >= 0 && v < 50)) return; S.settings.val = { ...(S.settings.val || {}), [i.dataset.val]: v }; await putSettings(); render(); });
 
 /* ================= Türkiye makro paneli ================= */
 const ymAdd = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
@@ -1213,6 +1246,7 @@ function scoreAsset(a, P, w) {
   if (s?.ch?.pend) con.push('sinyal değişimi onay bekliyor');
   if (a.type === 'hisse') {
     const k = karne(a); sc += Math.min(4, k.good.length) * 5 - Math.min(4, k.bad.length) * 6;
+    const V = valOf(a); if (V && V.mos != null && !V.few) { if (V.mos > .2) { sc += 10; pro.push(`fiyat adil değerin %${fmt(V.mos / (1 + V.mos) * 100, 0)} altında`); } else if (V.mos < -.15) { sc -= 10; con.push(`fiyat adil değerin %${fmt(-V.mos / (1 + V.mos) * 100, 0)} üstünde`); } }
     k.good.slice(0, 2).forEach(x => pro.push(strip(x).replace(/\.$/, ''))); k.bad.slice(0, 2).forEach(x => con.push(strip(x).replace(/\.$/, '')));
   } else if (a.type === 'fon') {
     const f = fundMetric(a.sym);

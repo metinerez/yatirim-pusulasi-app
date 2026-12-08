@@ -334,6 +334,68 @@ const C = (() => {
       fxp: cur.fxp ?? null, fxpEq: dv(cur.fxp, cur.eq), capexRev: dv(T('capex') != null ? Math.abs(T('capex')) : null, rev)
     };
   }
+  /* ---------- Değerleme: çekirdek kâr, tarihsel çarpanlar, adil değer, banka oranları ---------- */
+  const isBankFin = s => !!(s.length && s[s.length - 1].nii != null);
+  // Çekirdek kâr: vergi öncesi kârdan diğer faaliyet, yatırım faaliyeti ve vergi öncesi diğer kalemler çıkarılır, %25 vergiyle normalleştirilir
+  function coreProfit(asset) {
+    const s = finSorted(asset.fin); if (!s.length || isBankFin(s)) return null;
+    const T = k => ttm(s, k)?.v ?? null, ni = T('ni'), nl = T('nl'), pbt = T('pbt');
+    if (ni == null || pbt == null) return null;
+    const oth = T('oth') || 0, invA = T('invA') || 0, oth2 = T('oth2') || 0, dtax = T('dtax'), tax = T('tax');
+    const share = nl && nl > 0 && ni / nl > 0 && ni / nl <= 1.05 ? ni / nl : 1;
+    const one = oth + invA + oth2, corePbt = pbt - one, coreNi = corePbt * .75 * share;
+    return { ni, coreNi, pbt, corePbt, one, oth, invA, oth2, dtax, tax, share, how: ttm(s, 'ni')?.how, oneShare: pbt ? one / Math.abs(pbt) : null };
+  }
+  const qtile = (a, q) => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y), p = (s.length - 1) * q, i = Math.floor(p); return s[i] + (s[Math.min(i + 1, s.length - 1)] - s[i]) * (p - i); };
+  function histMultiples(asset) {
+    const s = finSorted(asset.fin), px = asset.px || [], N = asset.shares; if (s.length < 5 || px.length < 120 || !N) return null;
+    const bank = isBankFin(s);
+    const per = s.map((f, i) => {
+      const sub = s.slice(0, i + 1), tn = ttm(sub, 'ni'), te = ttm(sub, 'ebitda'), end = new Date(Date.UTC(f.y, f.m, 0));
+      return { avail: new Date(end.getTime() + (f.m === 12 ? 100 : 72) * 864e5).toISOString().slice(0, 10), ni: tn && tn.how !== 'yıllıklandırıldı' ? tn.v : null, eb: !bank && te && te.how !== 'yıllıklandırıldı' ? te.v : null, eq: f.eq, nd: f.debt != null ? f.debt - (f.cash || 0) : null };
+    });
+    const pe = [], pb = [], ev = [], from = new Date(Date.now() - 5 * 365.25 * 864e5).toISOString().slice(0, 10);
+    let j = -1;
+    for (let i = 0; i < px.length; i += 3) {
+      const [d, , , , c] = px[i]; if (d < from || !(c > 0)) continue;
+      while (j + 1 < per.length && per[j + 1].avail <= d) j++; if (j < 0) continue;
+      const p = per[j], mc = c * N;
+      if (p.ni > 0) pe.push([d, mc / p.ni]); if (p.eq > 0) pb.push([d, mc / p.eq]); if (p.eb > 0 && p.nd != null) ev.push([d, (mc + p.nd) / p.eb]);
+    }
+    const st = (arr, cur) => { const v = arr.map(x => x[1]).filter(x => isFinite(x) && x > 0 && x < 500); if (v.length < 20) return null; const rank = cur != null ? v.filter(x => x <= cur).length / v.length : null; return { n: v.length, min: Math.min(...v), q1: qtile(v, .25), med: qtile(v, .5), q3: qtile(v, .75), max: Math.max(...v), cur, rank, from: arr[0][0] }; };
+    const r = ratios(asset) || {};
+    return { pe: st(pe, r.pe), pb: st(pb, r.pb), ev: st(ev, r.evEbitda), ser: { pe, pb, ev }, bank };
+  }
+  function bankRatios(asset) {
+    const s = finSorted(asset.fin); if (!isBankFin(s)) return null; const c = s[s.length - 1], T = k => ttm(s, k)?.v ?? null;
+    const py = s.find(f => f.y === c.y - 1 && f.m === c.m), avgTa = py && py.ta ? (c.ta + py.ta) / 2 : c.ta;
+    const nii = T('nii'), opInc = T('opInc'), opex = T('opex'), prov = T('prov'), mon = T('mon'), pbt = T('pbt'), ni = T('ni');
+    const q = (a, b) => a != null && b ? a / b : null;
+    return { nim: q(nii, avgTa), ci: q(opex != null ? Math.abs(opex) : null, opInc), provInc: q(prov != null ? Math.abs(prov) : null, opInc), monShare: q(mon, pbt), roe: q(ni, c.eq), roa: q(ni, avgTa), eqTa: q(c.eq, c.ta), depTa: q(c.dep, c.ta), niiG: yoy(s, 'nii'), feeG: yoy(s, 'fee') };
+  }
+  // Adil değer: birden çok yöntem, ağırlıklı medyan ve aralık. o: { sk: {fk, pddd}, inf, rReal, gReal, target }
+  function fairValue(asset, o = {}) {
+    const r = ratios(asset), P = asset.last, N = asset.shares; if (!r || !P || !N) return null;
+    const s = finSorted(asset.fin), bank = isBankFin(s), H = histMultiples(asset), cp = coreProfit(asset), T = k => ttm(s, k)?.v ?? null;
+    const eps = r.eps, bvps = r.bvps, coreEps = cp && cp.coreNi > 0 ? cp.coreNi / N : null, epsB = coreEps != null && eps > 0 ? Math.min(eps, coreEps) : coreEps ?? eps;
+    const rR = (o.rReal ?? 10) / 100, gR = (o.gReal ?? 2) / 100, inf = o.inf ?? null, M = [];
+    const add = (k, v, w, a) => { if (v != null && isFinite(v) && v > 0 && v < P * 20) M.push({ k, v, w, a }); };
+    if (H && H.pe && epsB > 0) add('pe_hist', H.pe.med * epsB, 1, { m: H.pe.med, e: epsB });
+    if (H && H.pb && bvps > 0) add('pb_hist', H.pb.med * bvps, bank ? 1.5 : 1, { m: H.pb.med, b: bvps });
+    if (!bank && H && H.ev && T('ebitda') > 0 && r.nd != null) add('ev_hist', (H.ev.med * T('ebitda') - r.nd) / N, 1, { m: H.ev.med });
+    if (o.sk && o.sk.fk > 0 && epsB > 0) add('pe_sec', o.sk.fk * epsB, .8, { m: o.sk.fk, e: epsB });
+    if (o.sk && o.sk.pddd > 0 && bvps > 0) add('pb_sec', o.sk.pddd * bvps, bank ? 1 : .6, { m: o.sk.pddd });
+    if (bvps > 0 && epsB != null && inf != null) { const roe = epsB / bvps, roeR = (1 + roe) / (1 + inf) - 1; if (roeR > gR - .2) { const pbj = Math.max(.2, Math.min(8, (roeR - gR) / (rR - gR))); add('pb_just', pbj * bvps, bank ? 1.5 : 1, { roe, roeR, pbj }); } }
+    if (!bank) { const fcf = T('fcf'); if (fcf > 0 && r.nd != null) { const g1 = .04; let pv = 0, f = fcf; for (let t = 1; t <= 5; t++) { f *= 1 + g1; pv += f / (1 + rR) ** t; } const tv = f * (1 + gR) / (rR - gR) / (1 + rR) ** 5; add('dcf', (pv + tv - r.nd) / N, .8, { fcf, g1 }); } }
+    if (!bank && eps > 0 && bvps > 0) add('graham', Math.sqrt(22.5 * epsB * bvps), .4, {});
+    if (o.target > 0) add('analyst', o.target, 1, {});
+    if (M.length < 2) return { M, P, bank, H, cp, few: true };
+    const sorted = M.slice().sort((a, b) => a.v - b.v), W = sorted.reduce((t, m) => t + m.w, 0);
+    const wq = q => { let c = 0; for (const m of sorted) { c += m.w; if (c >= q * W) return m.v; } return sorted[sorted.length - 1].v; };
+    const fv = wq(.5), lo = wq(.25), hi = wq(.75);
+    return { M, P, fv, lo, hi, mos: fv / P - 1, bank, H, cp, epsB, eps, coreEps, bvps };
+  }
+
   /* Piotroski F-skoru (0–9): kârlılık, kaldıraç/likidite ve verimlilikte iyileşme. Bir yıl önceki aynı döneme göre. */
   function piotroski(asset) {
     const s = finSorted(asset.fin); const cur = s[s.length - 1]; if (!cur) return null;
@@ -554,6 +616,6 @@ const C = (() => {
     for (const [hi, r] of T) { if (m <= lo) break; t += (Math.min(m, hi) - lo) * r; lo = hi; }
     return Math.max(0, t);
   }
-  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions };
+  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = C;

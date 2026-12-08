@@ -802,12 +802,15 @@ async function liveMoves(syms) {
 const FINMAP = {
   rev: ['3C'], gp: ['3D'], op: ['3DF'], ni: ['3Z'], ca: ['1A'], inv: ['1AF'], cash: ['1AA'], ta: ['1BL'],
   cl: ['2A'], tl: ['2A', '2B'], debt: ['2AA', '2BA'], eq: ['2O'], _dep: ['4B'], _cap: ['2OA'],
-  cfo: ['4C'], capex: ['4CAI'], fcf: ['4CB'], fxp: ['4BE'], divp: ['4CBB']
+  cfo: ['4C'], capex: ['4CAI'], fcf: ['4CB'], fxp: ['4BE'], divp: ['4CBB'],
+  // çekirdek kâr ayrıştırması: diğer faaliyet, yatırım faaliyeti, finansman, vergi öncesi diğer, ertelenmiş vergi
+  oth: ['3DD', '3DE'], invA: ['3HA', '3HAA'], finn: ['3HB', '3HC'], oth2: ['3HCA'], dtax: ['3IC'], tax: ['3IA'], opex: ['3DA', '3DB', '3DC'], pbt: ['3I'], nl: ['3L']
 };
-const FIN_VER = 2;   // nakit akışı ve döviz pozisyonu kalemleri eklendi → eski kayıtlar bir kez yeniden çekilir
+const FIN_VER = 3;   // 3: çekirdek kâr ve banka kalemleri, 5 yıllık geçmiş → eski kayıtlar bir kez yeniden çekilir
 // Bankalar UFRS şablonuyla raporlar
 const FINMAP_BANK = {
-  rev: ['3A'], ni: ['3Z'], cash: ['1A'], ta: [['1Z', '1BL', '1L']], eq: ['2O'], _cap: ['2OA']   // iç içe dizi: ilk bulunan kod
+  rev: ['3A'], ni: ['3Z'], cash: ['1A'], ta: [['1Z', '1BL', '1L']], eq: ['2O'], _cap: ['2OA'],   // iç içe dizi: ilk bulunan kod
+  nii: ['3C'], fee: ['3CA'], opInc: ['3CE'], prov: ['3CF'], opex: ['3CG'], mon: ['3CK'], pbt: ['3CL'], dep: ['2A']
 };
 function lastQuarters(n, now = new Date()) {
   // KAP takvimi: çeyrek bitiminden ~45-70 gün sonra açıklanır; en yeni olası dönemden geriye
@@ -917,7 +920,7 @@ async function refreshAll(data, progress, only) {
       if (want || !(a.fin && a.fin.length) || age > 7 * 864e5 || (a.mkt !== 'US' && a.finVer !== FIN_VER)) {
         try {
           progress && progress(`${a.sym} mali tablolar`);
-          const f = a.mkt === 'US' ? await foreignFin(a.src || a.sym, patch.fx || a.fx, patch.cur || a.cur) : await financials(a.src ? a.src.replace(/\.IS$/, '') : a.sym, a.fin && a.fin.length >= 8 && a.finVer === FIN_VER ? 4 : 12);
+          const f = a.mkt === 'US' ? await foreignFin(a.src || a.sym, patch.fx || a.fx, patch.cur || a.cur) : await financials(a.src ? a.src.replace(/\.IS$/, '') : a.sym, a.fin && a.fin.length >= 16 && a.finVer === FIN_VER ? 4 : 20);
           patch.finAt = new Date().toISOString();
           if (f.fin.length) { patch.noFin = false; patch.finVer = FIN_VER; patch.fin = mergeFin(a.fin, f.fin); if (f.shares && !a.sharesMan) patch.shares = f.shares; updated.push(`${a.sym} mali`); }
           else { patch.noFin = true; if (!a.noFin) errors.push(`${a.sym}: mali tablo bulunamadı (şirket değilse ya da yeni listelendiyse normal)`); }
