@@ -644,6 +644,9 @@ async function trMacro() {
   if (L.length < 5) throw new Error('TCMB faiz tablosu okunamadı'); out.ppk = L;
   out.px = {};
   for (const s of ['XU100.IS', 'XBANK.IS', 'XUSIN.IS', 'TUR']) { try { out.px[s] = (await yahoo(s, '5y')).map(x => [x[0], x[4]]); } catch (e) { } }
+  // stres senaryoları için 10 yıllık etken serileri
+  out.stress = {};
+  for (const s of ['XU100.IS', 'USDTRY=X', 'GC=F', '^GSPC', 'BTC-USD']) { try { out.stress[s] = (await yahoo(s, '10y')).map(x => [x[0], x[4]]); } catch (e) { } }
   return out;
 }
 async function tcmbSurvey() {

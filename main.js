@@ -124,6 +124,7 @@ async function refresh(why, only) {
     if (res.macro.pka) mm.pka = { ...res.macro.pka, at: new Date().toISOString() };
     if (res.macro.tufeY) mm.tufeY = res.macro.tufeY;
     if (res.macro.ppk) { mm.ppk = res.macro.ppk; mm.mpx = res.macro.px; mm.mAt = new Date().toISOString(); }
+    if (res.macro.stress && Object.keys(res.macro.stress).length) mm.stress = res.macro.stress;
     data.macro = { main: mm };
     // TÜFE tablosunu otomatik tamamla (elle girilen aylar korunur)
     const st = data.settings = data.settings || {}; const cur = (st.cpi && st.cpi.m) || {};
@@ -156,6 +157,17 @@ ipcMain.handle('detail', async (e, index) => {
   index = parseInt(index, 10); if (!(index > 0)) throw new Error('geçersiz bildirim');
   if (detCache.has(index)) return detCache.get(index);
   const d = await sources.kapDetail(index); detCache.set(index, d); return d;
+});
+// Toplu sinyal testi için BIST fiyatları (5 yıl günlük; diskte 24 saat önbellek)
+ipcMain.handle('bulk-prices', async (e, syms) => {
+  if (!Array.isArray(syms) || syms.length > 150 || !syms.every(x => typeof x === 'string' && /^[A-Z0-9]{3,6}$/.test(x))) return null;
+  const f = path.join(app.getPath('userData'), 'toplu-fiyat.json'); let cache = {};
+  try { cache = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (err) { }
+  const fresh = s => cache[s] && Date.now() - cache[s].t < 24 * 3600e3, todo = syms.filter(s => !fresh(s));
+  let k = 0; const worker = async () => { while (k < todo.length) { const s = todo[k++]; try { const r = await sources.yahoo(s + '.IS', '5y'); cache[s] = { t: Date.now(), px: r.map(x => [x[0], x[1], x[2], x[3], x[4], x[5]]) }; } catch (err) { } } };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  try { fs.writeFileSync(f, JSON.stringify(cache)); } catch (err) { }
+  const out = {}; for (const s of syms) if (cache[s]) out[s] = cache[s].px; return out;
 });
 // TCMB EVDS anahtarı: yalnızca bu bilgisayarda, işletim sisteminin şifreli deposuyla (yedeğe ve telefona gitmez)
 const EVDS_F = () => path.join(app.getPath('userData'), 'evds.key');
@@ -379,6 +391,14 @@ async function selftest() {
     await win.webContents.executeJavaScript("scrollTo(0,0); location.hash='makro'"); await wait(2500); await shot('52-makro');
     await win.webContents.executeJavaScript("document.querySelector('#mkPanel .grid.g2')?.scrollIntoView()"); await wait(500); await shot('53-makro-grafik');
     result.makro = await win.webContents.executeJavaScript("document.querySelector('#mkPanel')?.innerText.slice(0,2000)||null");
+    await win.webContents.executeJavaScript("scrollTo(0,0); window.pusulaGo('THYAO')"); await wait(2000);
+    await win.webContents.executeJavaScript("[...document.querySelectorAll('#aBody h3')].find(h=>h.textContent.startsWith('Al/sat'))?.scrollIntoView()"); await wait(500); await shot('55-sinyal-testi');
+    result.sinyalTesti = await win.webContents.executeJavaScript("[...document.querySelectorAll('#aBody h3')].find(h=>h.textContent.startsWith('Al/sat'))?.closest('.card')?.innerText.slice(0,1400)||null");
+    await win.webContents.executeJavaScript("scrollTo(0,0); location.hash='sintest'"); await wait(1500); await win.webContents.executeJavaScript("document.querySelector('[data-bulk]')?.click()");
+    for (let k = 0; k < 60; k++) { await wait(3000); const done = await win.webContents.executeJavaScript("!!document.querySelector('#btBulk table')"); if (done) break; }
+    await shot('56-toplu-test'); result.topluTest = await win.webContents.executeJavaScript("document.querySelector('#btBulk')?.innerText.slice(0,1500)||null");
+    await win.webContents.executeJavaScript("scrollTo(0,0); location.hash='plan'"); await wait(2000); await win.webContents.executeJavaScript("document.querySelector('#riskPro')?.closest('.card')?.scrollIntoView()"); await wait(500); await shot('57-portfoy-riski');
+    result.portfoyRiski = await win.webContents.executeJavaScript("document.querySelector('#riskPro')?.innerText.slice(0,2000)||null");
     for (const sym of ['THYAO', 'AKBNK']) {
       await win.webContents.executeJavaScript(`scrollTo(0,0); window.pusulaGo('${sym}')`); await wait(2500);
       await win.webContents.executeJavaScript("[...document.querySelectorAll('#aBody h3')].find(h=>h.textContent.startsWith('Değerleme'))?.scrollIntoView()"); await wait(600); await shot('54-degerleme-' + sym);

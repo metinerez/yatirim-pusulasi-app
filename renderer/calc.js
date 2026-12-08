@@ -223,7 +223,7 @@ const C = (() => {
   /* ---------- Sinyal geçmişi ve geriye dönük test ----------
      Her gün için teknik skoru (destek/direnç hariç dört bileşen, 100'e ölçekli) yeniden hesaplar.
      Kural: skor +20'yi geçince AL (ertesi gün kapanışından girer), −20'nin altına inince SAT. */
-  function sigHistory(px, ser) {
+  function sigHistory(px, ser, inT = 20, outT = -20) {
     if (!px || px.length < 60) return null;
     const c = px.map(r => r[4]), n = c.length, { s20, s50, s200, R, M, B } = ser, sc = new Array(n).fill(null);
     for (let i = 26; i < n; i++) {
@@ -239,8 +239,8 @@ const C = (() => {
     const ev = []; let hold = false;
     for (let i = 27; i < n; i++) {
       if (sc[i] == null) continue;
-      if (!hold && sc[i] >= 20 && (sc[i - 1] == null || sc[i - 1] < 20)) { ev.push({ i, k: 'AL', s: sc[i] }); hold = true; }
-      else if (hold && sc[i] <= -20) { ev.push({ i, k: 'SAT', s: sc[i] }); hold = false; }
+      if (!hold && sc[i] >= inT && (sc[i - 1] == null || sc[i - 1] < inT)) { ev.push({ i, k: 'AL', s: sc[i] }); hold = true; }
+      else if (hold && sc[i] <= outT) { ev.push({ i, k: 'SAT', s: sc[i] }); hold = false; }
     }
     return { sc, ev };
   }
@@ -334,6 +334,65 @@ const C = (() => {
       fxp: cur.fxp ?? null, fxpEq: dv(cur.fxp, cur.eq), capexRev: dv(T('capex') != null ? Math.abs(T('capex')) : null, rev)
     };
   }
+  /* ---------- Profesyonel sinyal testi: maliyet, risk ölçütleri, haftalık filtre, kayan pencere ---------- */
+  // Belirli eşiklerle işlemleri üret (skor serisi hazır): girişte >= inT, çıkışta <= outT; trend filtresi: fiyat 150 gün ortalamasının üstündeyse giriş
+  function runRule(px, sc, inT, outT, st, en, flt) {
+    const c = px.map(r => r[4]), n = en ?? c.length; let hold = false; const ev = [];
+    for (let i = Math.max(st, 1); i < n - 1; i++) {
+      const v = sc[i]; if (v == null) continue;
+      if (!hold && v >= inT && (!flt || flt[i])) { ev.push([i + 1, 1]); hold = true; }
+      else if (hold && v <= outT) { ev.push([i + 1, 0]); hold = false; }
+    }
+    return ev;
+  }
+  function perf(px, ev, st, en, cost) {
+    const c = px.map(r => r[4]), n = en ?? c.length, rets = [], trades = []; let pos = 0, k = 0, open = null;
+    for (let i = st + 1; i < n; i++) {
+      let r = pos ? c[i] / c[i - 1] - 1 : 0;
+      while (k < ev.length && ev[k][0] === i) { const [, to] = ev[k++]; if (to && !pos) { pos = 1; r -= cost; open = { i, p: c[i] }; } else if (!to && pos) { pos = 0; r -= cost; trades.push(c[i] / open.p - 1 - 2 * cost); open = null; } }
+      rets.push(r);
+    }
+    if (open) trades.push(c[n - 1] / open.p - 1 - cost);
+    return { ...riskStats(rets), trades, exp: null };
+  }
+  function riskStats(rets) {
+    const n = rets.length; if (n < 20) return { n };
+    let eq = 1, pk = 1, mdd = 0; for (const r of rets) { eq *= 1 + r; pk = Math.max(pk, eq); mdd = Math.min(mdd, eq / pk - 1); }
+    const yrs = n / 252, cagr = eq ** (1 / yrs) - 1, mu = rets.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(rets.reduce((a, b) => a + (b - mu) ** 2, 0) / (n - 1));
+    const dn = Math.sqrt(rets.reduce((a, b) => a + Math.min(0, b) ** 2, 0) / n), vol = sd * Math.sqrt(252);
+    return { n, tot: eq - 1, cagr, vol, sharpe: sd ? mu / sd * Math.sqrt(252) : null, sortino: dn ? mu / dn * Math.sqrt(252) : null, mdd, calmar: mdd < 0 ? cagr / -mdd : null, exposure: rets.filter(r => r !== 0).length / n };
+  }
+  function tradeStats(tr) {
+    if (!tr.length) return { n: 0 }; const w = tr.filter(x => x > 0), l = tr.filter(x => x <= 0), sw = w.reduce((a, b) => a + b, 0), sl = -l.reduce((a, b) => a + b, 0);
+    const hit = w.length / tr.length, se = Math.sqrt(hit * (1 - hit) / tr.length);
+    return { n: tr.length, hit, hitLo: Math.max(0, hit - 1.96 * se), hitHi: Math.min(1, hit + 1.96 * se), avgW: w.length ? sw / w.length : null, avgL: l.length ? -sl / l.length : null, pf: sl ? sw / sl : null };
+  }
+  const BT_GRID = [[10, -10], [20, -20], [30, -20], [20, -30], [30, -30], [40, -20], [10, -30]];
+  // Tam değerlendirme: verilen eşiklerle, maliyet ve isteğe bağlı trend filtresiyle; kayan pencereyle eşik seçimi (12 ay eğit, 6 ay sına)
+  function proTest(px, ser, o = {}) {
+    const h = sigHistory(px, ser); if (!h) return null;
+    const c = px.map(r => r[4]), n = c.length, cost = (o.cost ?? .25) / 100, st = Math.max(30, o.from || 0), sma150 = sma(c, 150), flt = o.flt ? c.map((v, i) => sma150[i] != null && v > sma150[i]) : null;
+    const inT = o.inT ?? 20, outT = o.outT ?? -20;
+    const ev = runRule(px, h.sc, inT, outT, st, n, flt), S1 = perf(px, ev, st, n, cost), bhR = []; for (let i = st + 1; i < n; i++) bhR.push(c[i] / c[i - 1] - 1);
+    const B = riskStats(bhR); bhR.length && (B.tot = c[n - 1] / c[st] - 1 - cost);
+    // kayan pencere
+    let wf = null; const tr = 252, te = 126;
+    if (n - st > tr + te + 20) {
+      const oos = [], picks = []; let i0 = st;
+      while (i0 + tr + 20 < n) {
+        const tEnd = i0 + tr, oEnd = Math.min(n, tEnd + te); let best = null;
+        for (const [a, b] of BT_GRID) { const p = perf(px, runRule(px, h.sc, a, b, i0, tEnd, flt), i0, tEnd, cost); const sc = p.sharpe ?? -9; if (!best || sc > best.sc) best = { a, b, sc }; }
+        const p = perf(px, runRule(px, h.sc, best.a, best.b, tEnd, oEnd, flt), tEnd, oEnd, cost);
+        // OOS günlük getirileri yeniden üret
+        const evO = runRule(px, h.sc, best.a, best.b, tEnd, oEnd, flt); let pos = 0, k = 0; for (let i = tEnd + 1; i < oEnd; i++) { let r = pos ? c[i] / c[i - 1] - 1 : 0; while (k < evO.length && evO[k][0] === i) { const to = evO[k++][1]; if (to && !pos) { pos = 1; r -= cost; } else if (!to && pos) { pos = 0; r -= cost; } } oos.push(r); }
+        picks.push({ d: px[tEnd][0], a: best.a, b: best.b, oos: p.tot }); i0 += te;
+      }
+      const bh = []; const s0 = st + tr; for (let i = s0 + 1; i < s0 + 1 + oos.length && i < n; i++) bh.push(c[i] / c[i - 1] - 1);
+      wf = { S: riskStats(oos), B: riskStats(bh), picks, from: px[st + tr][0] };
+    }
+    return { S: S1, B, T: tradeStats(S1.trades), wf, inT, outT, cost, flt: !!o.flt, h };
+  }
+
   /* ---------- Değerleme: çekirdek kâr, tarihsel çarpanlar, adil değer, banka oranları ---------- */
   const isBankFin = s => !!(s.length && s[s.length - 1].nii != null);
   // Çekirdek kâr: vergi öncesi kârdan diğer faaliyet, yatırım faaliyeti ve vergi öncesi diğer kalemler çıkarılır, %25 vergiyle normalleştirilir
@@ -616,6 +675,6 @@ const C = (() => {
     for (const [hi, r] of T) { if (m <= lo) break; t += (Math.min(m, hi) - lo) * r; lo = hi; }
     return Math.max(0, t);
   }
-  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions };
+  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, proTest, riskStats, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = C;
