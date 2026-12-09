@@ -553,7 +553,16 @@ const C = (() => {
   function latestHold(a) { const h = a && a.hold; return h && h.length ? h[h.length - 1] : null; }
   const DIRECT_CAT = { hisse: 'Hisse · Türkiye', emtia: 'Altın / kıymetli maden', coin: 'Kripto', fon: 'Fon (içerik girilmemiş)' };
   /* pos: [{sym, value}] açık pozisyonlar; assets: {sym: asset} */
-  function lookThrough(pos, assets) {
+  // Fon / ETF kalemini türüne göre sınıflandır (açılamayan iç fonlar için): ad ve TEFAS türünden
+  const YSEC = { technology: 'Technology', realestate: 'Real Estate', consumer_cyclical: 'Consumer Cyclical', basic_materials: 'Basic Materials', consumer_defensive: 'Consumer Defensive', financial_services: 'Financial Services', healthcare: 'Healthcare', utilities: 'Utilities', communication_services: 'Communication Services', energy: 'Energy', industrials: 'Industrials' };
+  function fundCat(it, cat) {
+    const c = String(it.code || it.tk || '').toUpperCase(), info = cat && cat[c], s = norm((it.name || '') + ' ' + (info ? info.ad + ' ' + info.tur : '') + ' ' + (it.t || ''));
+    if (/gumus|silver|slv|altin|gold|kiymetlimaden|maden/.test(s)) return 'Altın / kıymetli maden';
+    if (/parapiyasa|kisavadeli|likit|moneymarket/.test(s)) return 'Nakit / para piyasası';
+    if (/borclanma|kirasertifika|tahvil|bono|eurobond|sukuk|bond|treasury/.test(s)) return 'Borçlanma araçları';
+    return null;
+  }
+  function lookThrough(pos, assets, ext) {
     const R = new Map(); let total = 0, covered = 0;
     const syms = new Set(Object.keys(assets).map(s => s.toUpperCase()));
     const canon = it => {   // TRATHYAO91M5 → THYAO (doğrudan pozisyonla birleşsin)
@@ -568,12 +577,37 @@ const C = (() => {
       if (direct) r.direct += val; else { r.indirect += val; r.via[via] = (r.via[via] || 0) + val; }
       R.set(key, r);
     };
+    // Fon sepeti: iç Türk fonunu kendi raporuyla, yabancı ETF'yi en büyük pozisyonları ve sektör ağırlıklarıyla aç
+    const setSec = (key, sec, ind) => { const r = R.get(key); if (r && !r.sec) { r.sec = sec; r.ind = ind; } };
+    const expand = (it, ct, v, via, depth) => {
+      const c = String(it.code || '').toUpperCase(), sub = ext.sub && ext.sub[c];
+      if (/^[A-Z0-9]{3}$/.test(c) && sub && sub.items && sub.items.length && depth <= 2) {
+        let s2 = 0; for (const j of sub.items) { s2 += j.w; const cj = catOf(j); if (expand(j, cj, v * j.w, via, depth + 1)) continue; add(canon(j), j.name || j.code, (cj === 'Fon / BYF' && fundCat(j, ext.cat)) || cj, ccOf(j), v * j.w, via, false); }
+        if (s2 < .995) add('DIGER', 'Açıklanmayan / diğer', 'Diğer', null, v * (1 - s2), via, false); return true;
+      }
+      const tk = it.tk && String(it.tk).toUpperCase(), e = tk && ext.etf && ext.etf[tk];
+      if (e && !e.miss && ((e.top && e.top.length) || (e.sec && e.sec.length))) {
+        const nm = norm((it.name || '') + ' ' + tk), semi = /semicond|memory|dram|smh|soxx|chip/.test(nm), bd = e.bd || 0, cs = e.cash || 0, st = e.st != null ? e.st : Math.max(0, 1 - bd - cs);
+        let used = 0; for (const x of e.top || []) { const k = String(x.s).toUpperCase(); add(k, x.n || x.s, 'Hisse · yurt dışı', /\.(AS|DE|PA|L|MI|SW|MC|T|HK|KS|TW)$/.test(k) ? null : 'US', v * x.w, via, false); used += x.w; }
+        const rest = Math.max(0, st - used), secT = (e.sec || []).reduce((a, b) => a + b[1], 0);
+        if (rest > .001) { if (secT > 0) for (const [k, w] of e.sec) { const nm2 = YSEC[k] || k; add('ETFSEC:' + nm2 + (semi && k === 'technology' ? ':semi' : ''), `${nm2} (ETF'lerin diğer şirketleri)`, 'Hisse · yurt dışı', 'US', v * rest * w / secT, via, false); setSec('ETFSEC:' + nm2 + (semi && k === 'technology' ? ':semi' : ''), nm2, semi && k === 'technology' ? 'Semiconductors' : ''); } else add('ETF:' + tk, tk + ' (diğer)', 'Hisse · yurt dışı', 'US', v * rest, via, false); }
+        if (bd > .001) add('ETFBOND', 'ETF içindeki tahviller', 'Borçlanma araçları', null, v * bd, via, false);
+        if (cs > .001 || st + bd + cs < .999) add('ETFCASH', 'ETF içindeki nakit / diğer', 'Nakit / para piyasası', null, v * Math.max(cs, 1 - st - bd), via, false);
+        return true;
+      }
+      return false;
+    };
     for (const p of pos) {
       if (!(p.value > 0)) continue; total += p.value;
       const a = assets[p.sym] || {}, h = a.type === 'fon' ? latestHold(a) : null;
       if (h && h.items.length) {
         covered += p.value; let sw = 0;
-        for (const it of h.items) { sw += it.w; add(canon(it), it.name || it.code, catOf(it), ccOf(it), p.value * it.w, p.sym, false); }
+        for (const it of h.items) {
+          sw += it.w; const v = p.value * it.w, ct = catOf(it);
+          if (ext && expand(it, ct, v, p.sym, 1)) continue;
+          const fc = ext && ct === 'Fon / BYF' ? fundCat(it, ext.cat) : null;
+          add(canon(it), it.name || it.code, fc || ct, ccOf(it), v, p.sym, false);
+        }
         if (sw < .995) add('DIGER', 'Açıklanmayan / diğer', 'Diğer', null, p.value * (1 - sw), p.sym, false);
       } else {
         add(String(p.sym).toUpperCase(), a.name || p.sym, a.type === 'hisse' && a.mkt === 'US' ? 'Hisse · yurt dışı' : (DIRECT_CAT[a.type] || 'Diğer'), a.type === 'hisse' ? (a.mkt === 'US' ? (/\.(AS|DE|PA|L|MI|SW|MC|BR|ST|CO|HE|OL)$/.test(p.sym) ? 'EU' : 'US') : 'TR') : null, p.value, null, true);

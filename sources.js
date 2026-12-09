@@ -16,7 +16,7 @@ const trDate = d => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYea
 const sid = s => String(s).toUpperCase().replace(/[^A-Z0-9_~:@+-]/g, '-').slice(0, 120) || 'X';
 
 /* ---------- Veri sağlığı: her isteği kaynağa göre say (başarılı/başarısız, son hata) ---------- */
-const SRC_AD = [[/^news\.google\.com$/, 'Google Haberler'], [/^www\.google\.com$/, 'Logo (site simgeleri)'], [/(^|\.)yahoo\.com$/, 'Yahoo Finance'], [/tefas\.gov\.tr$/, 'TEFAS'], [/isyatirim\.com\.tr$/, 'İş Yatırım'], [/kap\.org\.tr$/, 'KAP'], [/^evds\d\.tcmb\.gov\.tr$/, 'TCMB EVDS'], [/tcmb\.gov\.tr$/, 'TCMB'], [/cftc\.gov$/, 'CFTC'], [/coingecko\.com$/, 'CoinGecko'], [/okx\.com$/, 'OKX'], [/alternative\.me$/, 'Korku-açgözlülük endeksi'], [/sec\.gov$/, 'SEC'], [/github\.com$/, 'GitHub (güncelleme)']];
+const SRC_AD = [[/(^|\.)hedeffiyat\.com\.tr$/, 'Hedef Fiyat (aracı kurum hedefleri)'], [/^news\.google\.com$/, 'Google Haberler'], [/^www\.google\.com$/, 'Logo (site simgeleri)'], [/(^|\.)yahoo\.com$/, 'Yahoo Finance'], [/tefas\.gov\.tr$/, 'TEFAS'], [/isyatirim\.com\.tr$/, 'İş Yatırım'], [/kap\.org\.tr$/, 'KAP'], [/^evds\d\.tcmb\.gov\.tr$/, 'TCMB EVDS'], [/tcmb\.gov\.tr$/, 'TCMB'], [/cftc\.gov$/, 'CFTC'], [/coingecko\.com$/, 'CoinGecko'], [/okx\.com$/, 'OKX'], [/alternative\.me$/, 'Korku-açgözlülük endeksi'], [/sec\.gov$/, 'SEC'], [/github\.com$/, 'GitHub (güncelleme)']];
 let HEALTH = {};
 const srcOf = u => { try { const h = new URL(u).hostname; const m = SRC_AD.find(([re]) => re.test(h)); return m ? m[1] : h; } catch (e) { return 'diğer'; } };
 function hMark(u, ok, err) {
@@ -588,6 +588,56 @@ async function yahooInsights(sym) {
     cur: (d.summaryDetail && d.summaryDetail.currency) || null
   };
 }
+// Aracı kurum hedefleri — BIST: hedeffiyat.com.tr (robots.txt erişime açık; kurum, hedef, tavsiye, tarih), ABD: Yahoo not/hedef değişiklik geçmişi
+const HF_UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36' };
+let hfMap = null, hfAt = 0;
+const TR_AY = { ocak: 1, şubat: 2, mart: 3, nisan: 4, mayıs: 5, haziran: 6, temmuz: 7, ağustos: 8, eylül: 9, ekim: 10, kasım: 11, aralık: 12 };
+async function hfSlug(sym) {
+  if (!hfMap || Date.now() - hfAt > 7 * 864e5) {
+    const h = (await getBuf('https://www.hedeffiyat.com.tr/', { headers: HF_UA })).toString('utf8'), m = {};
+    for (const x of h.matchAll(/(\/senet\/([a-z0-9]+)-[^"'\s]*?-\d+)["']/g)) m[x[2].toUpperCase()] = x[1];
+    if (Object.keys(m).length > 50) { hfMap = m; hfAt = Date.now(); } else if (!hfMap) throw new Error('hedeffiyat listesi okunamadı');
+  }
+  return hfMap[String(sym).toUpperCase()] || null;
+}
+const recNorm = t => { const x = String(t || '').toLocaleLowerCase('tr-TR'); if (/güçlü al|strong buy/.test(x)) return 2; if (/endeks üstü|outperform|overweight|\bal\b|^al|buy|accumulate|biriktir|add/.test(x)) return 1; if (/endeks altı|underperform|underweight|\bsat\b|^sat|sell|reduce|azalt/.test(x)) return -1; if (/nötr|tut|hold|neutral|market perform|equal|endekse paralel|sector perform|in-line|peer perform/.test(x)) return 0; return null; };
+async function brokerTargets(a) {
+  if (a.mkt === 'US') {
+    await yahooSession();
+    const j = await getJSON(`https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(a.src || a.sym)}?modules=upgradeDowngradeHistory&crumb=${encodeURIComponent(yCrumb)}`, { headers: { 'User-Agent': 'Mozilla/5.0', Cookie: yCk } });
+    const H = (((j && j.quoteSummary && j.quoteSummary.result && j.quoteSummary.result[0]) || {}).upgradeDowngradeHistory || {}).history || [];
+    const lim = Date.now() / 1000 - 200 * 86400;
+    const list = H.filter(h => h.epochGradeDate > lim).slice(0, 80).map(h => ({ k: h.firm, h: h.currentPriceTarget || null, ph: h.priorPriceTarget || null, r: h.toGrade || '', pr: h.fromGrade || '', act: h.action, d: new Date(h.epochGradeDate * 1000).toISOString().slice(0, 10), rn: recNorm(h.toGrade) }));
+    return list.length ? { src: 'Yahoo Finance', cur: null, list } : null;
+  }
+  const slug = await hfSlug(a.src ? a.src.replace(/\.IS$/, '') : a.sym); if (!slug) return null;
+  const html = (await getBuf('https://www.hedeffiyat.com.tr' + slug, { headers: HF_UA })).toString('utf8');
+  const i0 = html.indexOf('id="pills-tahminler"'); if (i0 < 0) return null;
+  const i1 = html.indexOf('id="pills-raporlar"', i0), seg = html.slice(i0, i1 > 0 ? i1 : i0 + 600000), list = [];
+  for (const c of seg.split(/<div id="Tahmin\d+"/).slice(1)) {
+    const k = (c.match(/class="kurumLogo"[^>]*>|title="([^"]+)" class="kurumLogo"/) || [])[1] || (c.match(/<a href="\/kurum\/[^"]*" title="([^"]+)"/) || [])[1];
+    const hv = (c.match(/class="hedeffiyat badge[^"]*"[^>]*>\s*<span>([\d.,]+)/) || [])[1];
+    const am = c.match(/<a\s+href="\/hedef-fiyat\/[^"]*"\s+title="([^"]*)"[^>]*>\s*([^<]*?)\s*<\/a>/) || [], tt = ent(am[1] || ''), rr = ent(am[2] || '').trim();
+    const dm = (c.match(/senettarih[^>]*>\s*[^,<]*,\s*(\d{1,2})\s+([^\s<]+)\s+(\d{4})/) || []);
+    if (!k || !hv) continue;
+    const mo = TR_AY[String(dm[2] || '').toLocaleLowerCase('tr-TR')], d = mo ? `${dm[3]}-${String(mo).padStart(2, '0')}-${String(dm[1]).padStart(2, '0')}` : null;
+    const pm = tt.match(/hedef fiyat[ıi]n[ıi]\s+([\d.,]+)\s*TL'?(?:den|dan|ten|tan)\s+([\d.,]+)/i);
+    list.push({ k: ent(k), h: parseFloat(hv.replace(/,/g, '')), ph: pm ? trNum(pm[1]) : null, r: rr.replace(/Get\.$/, 'Getiri'), txt: tt, d, rn: recNorm(rr) });
+    if (list.length >= 60) break;
+  }
+  return list.length ? { src: 'hedeffiyat.com.tr', url: 'https://www.hedeffiyat.com.tr' + slug, cur: 'TRY', list } : null;
+}
+// Yabancı borsa yatırım fonu (ETF) içeriği: en büyük pozisyonlar + sektör ağırlıkları (Yahoo topHoldings)
+async function etfHoldings(tk) {
+  await yahooSession();
+  const j = await getJSON(`https://query2.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(tk)}?modules=topHoldings&crumb=${encodeURIComponent(yCrumb)}`, { headers: { 'User-Agent': 'Mozilla/5.0', Cookie: yCk } });
+  const t = ((j && j.quoteSummary && j.quoteSummary.result && j.quoteSummary.result[0]) || {}).topHoldings; if (!t) return null;
+  const v = x => x && typeof x === 'object' ? (x.raw ?? null) : (x ?? null);
+  const top = (t.holdings || []).map(h => ({ s: h.symbol, n: h.holdingName, w: v(h.holdingPercent) })).filter(h => h.s && h.w > 0);
+  const sec = (t.sectorWeightings || []).map(o => { const [k, x] = Object.entries(o)[0] || []; return [k, v(x)]; }).filter(x => x[0] && x[1] > 0);
+  if (!top.length && !sec.length) return null;
+  return { top, sec, st: v(t.stockPosition), bd: v(t.bondPosition), cash: v(t.cashPosition), at: new Date().toISOString() };
+}
 // İş Yatırım şirket kartı: kurumun kendi önerisi, hedef fiyatı, yatırım teması, gelecek yıl tahminleri ve temettü geçmişi
 async function isyCard(sym) {
   const html = (await getBuf(`https://www.isyatirim.com.tr/tr-tr/analiz/hisse/Sayfalar/sirket-karti.aspx?hisse=${encodeURIComponent(sym)}`, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36' } })).toString('utf8');
@@ -942,6 +992,7 @@ async function refreshAll(data, progress, only) {
       const ins = { ...(a.ins || {}) }; let ok = false;
       try { progress && progress(`${a.sym} analist beklentileri`); const y = await yahooInsights(a.mkt === 'US' ? (a.src || a.sym) : `${a.sym}.IS`); if (y) { ins.y = y; ok = true; } } catch (e) { }
       if (a.mkt !== 'US') { try { const c = await isyCard(a.sym); if (c) { ins.i = c; ok = true; } } catch (e) { } }
+      try { const k = await brokerTargets(a); if (k) { ins.k = { ...k, at: new Date().toISOString() }; ok = true; } } catch (e) { }
       if (ok) { patch.ins = ins; patch.insAt = new Date().toISOString(); }
     }
     if (a.type === 'hisse' && !a.noAuto && (!a.evAt || now - Date.parse(a.evAt) > 6 * 864e5 || (want && want.has(String(a.sym).toUpperCase()) && !a.spl))) {
@@ -995,12 +1046,38 @@ async function refreshAll(data, progress, only) {
       }
     } catch (e) { errors.push(`KAP fon: ${e.message || e}`); }
   }
+  // Fon sepeti: fonların içindeki fonları aç (Türk fonları → kendi KAP portföy raporu; yabancı ETF → Yahoo içerik ve sektör)
+  let subHold = null, etfHold = null; const etfSyms = [];
+  if (!want || funds.length) {
+    try {
+      const catRows = (data.fonlar && data.fonlar.main && data.fonlar.main.rows) || [], inCat = new Set(catRows.map(r => r[0]));
+      const SH = (data.subHold && data.subHold.main) || {}, EH = (data.etfHold && data.etfHold.main) || {}, subW = {}, etfW = {};
+      for (const [id, a] of funds) {
+        const h = (patches[id] && patches[id].hold) ? patches[id].hold[patches[id].hold.length - 1] : lastHold(a); if (!h) continue;
+        for (const it of h.items) {
+          const c = String(it.code || it.tk || '').toUpperCase(), t = String(it.t || '');
+          if (/^[A-Z0-9]{3}$/.test(c) && inCat.has(c) && !assets[c] && it.w >= .02) subW[c] = Math.max(subW[c] || 0, it.w);
+          else if (it.tk && /etf|borsa y|byf/i.test(t + ' ' + (it.name || '')) && !/^TR/.test(String(it.code || '')) && /^[A-Z][A-Z.]{0,5}$/.test(it.tk) && it.w >= .02) etfW[it.tk] = Math.max(etfW[it.tk] || 0, it.w);
+        }
+      }
+      const pm = isoD(new Date(new Date().getFullYear(), new Date().getMonth(), 0));
+      const needS = Object.keys(subW).filter(c => !SH[c] || (SH[c].date < pm && Date.now() - Date.parse(SH[c].chk || 0) > 20 * 3600e3)).slice(0, 8);
+      if (needS.length) {
+        const sc = await kapFundScan(needS, null, progress); subHold = {};
+        for (const c of needS) { const rec = sc.pdrs[c]; if (!rec) { subHold[c] = { ...(SH[c] || { items: [] }), chk: new Date().toISOString() }; continue; } try { progress && progress(`${c} (fon içindeki fon) portföy raporu`); const snap = await fundHolding(c, rec); subHold[c] = { date: snap.date, items: snap.items, idx: snap.idx, chk: new Date().toISOString() }; } catch (e) { errors.push(`${c} iç fon raporu: ${e.message || e}`); } await sleep(300); }
+      }
+      const needE = Object.keys(etfW).filter(tk => !EH[tk] || Date.now() - Date.parse(EH[tk].at || 0) > 7 * 864e5).slice(0, 15);
+      for (const tk of needE) { try { progress && progress(`${tk} ETF içeriği`); const e = await etfHoldings(tk); (etfHold = etfHold || {})[tk] = e || { top: [], sec: [], miss: true, at: new Date().toISOString() }; } catch (e) { } await sleep(200); }
+      for (const tk of Object.keys(etfW)) { const e = (etfHold && etfHold[tk]) || EH[tk]; if (e && e.top) for (const x of e.top) etfSyms.push({ key: String(x.s).toUpperCase(), tk: x.s, name: x.n || x.s }); }
+    } catch (e) { errors.push(`Fon sepeti içerikleri: ${e.message || e}`); }
+  }
   // Fon içeriklerindeki yabancı şirketlere sektör etiketi (önbellekli; her güncellemede en fazla 120 yeni)
   let secmap = null;
   try {
     const known = (data.secmap && data.secmap.main && data.secmap.main.map) || {}, items = [];
     for (const a of Object.values(assets)) if (a && a.type === 'hisse' && a.mkt === 'US') items.push({ key: String(a.sym).toUpperCase(), tk: a.src || a.sym, name: a.name || '' });   // doğrudan yabancı hisseler
     for (const [id, a] of funds) { const h = (patches[id] && patches[id].hold) ? patches[id].hold[patches[id].hold.length - 1] : lastHold(a); if (h) items.push(...h.items.slice().sort((x, y) => y.w - x.w)); }
+    items.push(...etfSyms); for (const sh of Object.values({ ...((data.subHold && data.subHold.main) || {}), ...(subHold || {}) })) if (sh && sh.items) items.push(...sh.items.filter(i => i.w > .01).sort((x, y) => y.w - x.w));
     const found = items.length ? await sectorLookup(items, known, progress) : {};
     if (Object.keys(found).length) secmap = found;
   } catch (e) { errors.push(`Sektör etiketleri: ${e.message || e}`); }
@@ -1053,7 +1130,7 @@ async function refreshAll(data, progress, only) {
   }
   let logos = null;
   if (!want) { try { const L = await assetLogos(assets, data.logos && data.logos.main, progress); if (Object.keys(L).length) logos = L; } catch (e) { } }
-  return { patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap, risk, mk, logos, health: healthSnap(), full: !want };
+  return { patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap, subHold, etfHold, risk, mk, logos, health: healthSnap(), full: !want };
 }
 
-module.exports = { healthReset, healthSnap, evds, evdsTest, evdsMacro, marketView, MK_KIND, coinBase, headlineTargets, refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };
+module.exports = { brokerTargets, etfHoldings, recNorm, healthReset, healthSnap, evds, evdsTest, evdsMacro, marketView, MK_KIND, coinBase, headlineTargets, refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };

@@ -51,13 +51,78 @@ function extBackup(force) {
     const dir = data && data.settings && data.settings.main && data.settings.main.backupDir; if (!dir || !fs.existsSync(dir)) return;
     if (!force && Date.now() - extAt < 10 * 60e3) return; extAt = Date.now();
     const sub = subDir(dir); fs.mkdirSync(sub, { recursive: true });
-    fs.copyFileSync(DATA(), path.join(sub, 'pusula-veri.json'));
-    const day = path.join(sub, `pusula-${new Date().toISOString().slice(0, 10)}.json`); if (!fs.existsSync(day)) fs.copyFileSync(DATA(), day);
+    const K = bkKey();
+    if (K) { const enc = bkEncrypt(fs.readFileSync(DATA()), K); fs.writeFileSync(path.join(sub, 'pusula-veri.pyk'), enc); const day = path.join(sub, `pusula-${new Date().toISOString().slice(0, 10)}.pyk`); if (!fs.existsSync(day)) fs.writeFileSync(day, enc); }
+    else { fs.copyFileSync(DATA(), path.join(sub, 'pusula-veri.json')); const day = path.join(sub, `pusula-${new Date().toISOString().slice(0, 10)}.json`); if (!fs.existsSync(day)) fs.copyFileSync(DATA(), day); }
     const all = fs.readdirSync(sub).filter(x => /^pusula-\d{4}/.test(x)).sort();
     for (const old of all.slice(0, Math.max(0, all.length - 30))) fs.unlinkSync(path.join(sub, old));
     data.settings.main.backupAt = new Date().toISOString();
   } catch (e) { }
 }
+// Şifreli yedek: AES-256-GCM, anahtar paroladan PBKDF2-SHA256 (600 bin tur) ile türetilir. Parola saklanmaz;
+// türetilmiş anahtar yalnız bu bilgisayarda işletim sisteminin şifreli deposunda (safeStorage) durur.
+const crypto = require('crypto');
+const BK_F = () => path.join(app.getPath('userData'), 'yedek-sifre.key'), BK_IT = 600000;
+let bkCache;
+function bkKey() {
+  if (bkCache !== undefined) return bkCache;
+  try { const { safeStorage } = require('electron'); const b = fs.readFileSync(BK_F()); const j = JSON.parse(b[0] === 0x7b ? b.toString() : safeStorage.decryptString(b)); bkCache = { salt: Buffer.from(j.salt, 'base64'), key: Buffer.from(j.key, 'base64'), it: j.it }; } catch (e) { bkCache = null; }
+  return bkCache;
+}
+function bkEncrypt(buf, K) {
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', K.key, iv), ct = Buffer.concat([c.update(buf), c.final()]);
+  return JSON.stringify({ pusula: 'sifreli-yedek', v: 1, alg: 'AES-256-GCM', kdf: 'PBKDF2-SHA256', it: K.it, salt: K.salt.toString('base64'), iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), at: new Date().toISOString(), ct: ct.toString('base64') });
+}
+function bkDecrypt(j, pass) {
+  const key = crypto.pbkdf2Sync(String(pass), Buffer.from(j.salt, 'base64'), j.it || BK_IT, 32, 'sha256');
+  const d = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(j.iv, 'base64')); d.setAuthTag(Buffer.from(j.tag, 'base64'));
+  return Buffer.concat([d.update(Buffer.from(j.ct, 'base64')), d.final()]);
+}
+function bkPlainFiles() { const dir = data && data.settings && data.settings.main && data.settings.main.backupDir; if (!dir || !fs.existsSync(dir)) return []; const sub = subDir(dir); try { return fs.readdirSync(sub).filter(x => /^pusula-(veri|\d{4}-\d{2}-\d{2})\.json$/.test(x)).map(x => path.join(sub, x)); } catch (e) { return []; } }
+ipcMain.handle('bk-pass-status', () => ({ on: !!bkKey(), plain: bkPlainFiles().length, dir: !!(data && data.settings && data.settings.main && data.settings.main.backupDir) }));
+ipcMain.handle('bk-pass-set', async (e, pass) => {
+  pass = String(pass || ''); if (pass.length < 8) return { ok: false, err: 'Parola en az 8 karakter olmalı.' };
+  const { safeStorage } = require('electron'), salt = crypto.randomBytes(16);
+  const key = await new Promise((res, rej) => crypto.pbkdf2(pass, salt, BK_IT, 32, 'sha256', (er, k) => er ? rej(er) : res(k)));
+  const j = JSON.stringify({ salt: salt.toString('base64'), key: key.toString('base64'), it: BK_IT });
+  fs.writeFileSync(BK_F(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(j) : Buffer.from(j), { mode: 0o600 }); bkCache = undefined;
+  // Kendi kendini doğrula: şifrele → aynı parolayla çöz
+  try { const t = JSON.parse(bkEncrypt(Buffer.from('dogrulama'), bkKey())); if (bkDecrypt(t, pass).toString() !== 'dogrulama') throw new Error('doğrulama'); } catch (err) { try { fs.unlinkSync(BK_F()); } catch (x) { } bkCache = undefined; return { ok: false, err: 'Şifreleme doğrulanamadı: ' + err.message }; }
+  extBackup(true); return { ok: true, enc: safeStorage.isEncryptionAvailable(), plain: bkPlainFiles().length };
+});
+ipcMain.handle('bk-pass-del', () => { try { fs.unlinkSync(BK_F()); } catch (e) { } bkCache = undefined; return true; });
+// Şifreli kopyalar yazıldıktan sonra bulut klasöründeki eski şifresiz kopyaları kaldır (yalnız kullanıcı isteyince)
+ipcMain.handle('bk-plain-clean', () => {
+  if (!bkKey()) return { ok: false, err: 'Önce yedek parolası belirle.' };
+  const dir = subDir(data.settings.main.backupDir); if (!fs.existsSync(path.join(dir, 'pusula-veri.pyk'))) return { ok: false, err: 'Şifreli yedek henüz yazılmamış; önce "Şimdi yedekle".' };
+  let n = 0; for (const f of bkPlainFiles()) { try { fs.unlinkSync(f); n++; } catch (e) { } } return { ok: true, n };
+});
+// Geri yükleme: .json (şifresiz) ya da .pyk (şifreli) yedeği seç, doğrula, önce mevcut veriyi kenara kopyala, sonra yükle
+let rsPend = null;
+function rsCheck(buf) { const d = JSON.parse(buf.toString('utf8')); if (!d || typeof d !== 'object' || !d.assets || typeof d.assets !== 'object') throw new Error('Bu dosya bir Yatırım Pusulası yedeği değil.'); return { d, n: Object.keys(d.assets).length, t: Object.keys(d.txns || {}).length }; }
+ipcMain.handle('bk-restore-pick', async (e, testPath) => {
+  let f = testPath && SELFTEST ? testPath : null;
+  if (!f) { const r = await dialog.showOpenDialog(win, { title: 'Geri yüklenecek yedeği seç', filters: [{ name: 'Pusula yedeği', extensions: ['json', 'pyk'] }], properties: ['openFile'] }); if (r.canceled) return null; f = r.filePaths[0]; }
+  try {
+    const raw = fs.readFileSync(f), j = JSON.parse(raw.toString('utf8'));
+    if (j && j.pusula === 'sifreli-yedek') { rsPend = { f, enc: j }; return { file: path.basename(f), need: true, at: j.at }; }
+    const c = rsCheck(raw); rsPend = { f, d: c.d }; return { file: path.basename(f), need: false, n: c.n, t: c.t };
+  } catch (err) { return { err: String(err.message || err) }; }
+});
+ipcMain.handle('bk-restore-unlock', (e, pass) => {
+  if (!rsPend || !rsPend.enc) return { err: 'Önce dosya seç.' };
+  try { const c = rsCheck(bkDecrypt(rsPend.enc, pass)); rsPend.d = c.d; return { ok: true, n: c.n, t: c.t }; } catch (err) { return { err: /auth|unable|bad decrypt/i.test(String(err.message)) ? 'Parola yanlış ya da dosya bozuk.' : String(err.message || err) }; }
+});
+ipcMain.handle('bk-restore-do', () => {
+  if (!rsPend || !rsPend.d) return { err: 'Geri yüklenecek veri hazır değil.' };
+  try {
+    const dir = path.join(app.getPath('userData'), 'yedek'); fs.mkdirSync(dir, { recursive: true });
+    fs.copyFileSync(DATA(), path.join(dir, `geri-yukleme-oncesi-${new Date().toISOString().replace(/[:.]/g, '-')}.json`));
+    const keep = data && data.settings && data.settings.main ? { backupDir: data.settings.main.backupDir } : {};
+    data = rsPend.d; rsPend = null; data.settings = data.settings || {}; data.settings.main = { ...(data.settings.main || {}), ...Object.fromEntries(Object.entries(keep).filter(([, v]) => v)) };
+    write(); if (!SELFTEST) setTimeout(() => win && win.reload(), 300); return { ok: true };
+  } catch (err) { return { err: String(err.message || err) }; }
+});
 // Telefon için özet: bulut klasörüne pusula-mobil.json (yalnız yedek klasörü seçiliyse)
 let mobAt = 0, mobPend = null, mobTimer = null, mobStat = { at: null, err: null, path: null };
 function mobWrite() {
@@ -117,6 +182,8 @@ async function refresh(why, only) {
     H.at = at; if (res.full) H.fullAt = at; data.health = { main: H };
   }
   if (res.logos) { data.logos = { main: { ...((data.logos && data.logos.main) || {}), ...res.logos } }; }
+  if (res.subHold) data.subHold = { main: { ...((data.subHold && data.subHold.main) || {}), ...res.subHold } };
+  if (res.etfHold) data.etfHold = { main: { ...((data.etfHold && data.etfHold.main) || {}), ...res.etfHold } };
   if (res.secmap) { const old = (data.secmap && data.secmap.main && data.secmap.main.map) || {}; data.secmap = { main: { map: { ...old, ...res.secmap }, at: new Date().toISOString() } }; }
   if (res.macro) {
     const mm = { ...((data.macro || {}).main || {}) };
@@ -401,6 +468,18 @@ async function selftest() {
     result.veriSagligi = await win.webContents.executeJavaScript("document.querySelector('#hlBox')?.innerText.slice(0,1500)||null");
     result.evds = await win.webContents.executeJavaScript("document.querySelector('#evBox')?.innerText.slice(0,300)||null");
     await win.webContents.executeJavaScript("document.querySelector('[data-bkv]')?.click()"); await wait(1500);
+    // Şifreli yedek: test bulut klasörü, parola belirle, .pyk yaz, yanlış/doğru parolayla aç
+    try {
+      const bd = path.join(app.getPath('userData'), 'bulut-test'); fs.mkdirSync(bd, { recursive: true }); data.settings.main = data.settings.main || {}; data.settings.main.backupDir = bd;
+      const r1 = await win.webContents.executeJavaScript("window.pusula.bkPassSet('test-parola-123')");
+      const pyk = path.join(subDir(bd), 'pusula-veri.pyk'), has = fs.existsSync(pyk), raw = has ? fs.readFileSync(pyk, 'utf8') : '';
+      const p1 = await win.webContents.executeJavaScript(`window.pusula.bkRestorePick(${JSON.stringify(pyk)})`);
+      const bad = await win.webContents.executeJavaScript("window.pusula.bkRestoreUnlock('yanlis-parola')");
+      const good = await win.webContents.executeJavaScript("window.pusula.bkRestoreUnlock('test-parola-123')");
+      result.sifreliYedek = { set: r1, pykVar: has, boyut: raw.length, duzMetinYok: has && !raw.includes('"assets"'), secim: p1, yanlis: bad, dogru: good };
+      await win.webContents.executeJavaScript("location.hash='veri'"); await wait(1200);
+      await win.webContents.executeJavaScript("document.querySelector('#bkPassBox')?.scrollIntoView()"); await wait(400); await shot('63-sifreli-yedek');
+    } catch (err) { result.sifreliYedek = 'HATA ' + err.message; }
     result.yedekDogrula = await win.webContents.executeJavaScript("document.querySelector('#bkvOut')?.innerText||null");
     await win.webContents.executeJavaScript("scrollTo(0,0); location.hash='makro'"); await wait(2500); await shot('52-makro');
     await win.webContents.executeJavaScript("document.querySelector('#mkPanel .grid.g2')?.scrollIntoView()"); await wait(500); await shot('53-makro-grafik');
@@ -416,10 +495,14 @@ async function selftest() {
     await shot('60-ana-canli'); result.anaCanli = await win.webContents.executeJavaScript("document.querySelector('#liveBox')?.innerText||null");
     await win.webContents.executeJavaScript("document.querySelector('#distBox')?.scrollIntoView()"); await wait(500); await shot('61-ana-dagilim');
     result.anaDagilim = await win.webContents.executeJavaScript("document.querySelector('#distBox')?.innerText.slice(0,900)||null");
+    result.fonSepeti = { ic: Object.fromEntries(Object.entries((data.subHold && data.subHold.main) || {}).map(([k, v]) => [k, (v.items || []).length + ' kalem ' + (v.date || '')])), etf: Object.fromEntries(Object.entries((data.etfHold && data.etfHold.main) || {}).map(([k, v]) => [k, v.miss ? 'yok' : (v.top || []).length + ' pozisyon, ' + (v.sec || []).length + ' sektör'])) };
+    result.fonSepetiTema = await win.webContents.executeJavaScript("(()=>{ try { const {lt}=window.pusulaLT(); return lt.rows.slice(0,14).map(r=>r.key+' '+r.cat+' %'+(r.w*100).toFixed(1)).join(' | '); } catch(e) { return 'HATA '+e.message; } })()");
     result.haberOzet = await win.webContents.executeJavaScript("document.querySelector('#newsBrief')?.hidden ? 'gizli (gelişme yok)' : document.querySelector('#newsBrief')?.innerText.slice(0,1200)");
     await win.webContents.executeJavaScript("scrollTo(0,0); window.pusulaGo('THYAO')"); await wait(2000);
     await win.webContents.executeJavaScript("[...document.querySelectorAll('#aBody h3')].find(h=>h.textContent.startsWith('Al/sat'))?.scrollIntoView()"); await wait(500); await shot('55-sinyal-testi');
     result.sinyalTesti = await win.webContents.executeJavaScript("[...document.querySelectorAll('#aBody h3')].find(h=>h.textContent.startsWith('Al/sat'))?.closest('.card')?.innerText.slice(0,1400)||null");
+    await win.webContents.executeJavaScript("document.querySelector('#aBody .brk')?.scrollIntoView()"); await wait(500); await shot('62-kurum-hedefleri');
+    result.kurumHedefTHYAO = await win.webContents.executeJavaScript("document.querySelector('#aBody .brk')?.innerText.slice(0,1500)||'kart yok'");
     await win.webContents.executeJavaScript("scrollTo(0,0); location.hash='sintest'"); await wait(1500); await win.webContents.executeJavaScript("document.querySelector('[data-bulk]')?.click()");
     for (let k = 0; k < 60; k++) { await wait(3000); const done = await win.webContents.executeJavaScript("!!document.querySelector('#btBulk table')"); if (done) break; }
     await shot('56-toplu-test'); result.topluTest = await win.webContents.executeJavaScript("document.querySelector('#btBulk')?.innerText.slice(0,1500)||null");

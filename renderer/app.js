@@ -174,7 +174,7 @@ const SUB = {
   plan: [['plan', 'Plan ve risk'], ['makro', 'Türkiye makro'], ['vergi', 'Vergi'], ['rapor', 'Aylık rapor']]
 };
 function goAnaliz(sym) { if (!S.assets[sym]) return; selA = sym; aType = S.assets[sym].type; if (location.hash === '#analiz') route(); else location.hash = 'analiz'; }
-window.pusulaGo = goAnaliz;
+window.pusulaGo = goAnaliz; window.pusulaLT = () => lookThroughNow();
 function route() {
   let h = location.hash.slice(1); h = ALIAS[h] || h; hash = VIEWS.includes(h) ? h : 'ana';
   curType = CLS[hash] || null; view = curType ? 'sinif' : hash;
@@ -578,7 +578,34 @@ document.addEventListener('click', async e => {
   if (e.target.closest('#bkNow') && DESK) { await window.pusulaFlush?.(); const at = await window.pusula.backupNow(); rBk(at); mobileNow(true); toast(at ? 'Yedeklendi. Telefon dosyası da 1 dakika içinde yazılır.' : 'Yedeklenemedi; klasöre erişilebiliyor mu?'); return; }
   if (e.target.closest('#updChk') && DESK) { const b = e.target.closest('#updChk'); b.disabled = true; const r = await window.pusula.updateCheck(); b.disabled = false; toast(r.state === 'dev' ? 'Geliştirme sürümünde güncelleme denetlenmez.' : r.state === 'error' ? 'Denetlenemedi: ' + r.message : r.version && r.version !== r.current ? `Yeni sürüm ${r.version} indiriliyor; hazır olunca haber verilecek.` : 'Program güncel.'); }
 });
-function rBk(at) { const d = S.settings.backupDir; $('#bkInfo').textContent = d ? `${d}${at || S.settings.backupAt ? ' · son yedek ' + new Date(at || S.settings.backupAt).toLocaleString('tr-TR') : ''}` : 'Seçilmedi'; $('#bkNow').hidden = !d; }
+// Yedek parolası ve geri yükleme
+async function rBkPass() {
+  if (!DESK || !window.pusula.bkPassStatus || !$('#bkPassSt')) return; const st = await window.pusula.bkPassStatus();
+  $('#bkPassSt').innerHTML = st.on ? '<span class="up">Açık</span> · bulut kopyaları şifreli yazılıyor' : '<span class="mut">Kapalı</span>' + (st.dir ? ' · bulut kopyaları şifresiz' : ' · önce yedek klasörü seç');
+  $('#bkPSet').textContent = st.on ? 'Parolayı değiştir' : 'Parola belirle'; $('#bkPDel').hidden = !st.on; $('#bkPClean').hidden = !(st.on && st.plain); if (st.on && st.plain) $('#bkPClean').textContent = `Eski şifresiz kopyaları sil (${st.plain})`;
+}
+document.addEventListener('click', async e => {
+  if (!DESK) return; const t = e.target;
+  if (t.closest('#bkPSet')) { $('#bkPassForm').hidden = false; $('#bkP1').focus(); return; }
+  if (t.closest('#bkPCancel')) { $('#bkPassForm').hidden = true; $('#bkP1').value = $('#bkP2').value = ''; return; }
+  if (t.closest('#bkPSave')) {
+    const a = $('#bkP1').value, b = $('#bkP2').value; if (a.length < 8) return toast('Parola en az 8 karakter olmalı.'); if (a !== b) return toast('Parolalar aynı değil.');
+    const btn = t.closest('#bkPSave'); btn.disabled = true; btn.textContent = 'Anahtar üretiliyor…'; await window.pusulaFlush?.(); const r = await window.pusula.bkPassSet(a); btn.disabled = false; btn.textContent = 'Kaydet';
+    if (!r.ok) return toast(r.err); $('#bkPassForm').hidden = true; $('#bkP1').value = $('#bkP2').value = ''; toast('Yedek parolası kaydedildi; bulut kopyası şifreli yazıldı.' + (r.plain ? ' Eski şifresiz kopyaları silebilirsin.' : '')); rBkPass(); rBk(); return;
+  }
+  if (t.closest('#bkPDel')) { if (!confirm('Şifreleme kapatılsın mı? Bundan sonraki bulut kopyaları şifresiz yazılır; mevcut .pyk dosyaları yine aynı parolayla açılır.')) return; await window.pusula.bkPassDel(); toast('Şifreleme kapatıldı.'); rBkPass(); return; }
+  if (t.closest('#bkPClean')) { if (!confirm('Bulut klasöründeki şifresiz pusula-*.json kopyaları silinsin mi? Şifreli .pyk kopyaları ve bu bilgisayardaki yedekler kalır.')) return; const r = await window.pusula.bkPlainClean(); toast(r.ok ? `${r.n} şifresiz kopya silindi.` : r.err); rBkPass(); return; }
+  if (t.closest('#rsPick')) {
+    const r = await window.pusula.bkRestorePick(); if (!r) return; const B = $('#rsBox');
+    if (r.err) { B.innerHTML = `<span class="dn">${esc(r.err)}</span>`; return; }
+    if (r.need) { B.innerHTML = `<b>${esc(r.file)}</b> şifreli${r.at ? ` (${new Date(r.at).toLocaleString('tr-TR')})` : ''}. <div class="row" style="gap:8px;margin-top:6px"><input type="password" id="rsPass" placeholder="Yedek parolası" style="max-width:220px"><button id="rsUnlock" type="button" class="sm">Aç</button></div>`; $('#rsPass').focus(); return; }
+    rsReady(r); return;
+  }
+  if (t.closest('#rsUnlock')) { const r = await window.pusula.bkRestoreUnlock($('#rsPass').value); if (r.err) return toast(r.err); rsReady({ ...r, file: '' }); return; }
+  if (t.closest('#rsDo')) { if (!confirm('Mevcut veriler bu yedekle değiştirilsin mi? Şu anki veriler önce "yedek" klasörüne kopyalanır.')) return; const r = await window.pusula.bkRestoreDo(); if (r.err) return toast(r.err); $('#rsBox').innerHTML = '<span class="up">Geri yüklendi; program yeniden açılıyor…</span>'; }
+});
+function rsReady(r) { $('#rsBox').innerHTML = `${r.file ? `<b>${esc(r.file)}</b>: ` : '<span class="up">Parola doğru.</span> '}${r.n} varlık, ${r.t} işlem içeriyor. <button id="rsDo" type="button" class="sm" style="margin-left:8px">Bu yedeği geri yükle</button><div class="xs mut" style="margin-top:4px">Geri yüklemeden önce mevcut verin otomatik olarak kenara kopyalanır.</div>`; }
+function rBk(at) { rBkPass(); const d = S.settings.backupDir; $('#bkInfo').textContent = d ? `${d}${at || S.settings.backupAt ? ' · son yedek ' + new Date(at || S.settings.backupAt).toLocaleString('tr-TR') : ''}` : 'Seçilmedi'; $('#bkNow').hidden = !d; }
 
 
 /* ---------- İncele ve takip et ---------- */
@@ -1284,7 +1311,7 @@ const NEWS_RULES = [
 function exposureMap() {
   const out = {}, P = portfolio(), cash = cashTL(), tot = P.value + Math.max(0, cash); if (!tot) return { out, tot };
   for (const p of P.pos.filter(p => p.qty > 0)) { const k = p.sym; out[k] = out[k] || { d: 0, i: 0, via: [] }; out[k].d += p.value / tot; }
-  try { for (const f of P.pos.filter(p => p.qty > 0 && p.type === 'fon')) { const a = S.assets[f.sym]; const lt = C.lookThrough([{ sym: f.sym, value: f.value }], S.assets); for (const r of lt.rows) { if (!/^Hisse · Türkiye|^Hisse$/.test(r.cat)) continue; const k = /^TRA/.test(r.key) ? (S.radar?.rows?.[r.key.slice(3, 8)] ? r.key.slice(3, 8) : r.key.slice(3, 7)) : r.key; out[k] = out[k] || { d: 0, i: 0, via: [] }; out[k].i += r.total / tot; out[k].via.push(f.sym); } } } catch (e) { }
+  try { for (const f of P.pos.filter(p => p.qty > 0 && p.type === 'fon')) { const a = S.assets[f.sym]; const lt = C.lookThrough([{ sym: f.sym, value: f.value }], S.assets, LTX()); for (const r of lt.rows) { if (!/^Hisse · Türkiye|^Hisse$/.test(r.cat)) continue; const k = /^TRA/.test(r.key) ? (S.radar?.rows?.[r.key.slice(3, 8)] ? r.key.slice(3, 8) : r.key.slice(3, 7)) : r.key; out[k] = out[k] || { d: 0, i: 0, via: [] }; out[k].i += r.total / tot; out[k].via.push(f.sym); } } } catch (e) { }
   return { out, tot };
 }
 function newsBrief() {
@@ -1307,6 +1334,8 @@ function newsBrief() {
   for (const n of (S.news || []).filter(n => n && n.kat === 'kap' && n.d && dayDiff(n.d, td) <= 3)) for (const sym of (n.ilgili || [])) { if (!(rel(sym) > .002 || watch.has(sym))) continue; const r = isRiskTxt(n.t); if (!r && !NEWS_RULES.some(x => x[0].test(n.t))) continue; const A = analyze(sym, n.t, r); add({ id: 'k:' + (n.u || n.t), d: n.d, sym, t: n.t, u: n.u, src: 'KAP', ...A }); }
   for (const [sym, L] of Object.entries(S.risk?.items || {})) { if (!(rel(sym) > .002 || watch.has(sym))) continue; for (const x of L.filter(x => dayDiff(x.d, td) <= 3)) add({ id: 'r:' + sym + x.d + x.t, d: x.d, sym, t: x.t, src: 'KAP risk taraması', ...analyze(sym, x.t, true) }); }
   for (const a of Object.values(S.assets)) { if (!(rel(a.sym) > .01) || !(a.gn || []).length) continue; for (const g of a.gn.filter(g => dayDiff(g.d, td) <= 2 && (g.r || NEWS_RULES.some(r => r[0].test(g.t))))) add({ id: 'g:' + (g.u || g.t), d: g.d, sym: a.sym, t: g.t, u: g.u, src: g.src || 'Basın', ...analyze(a.sym, g.t, !!g.r) }); }
+  // Aracı kurum hedef/tavsiye değişiklikleri (son 3 gün)
+  for (const a of Object.values(S.assets)) { if (a.type !== 'hisse' || !(rel(a.sym) > .002 || watch.has(a.sym))) continue; const B = brokerAgg(a); if (!B) continue; for (const x of B.L.filter(x => dayDiff(x.d, td) <= 3)) { const p = x.ph || (x.prev.find(y => y.h > 0) || {}).h, ch = p && x.h ? x.h / p - 1 : null, pr = x.prev[0], recCh = pr && pr.rn != null && x.rn != null && pr.rn !== x.rn ? x.rn - pr.rn : 0; const dir = recCh ? Math.sign(recCh) : ch != null && Math.abs(ch) > .005 ? Math.sign(ch) : 0; const cur = a.mkt === 'US' ? ' ' + (a.cur || 'USD') : ' TL'; const t = `${x.k}: ${x.h ? `hedef ${p && Math.abs(ch) > .005 ? fmt(p, 2) + ' → ' : ''}${fmt(x.h, 2)}${cur}` : ''}${x.r ? `, tavsiye ${x.r}` : ''}${recCh ? ` (önceden ${pr.r})` : ''}`; const A = analyze(a.sym, t, false); const up = x.h && B.px ? x.h / B.px - 1 : null; add({ id: 'b:' + a.sym + x.k + x.d, d: x.d, sym: a.sym, t, src: B.src, ...A, cat: 'Aracı kurum', dir, why: `${dir > 0 ? 'Kurum görüşünü olumlu yönde güncelledi.' : dir < 0 ? 'Kurum görüşünü olumsuz yönde güncelledi.' : 'Kurum görüşünü korudu.'}${up != null ? ` Bu hedef bugünkü fiyatın ${fpct(up)} ${up >= 0 ? 'üstünde' : 'altında'}` : ''}${B.n >= 3 ? `; ${B.n} kurumun medyan hedefi ${fpct(B.up)}.` : '.'}` }); } }
   // Makro: politika faizi kararı
   const ppk = S.macro?.ppk || []; if (ppk.length > 1) { const [d, v] = ppk[ppk.length - 1], pv = ppk[ppk.length - 2][1]; if (dayDiff(d, td) <= 4 && v !== pv) { const th = themeParts(), part = k => th ? (th.parts.find(p => p[0] === k)?.[1] || 0) / th.tot : 0, cut = v < pv; add({ id: 'ppk:' + d, d, sym: 'TCMB', t: `Politika faizi %${fmt(pv, 2)} → %${fmt(v, 2)}`, src: 'TCMB', cat: cut ? 'Faiz indirimi' : 'Faiz artırımı', dir: 0, w: 1, why: cut ? 'İndirim genelde bankalar, borçlu şirketler ve hisse piyasası için olumlu; mevduat ve para piyasası fonlarının getirisini düşürür.' : 'Artırım TL mevduat ve para piyasası getirisini yükseltir; hisse değerlemelerini baskılayabilir.', adv: [`Portföyünde bankacılık %${fmt(part('Bankacılık') * 100, 1)}, nakit/para piyasası %${fmt((part('Nakit / para piyasası') + part('Nakit / mevduat (hesaplar)')) * 100, 1)}, tahvil %${fmt(part('Tahvil / borçlanma') * 100, 1)}.`] }); } }
   return items.sort((p, q) => q.d.localeCompare(p.d) || (q.dir < 0) - (p.dir < 0) || q.w - p.w).slice(0, 25);
@@ -1901,8 +1930,32 @@ function calHtml(a) {
   const L = calFor(a); if (!L.length) return '';
   return `<div class="lv">${L.slice(0, 6).map(x => `<span>${x.idx && DESK ? `<a href="#" data-det="${esc(x.idx)}">${esc(x.t)}</a>` : x.idx ? `<a href="https://www.kap.org.tr/tr/Bildirim/${esc(x.idx)}" target="_blank" rel="noopener">${esc(x.t)}</a>` : esc(x.t)}</span><span>${dtr(x.d)} <span class="xs mut">${dayDiff(today(), x.d) === 0 ? 'bugün' : dayDiff(today(), x.d) + ' gün'}</span></span>`).join('')}</div>`;
 }
+// Aracı kurum hedefleri: her kurumun son görüşü, değişim yönü, dağılım
+function brokerAgg(a) {
+  const K = a.ins?.k; if (!K || !(K.list || []).length) return null;
+  const td = today(), lim = a.mkt === 'US' ? 200 : 270, by = new Map();
+  for (const x of K.list) { if (!x.d || !(x.h > 0) && x.rn == null) continue; const o = by.get(x.k); if (!o) by.set(x.k, { ...x, prev: [] }); else o.prev.push(x); }
+  const L = [...by.values()].sort((p, q) => q.d.localeCompare(p.d)), fresh = L.filter(x => dayDiff(x.d, td) <= lim), H = fresh.filter(x => x.h > 0).map(x => x.h);
+  for (const x of L) { const p = x.ph || (x.prev.find(y => y.h > 0) || {}).h; x.chg = p && x.h ? x.h / p - 1 : null; }
+  const px = lastOf(a).v, m = H.length ? med(H) : null, cnt = r => fresh.filter(x => x.rn != null && (r > 0 ? x.rn > 0 : r < 0 ? x.rn < 0 : x.rn === 0)).length;
+  const r30 = fresh.filter(x => dayDiff(x.d, td) <= 30), up30 = r30.filter(x => x.chg > .005).length, dn30 = r30.filter(x => x.chg < -.005).length;
+  return { L, fresh, n: fresh.length, med: m, lo: H.length ? Math.min(...H) : null, hi: H.length ? Math.max(...H) : null, up: m && px ? m / px - 1 : null, al: cnt(1), tut: cnt(0), sat: cnt(-1), up30, dn30, n30: r30.length, px, src: K.src, url: K.url, lim };
+}
+function brokerHtml(a) {
+  const B = brokerAgg(a); if (!B) return '';
+  const cur = a.mkt === 'US' ? ' ' + esc(a.cur || 'USD') : ' TL', n2 = v => v == null ? '—' : fmt(v, v >= 100 ? 0 : 2) + cur, td = today();
+  const recT = x => x.rn == null ? esc(x.r || '—') : `<span class="${x.rn > 0 ? 'up' : x.rn < 0 ? 'dn' : 'mut'}">${esc(x.r || (x.rn > 0 ? 'Al' : x.rn < 0 ? 'Sat' : 'Tut'))}</span>`;
+  const tot = B.al + B.tut + B.sat, pos = B.lo != null && B.hi > B.lo && B.px ? Math.max(0, Math.min(100, (B.px - B.lo) / (B.hi - B.lo) * 100)) : null, mp = B.lo != null && B.hi > B.lo && B.med ? (B.med - B.lo) / (B.hi - B.lo) * 100 : null;
+  const rows = B.L.slice(0, 14).map(x => { const old = dayDiff(x.d, td) > B.lim, up = x.h && B.px ? x.h / B.px - 1 : null; return `<tr${old ? ' class="mut" title="Eski görüş: özet hesaba katılmadı"' : ''}><td>${esc(x.k)}</td><td>${recT(x)}</td><td class="r">${x.h ? n2(x.h) : '—'}${x.chg != null && Math.abs(x.chg) > .005 ? ` <span class="xs ${x.chg > 0 ? 'up' : 'dn'}" title="önceki hedefe göre">${x.chg > 0 ? '▲' : '▼'}${fmt(Math.abs(x.chg) * 100, 0)}%</span>` : ''}</td><td class="r ${cls(up)}">${up != null ? fpct(up) : ''}</td><td class="r xs">${x.d.slice(8, 10)}.${x.d.slice(5, 7)}.${x.d.slice(2, 4)}</td></tr>`; }).join('');
+  return `<div class="brk" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+    <div class="row" style="gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap"><b>Aracı kurumlar</b><span class="sm mut">son ${B.lim} günde görüş bildiren <b>${B.n}</b> kurum</span></div>
+    ${B.n ? `<div class="lv"><span>Medyan hedef</span><span>${n2(B.med)} <span class="xs ${cls(B.up)}">${B.up != null ? fpct(B.up) : ''}</span></span><span>En düşük – en yüksek</span><span>${n2(B.lo)} – ${n2(B.hi)}</span>${tot ? `<span>Tavsiyeler</span><span><span class="up">${B.al} al</span> · <span class="mut">${B.tut} tut</span> · <span class="dn">${B.sat} sat</span></span>` : ''}${B.n30 ? `<span>Son 30 gün</span><span>${B.n30} güncelleme${B.up30 ? ` · <span class="up">${B.up30} yükseltme</span>` : ''}${B.dn30 ? ` · <span class="dn">${B.dn30} düşürme</span>` : ''}</span>` : ''}</div>
+    ${pos != null ? `<div class="trng" role="img" aria-label="Fiyatın kurum hedefleri aralığındaki yeri"><b style="left:${mp}%" title="medyan hedef"></b><i style="left:${pos}%" title="bugünkü fiyat"></i></div>` : ''}` : '<p class="sm mut">Son aylarda yeni görüş yok; aşağıdakiler eski.</p>'}
+    <div class="tw" style="margin-top:10px"><table class="t sm"><thead><tr><th>Kurum</th><th>Tavsiye</th><th class="r">Hedef</th><th class="r">Pot.</th><th class="r">Tarih</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="xs mut" style="margin:6px 0 0">Kaynak: ${B.url ? `<a href="${esc(B.url)}" target="_blank" rel="noopener">${esc(B.src)}</a>` : esc(B.src)}. Her kurumun en son görüşü gösterilir; ▲▼ aynı kurumun önceki hedefine göre değişim.</p></div>`;
+}
 function analystHtml(a) {
-  const y = a.ins?.y, i = a.ins?.i; if (!y && !i) return '';
+  const y = a.ins?.y, i = a.ins?.i; if (!y && !i && !a.ins?.k) return '';
   let h = '';
   if (y && y.n) {
     const tr0 = (y.trend || [])[0] || {}, tot = ['sb', 'b', 'h', 's', 'ss'].reduce((s, k) => s + (tr0[k] || 0), 0);
@@ -1933,6 +1986,7 @@ function analystHtml(a) {
     ${i.tema ? `<p class="sm" style="margin:10px 0 0"><span class="mut">Yatırım teması:</span> ${esc(i.tema)}</p>` : ''}
     <p class="xs mut" style="margin:6px 0 0">Kaynak: <a href="https://www.isyatirim.com.tr/tr-tr/analiz/hisse/Sayfalar/sirket-karti.aspx?hisse=${encodeURIComponent(a.sym)}" target="_blank" rel="noopener">İş Yatırım şirket kartı</a></p></div>`;
   }
+  { const bh = brokerHtml(a); if (bh) h += h ? bh : bh.replace('margin-top:16px;padding-top:14px;border-top:1px solid var(--line)', ''); }
   return h + `<p class="xs mut" style="margin:12px 0 0">${y && y.n ? 'Konsensüs: Yahoo Finance (aracı kurum tahminlerinin derlemesi). ' : ''}Hedefler genelde 12 aylıktır ve sık güncellenir; tek başına alım-satım sebebi değildir.${a.insAt ? ' Güncelleme ' + new Date(a.insAt).toLocaleDateString('tr-TR') + '.' : ''}</p>`;
 }
 // Kural tabanlı karne: güçlü yanlar ve dikkat edilecekler, sade dille
@@ -1959,6 +2013,7 @@ function karne(a) {
   if (pio) (pio.score >= 7 ? good : pio.score <= 3 ? bad : info).push(`Piotroski skoru <b>${pio.score}/${pio.n}</b>: ${pio.score >= 7 ? 'finansallar geçen yıla göre belirgin iyileşmiş' : pio.score <= 3 ? 'finansallar geçen yıla göre zayıflamış' : 'karışık tablo'}.`);
   if (i?.tahmin?.netkar && r) { const cur = C.finSorted(a.fin).slice(-1)[0]; const ttmNi = (() => { const s = C.finSorted(a.fin); const c = s[s.length - 1]; if (!c || c.ni == null) return null; if (c.m === 12) return c.ni; const fy = s.find(f => f.y === c.y - 1 && f.m === 12), py = s.find(f => f.y === c.y - 1 && f.m === c.m); return fy && py ? c.ni + fy.ni - py.ni : null; })(); if (ttmNi > 0 && cur) { const g = i.tahmin.netkar * 1e6 / ttmNi - 1; info.push(`İş Yatırım yıl sonu net kâr tahmini son 12 aya göre ${fpc(Math.abs(g))} ${g >= 0 ? 'artış' : 'düşüş'} öngörüyor.`); } }
   if (y && y.mean && y.px && y.n >= 3) { const up = y.mean / y.px - 1; (up > .25 ? good : up < -.05 ? bad : info).push(`${y.n} analistin ortalama hedefi bugünkü fiyatın ${fpct(up)} ${up >= 0 ? 'üstünde' : 'altında'}.`); }
+  { const B = brokerAgg(a); if (B && B.n >= 3 && B.up != null) { (B.up > .25 ? good : B.up < -.05 ? bad : info).push(`${B.n} aracı kurumun medyan hedefi bugünkü fiyatın ${fpct(B.up)} ${B.up >= 0 ? 'üstünde' : 'altında'}${B.al + B.tut + B.sat ? ` (${B.al} al, ${B.tut} tut, ${B.sat} sat)` : ''}.`); if (B.n30 >= 2 && B.up30 + B.dn30 >= 2) (B.up30 > B.dn30 ? good : B.dn30 > B.up30 ? bad : info).push(`Son 30 günde ${B.up30} kurum hedefini yükseltti, ${B.dn30} kurum düşürdü.`); } }
   if (y?.beta != null && a.mkt === 'US') info.push(`Beta ${fmt(y.beta, 2)}: endeks %10 hareket ettiğinde bu hisse geçmişte ortalama %${fmt(y.beta * 10, 0)} oynamış${y.beta > 1.3 ? ' (oynak)' : y.beta < .7 ? ' (sakin)' : ''}.`);
   const dvv = i?.temettu?.filter(d => /\d{4}$/.test(d.d)); if (dvv && dvv.length) { const yrs = new Set(dvv.map(d => d.d.slice(-4))); const last = dvv[0]; info.push(`Son temettü ${esc(last.d)} (verim %${fmt(last.verim, 2)}); listede son ${yrs.size} dağıtım yılı var.`); }
   else if (y?.divY) info.push(`Temettü verimi %${fmt(y.divY * 100, 2)}.`);
@@ -2221,6 +2276,7 @@ document.addEventListener('click', e => { if (e.target.id === 'rpPrint') window.
 // Bir gerçek-maruziyet satırının sektörü ve teması
 function secOf(r) {
   const k = String(r.key || ''), cat = r.cat || '';
+  if (r.sec) return { sec: r.sec, ind: r.ind || '', th: /semiconductor/i.test(r.ind || '') ? 'Yarı iletken' : null, eq: true };
   if (!/^Hisse/.test(cat)) return { sec: cat === 'Fon / BYF' ? 'Fon / ETF' : cat.replace(/^Hisse.*/, 'Hisse') || 'Diğer', th: null, eq: false };
   let t = null;
   if (/^TRA[A-Z0-9]{9}$/.test(k)) t = S.radar?.rows?.[k.slice(3, 8)] ? k.slice(3, 8) : k.slice(3, 7);
@@ -2669,9 +2725,11 @@ $('#mSel').addEventListener('change', e => { selM = e.target.value; editP = null
 document.addEventListener('click', e => { const b = e.target.closest('[data-ep]'); if (b) { editP = b.dataset.ep; render(); setTimeout(() => $('#finForm')?.scrollIntoView({ behavior: 'smooth' }), 60); } });
 
 /* ---------------- Dolaylı portföy (fon içeriği) ---------------- */
+// Fon sepeti açılımı için ek içerikler: fon içindeki Türk fonlarının raporları, yabancı ETF içerikleri, TEFAS kataloğu
+function LTX() { const cat = {}; try { for (const r of fonRows()) cat[r.kod] = { ad: r.ad, tur: r.tur }; } catch (e) { } return { sub: S.subHold || {}, etf: S.etfHold || {}, cat }; }
 function lookThroughNow() {
   const P = portfolio(), open = P.pos.filter(p => p.qty > 0);
-  return { P, open, lt: C.lookThrough(open.map(p => ({ sym: p.sym, value: p.value })), S.assets) };
+  return { P, open, lt: C.lookThrough(open.map(p => ({ sym: p.sym, value: p.value })), S.assets, LTX()) };
 }
 const viaTxt = r => Object.entries(r.via).sort((a, b) => b[1] - a[1]).map(([f, v]) => `${esc(f)} ${fm(v)}`).join(' · ');
 function bars(list, total, fmtL = k => esc(k)) {
@@ -2702,7 +2760,7 @@ function rDolayli() {
     <div class="scroll"><table><thead><tr><th></th>${held.map(f => `<th class="n">${esc(f)}</th>`).join('')}</tr></thead><tbody>${held.map(a => `<tr><td><b>${esc(a)}</b></td>${held.map(b => { if (a === b) return '<td class="n mut">—</td>'; const o = C.overlap(C.latestHold(S.assets[a]), C.latestHold(S.assets[b])); return `<td class="n${o > .3 ? ' dn' : ''}"><b>%${fmt(o * 100, 0)}</b></td>`; }).join('')}</tr>`).join('')}</tbody></table></div>` : '';
   body.innerHTML = `
   <h2 style="font-size:clamp(22px,3vw,30px)">${top ? `En büyük gerçek maruziyetin <span style="background:var(--y);color:var(--yi);padding:0 6px;border-radius:4px">${esc(top.name)}</span>: portföyün %${fmt(top.w * 100, 1)}'i` : 'Gerçek maruziyet'}</h2>
-  <p class="sm mut" style="margin-top:-6px">Fon pozisyonlarının içeriği son portföy dağılım raporuna göre senin payın oranında dağıtıldı. İçeriği girilen fonlar portföyün %${fmt(lt.total ? lt.covered / lt.total * 100 : 0, 0)}'i.${missing.length ? ` İçeriği eksik fonlar: <b>${missing.map(esc).join(', ')}</b>.` : ''}</p>
+  <p class="sm mut" style="margin-top:-6px">Fon pozisyonlarının içeriği son portföy dağılım raporuna göre senin payın oranında dağıtıldı. İçeriği girilen fonlar portföyün %${fmt(lt.total ? lt.covered / lt.total * 100 : 0, 0)}'i.${(() => { const X = LTX(), ns = Object.values(X.sub).filter(v => v && v.items && v.items.length).length, ne = Object.values(X.etf).filter(v => v && !v.miss && (v.top || []).length).length; return ns + ne ? ` Fon sepeti açılımı: fonların içindeki ${ns ? ns + ' fon kendi raporuna' : ''}${ns && ne ? ', ' : ''}${ne ? ne + ' yabancı ETF en büyük pozisyonlarına ve sektör ağırlıklarına' : ''} göre dağıtıldı.` : ''; })()}${missing.length ? ` İçeriği eksik fonlar: <b>${missing.map(esc).join(', ')}</b>.` : ''}</p>
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><h3>Varlık sınıfı (fon içleri dahil)</h3>${bars(lt.byCat, lt.total)}</div>
     <div class="card"><h3>Ülke</h3>${bars(lt.byCc, lt.total)}<p class="note" style="margin:12px 0 0">Portföyün yaklaşık <b>%${fmt(fx / lt.total * 100, 0)}</b>'i yurt dışı ya da dolar bazlı varlıklarda: TL değer kaybettiğinde bu kısım TL karşılığında kazandırır, TL güçlendiğinde kaybettirir.</p></div>
@@ -3038,6 +3096,8 @@ window.addEventListener('hashchange', route); route();
   db.collection('logos').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.logos = d ? d.data() : {}; render(); }, () => { });
   db.collection('mk').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.mk = d ? d.data() : null; mkTmp = {}; if (view === 'analiz') render(); }, () => { });
   db.collection('risk').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.risk = d ? d.data() : null; if (['radar', 'analiz', 'ana'].includes(view)) render(); }, () => { });
+  db.collection('subHold').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.subHold = d ? d.data() : null; }, () => { });
+  db.collection('etfHold').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.etfHold = d ? d.data() : null; }, () => { });
   db.collection('secmap').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.secmap = d ? d.data() : null; if (['analiz', 'dolayli', 'plan'].includes(view)) render(); }, () => { });
   db.collection('fonlar').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.fonlar = d ? d.data() : null; if (view === 'fonsec') render(); }, () => { });
   db.collection('macro').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.macro = d ? d.data() : null; if (['vergi', 'fonsec', 'rapor', 'analiz', 'mali', 'makro'].includes(view)) render(); }, () => { });
