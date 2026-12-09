@@ -302,6 +302,7 @@ function rSinifNews(type) {
     : `<div class="empty">${type === 'hisse' ? 'Hisselerinin KAP bildirimleri (bilanço, anlaşma, temettü) burada listelenecek.' : type === 'fon' ? 'Fonlarının KAP bildirimleri (portföy dağılım raporu, izahname değişikliği, genel açıklamalar) bir sonraki güncellemede burada listelenecek.' : 'Bu sınıf için bildirim yok.'}</div>`;
 }
 function rAna() {
+  setTimeout(() => { try { rDist(); } catch (e) { console.error(e); } try { rNewsBrief(); } catch (e) { console.error(e); } rLive(); }, 0);
   clearRO();
   const P = portfolio(), open = P.pos.filter(p => p.qty > 0);
   $('#kpis').innerHTML = kpis(P, 'Portföy değeri');
@@ -557,16 +558,6 @@ async function checkAlarms() {
     for (const x of a.alarms) if (x.on && ((x.dir === 'ust' && v >= x.px) || (x.dir === 'alt' && v <= x.px))) { x.on = false; x.fired = today(); ch = true; if (DESK) window.pusula.notify(`${a.sym} alarmı`, `${a.sym} ${fp(v)} — ${x.dir === 'ust' ? 'üstüne çıktı' : 'altına düştü'}: ${fp(x.px)}`); }
     if (ch) await putAsset(a);
   }
-}
-function checkNews() {
-  if (!DESK || !S.news) return;
-  let seen; try { seen = JSON.parse(localStorage.getItem('gorulenHaber') || 'null'); } catch (e) { seen = null; }
-  const ids = S.news.filter(n => n.kat === 'kap').map(n => n.u || n.t);
-  if (!seen) { try { localStorage.setItem('gorulenHaber', JSON.stringify(ids.slice(0, 300))); } catch (e) { } return; }
-  const held = new Set(C.positions(TX()).filter(p => p.qty > 0).map(p => p.sym)), set = new Set(seen);
-  const fresh = S.news.filter(n => n.kat === 'kap' && !set.has(n.u || n.t) && (n.ilgili || []).some(s => held.has(s)) && dayDiff(n.d, today()) <= 3);
-  fresh.slice(0, 3).forEach(n => window.pusula.notify(`KAP · ${(n.ilgili || []).join(', ')}`, String(n.t).slice(0, 180)));
-  try { localStorage.setItem('gorulenHaber', JSON.stringify([...new Set([...ids, ...seen])].slice(0, 400))); } catch (e) { }
 }
 // Excel'e aktar
 function exportXlsx() {
@@ -1202,6 +1193,145 @@ function valCard(a) {
     <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:14px"><div><label for="valR">Reel iskonto oranı %</label><input id="valR" data-val="r" inputmode="decimal" style="width:90px" value="${esc(String(o.r ?? 12))}"></div><div><label for="valG">Uzun vade reel büyüme %</label><input id="valG" data-val="g" inputmode="decimal" style="width:90px" value="${esc(String(o.g ?? 2))}"></div><span class="xs mut" style="max-width:520px">Tarihsel çarpanlar bugünkü pay adedi ve bölünmeye göre düzeltilmiş fiyatlarla hesaplanır; 2023 sonrası enflasyon muhasebesi geçmiş yıllarla karşılaştırmayı bozabilir. Kurallara dayalı tahmindir, yatırım tavsiyesi değildir.</span></div></div>`;
 }
 document.addEventListener('change', async e => { const i = e.target.closest('[data-val]'); if (!i) return; const v = C.num(i.value); if (!(v >= 0 && v < 50)) return; S.settings.val = { ...(S.settings.val || {}), [i.dataset.val]: v }; await putSettings(); render(); });
+
+/* ================= Ana sayfa: anlık tahmini değer ve dağılım grafikleri ================= */
+// Her varlık için Yahoo sembolü: değeri, kayıtlı son fiyatın tarihinden bugüne oranla güncellenir
+function liveSym(a) {
+  if (a.type === 'hisse') return a.mkt === 'US' ? { y: a.src || a.sym, fx: true } : a.noAuto ? null : { y: (a.src || a.sym + '.IS'), fx: false };
+  if (a.type === 'coin') { const b = coinB(a.sym); return { y: b === 'UNI' ? 'UNI7083-USD' : b + '-USD', fx: true }; }
+  if (a.type === 'emtia') { if (a.src) return { y: a.src, fx: !/\.IS$|TRY/.test(a.src) }; const s = (a.sym + ' ' + (a.name || '')).toUpperCase(); return /GÜMÜŞ|GUMUS|XAG|SILVER/.test(s) ? { y: 'SI=F', fx: true } : GOLD_SET.has(trKey(a.sym)) || /ALTIN|XAU|GOLD/.test(s) ? { y: 'GC=F', fx: true } : null; }
+  return null;
+}
+var liveV = null, liveT = null;
+async function liveValue() {
+  if (!DESK) return null; const P = portfolio(), open = P.pos.filter(p => p.qty > 0 && p.value > 0);
+  const L = open.map(p => ({ p, a: S.assets[p.sym] })).filter(x => x.a), syms = new Set(['USDTRY=X']);
+  L.forEach(x => { const s = liveSym(x.a); if (s) { x.s = s; syms.add(s.y); } });
+  const H = await window.pusula.histCloses([...syms]).catch(() => null); if (!H) return null;
+  const at = (ser, d) => { let v = null; for (const r of ser || []) { if (r[0] > d) break; v = r[1]; } return v; }, lastOfS = ser => ser && ser.length ? ser[ser.length - 1] : null, fx = H['USDTRY=X'];
+  const rows = [];
+  for (const x of L) {
+    const base = x.p.value, d0 = lastOf(x.a).d || '';
+    if (x.a.type === 'fon') { let e = null, t = null; try { const R = await fundEst(x.a); if (R && R.M && R.target > d0) { e = R.M.e; t = R.target; } } catch (er) { } rows.push({ sym: x.p.sym, type: 'fon', base, now: base * (1 + (e || 0)), r: e, src: e != null ? `tahmin (${dtr(t)})` : 'TEFAS fiyatı' }); continue; }
+    if (!x.s || !H[x.s.y]) { rows.push({ sym: x.p.sym, type: x.a.type, base, now: base, r: null, src: 'canlı fiyat yok' }); continue; }
+    const s = H[x.s.y], p0 = at(s, d0), p1 = lastOfS(s); let r = p0 && p1 ? p1[1] / p0 - 1 : 0;
+    if (x.s.fx && fx) { const f0 = at(fx, d0), f1 = lastOfS(fx); if (f0 && f1) r = (1 + r) * (f1[1] / f0) - 1; }
+    if (!isFinite(r) || Math.abs(r) > .5) r = 0;
+    rows.push({ sym: x.p.sym, type: x.a.type, base, now: base * (1 + r), r, src: p1 ? dtr(p1[0]) : '' });
+  }
+  const b = rows.reduce((s, x) => s + x.base, 0), n = rows.reduce((s, x) => s + x.now, 0);
+  return { at: new Date(), rows, base: b, now: n, d: n - b };
+}
+async function rLive() {
+  const box = $('#liveBox'); if (!box || !DESK) return;
+  if (!liveV || Date.now() - liveV.at > 5 * 60e3) { box.innerHTML = liveV ? box.innerHTML : '<p class="sm mut" style="margin:0">Anlık fiyatlar alınıyor…</p>'; const v = await liveValue().catch(() => null); if (v) liveV = v; }
+  if (!liveV) { box.innerHTML = '<p class="sm mut" style="margin:0">Anlık fiyat alınamadı.</p>'; return; }
+  const V = liveV, byT = {}; V.rows.forEach(x => { const o = byT[x.type] = byT[x.type] || { b: 0, n: 0 }; o.b += x.base; o.n += x.now; });
+  const mv = V.rows.filter(x => x.r != null && Math.abs(x.now - x.base) > 1).sort((p, q) => Math.abs(q.now - q.base) - Math.abs(p.now - p.base)).slice(0, 6);
+  box.innerHTML = `<div class="row" style="gap:28px;flex-wrap:wrap;align-items:baseline"><div><span class="sm mut">Anlık tahmini değer</span><br><b style="font-size:24px">${fm(V.now)}</b></div><div><span class="sm mut">Kayıtlı son fiyatlara göre</span><br><b style="font-size:20px" class="${cls(V.d)}">${V.d >= 0 ? '+' : '−'}${fm(Math.abs(V.d))} (${fpct(V.base ? V.d / V.base : 0)})</b></div>
+    <div class="sm">${Object.entries(byT).map(([k, o]) => `${badgeSvg(k, 14)} ${CLS_AD[k] || k} <span class="${cls(o.n - o.b)}">${fpct(o.b ? o.n / o.b - 1 : 0)}</span>`).join(' &nbsp; ')}</div></div>
+    ${mv.length ? `<p class="xs" style="margin:8px 0 0">En çok etkileyen: ${mv.map(x => `<b>${esc(x.sym)}</b> <span class="${cls(x.r)}">${fpct(x.r)}</span>`).join(' · ')}</p>` : ''}
+    <p class="xs mut" style="margin:6px 0 0">${V.at.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} itibarıyla Yahoo anlık fiyatları; fonlarda içeriklerine göre tahmin. Kayıtlı değer günlük güncellemede netleşir. 5 dakikada bir yenilenir.</p>`;
+  clearTimeout(liveT); liveT = setTimeout(() => { if (view === 'ana' && !document.hidden) rLive(); }, 5 * 60e3 + 1000);
+}
+function donut(parts, total, label) {
+  const R = 70, r = 44, C2 = 90; let a0 = -Math.PI / 2, g = '';
+  for (const [, v, c] of parts) { const a1 = a0 + v / total * Math.PI * 2, big = a1 - a0 > Math.PI ? 1 : 0, P = (rr, a) => `${(C2 + rr * Math.cos(a)).toFixed(2)} ${(C2 + rr * Math.sin(a)).toFixed(2)}`;
+    if (v / total > .9999) g += `<circle cx="${C2}" cy="${C2}" r="${(R + r) / 2}" fill="none" stroke="${c}" stroke-width="${R - r}"/>`; else g += `<path d="M${P(R, a0)}A${R} ${R} 0 ${big} 1 ${P(R, a1)}L${P(r, a1)}A${r} ${r} 0 ${big} 0 ${P(r, a0)}Z" fill="${c}"/>`; a0 = a1; }
+  return `<svg viewBox="0 0 180 180" width="170" height="170" role="img" aria-label="${esc(label)}">${g}</svg>`;
+}
+const THEME_COL = ['#2f6bd8', '#c99a1e', '#1f8a87', '#e8862a', '#8a5cc2', '#c2410c', '#0f766e', '#64748b', '#b91c1c', '#4d7c0f', '#9333ea', '#0369a1', '#a16207', '#be185d'];
+function themeParts() {
+  const { lt } = lookThroughNow(); if (!lt.total) return null; const g = {};
+  for (const r of lt.rows) {
+    let k; const s = secOf(r), nm = (r.name || r.key || '').toLocaleLowerCase('tr');
+    if (r.cat === 'Altın / kıymetli maden' || r.cat === 'Altın (dolar bazlı)') k = /gümüş|gumus|silver|xag/.test(nm) ? 'Gümüş' : 'Altın';
+    else if (r.cat === 'Kripto') k = 'Kripto';
+    else if (r.cat === 'Borçlanma araçları') k = 'Tahvil / borçlanma';
+    else if (r.cat === 'Nakit / para piyasası') k = 'Nakit / para piyasası';
+    else if (s.eq) { const sec = s.sec || 'Diğer hisse'; k = /savunma|aerospace|defen/i.test((s.ind || '') + ' ' + sec + ' ' + nm) || /^ASELS|^SDTTR|^ONRYT|^PAPIL|^OTKAR/.test(r.key) ? 'Savunma' : /yarı iletken|semicond/i.test((s.ind || '') + (s.th || '')) ? 'Yarı iletken' : /teknoloji|technology|iletişim|communication|yazılım|software|internet/i.test(sec + ' ' + (s.ind || '')) ? 'Teknoloji' : /banka|bank/i.test(sec) ? 'Bankacılık' : /holding/i.test(sec) ? 'Holding' : (s.tr ? sec : 'Yabancı · ' + sec); }
+    else if (r.key === 'DIGER') k = 'Diğer / dağılımı bilinmeyen'; else k = r.cat || 'Diğer';
+    g[k] = (g[k] || 0) + r.total;
+  }
+  const cash = cashTL(); if (cash > 0) g['Nakit / mevduat (hesaplar)'] = (g['Nakit / mevduat (hesaplar)'] || 0) + cash;
+  const tot = Object.values(g).reduce((a, b) => a + b, 0), E = Object.entries(g).sort((a, b) => b[1] - a[1]);
+  const top = E.slice(0, 11), rest = E.slice(11).reduce((s, x) => s + x[1], 0); if (rest > 0) top.push(['Diğer', rest]);
+  return { parts: top.map(([k, v], i) => [k, v, THEME_COL[i % THEME_COL.length]]), tot };
+}
+function rDist() {
+  const box = $('#distBox'); if (!box) return; const P = portfolio(), byT = {}; P.pos.filter(p => p.qty > 0).forEach(p => byT[p.type] = (byT[p.type] || 0) + p.value); const cash = cashTL(); if (cash > 0) byT.nakit = cash;
+  const ct = Object.values(byT).reduce((a, b) => a + b, 0); if (!ct) { box.innerHTML = ''; return; }
+  const cp = Object.entries(byT).sort((a, b) => b[1] - a[1]).map(([k, v]) => [CLS_AD[k] || k, v, ({ fon: '#1f8a87', hisse: '#2f6bd8', emtia: '#c99a1e', coin: '#e8862a', nakit: '#7a8a7e' })[k] || '#64748b']);
+  const T = themeParts(), leg = (parts, tot) => `<div class="lgd" style="flex-direction:column;align-items:flex-start;gap:4px">${parts.map(([k, v, c]) => `<span class="sm"><i style="background:${c}"></i>${esc(k)} <b>%${fmt(v / tot * 100, 1)}</b> <span class="mut xs">${fm(v)}</span></span>`).join('')}</div>`;
+  box.innerHTML = `<div class="grid g2"><div class="card"><h3>Varlık sınıfları</h3><div class="row" style="gap:18px;align-items:center;flex-wrap:wrap">${donut(cp, ct, 'Varlık sınıfları')}${leg(cp, ct)}</div></div>
+    ${T ? `<div class="card"><h3>Gerçekte neye yatırım yapıyorsun? <span class="hap" tabindex="0" title="Fonların içindeki varlıklar dahil (KAP portföy raporları): sektör, tema, altın, gümüş, tahvil ve nakit dağılımı.">?</span></h3><div class="row" style="gap:18px;align-items:center;flex-wrap:wrap">${donut(T.parts, T.tot, 'Tema dağılımı')}${leg(T.parts, T.tot)}</div></div>` : ''}</div>`;
+}
+
+/* ================= Önemli gelişmeler: haber, etki ön analizi ve bildirim (kurallara dayalı) ================= */
+const NEWS_RULES = [
+  [/bedelsiz/i, 'Bedelsiz sermaye artırımı', 0, 'Pay sayısı artar, fiyat aynı oranda bölünür; değer değişmez. Gerçekleşince Hisseler sayfasındaki bedelsiz kontrolünden adetlerini düzelt.'],
+  [/bedelli|tahsisli|sermaye art[ıi]r[ıi]m/i, 'Bedelli / tahsisli sermaye artırımı', -1, 'Yeni pay ihracı kısa vadede fiyatı baskılayabilir ve payını sulandırır; rüçhan hakkı kullanmak ek nakit ister.'],
+  [/geri al[ıi]m/i, 'Pay geri alımı', 1, 'Şirket kendi payını alıyor: yönetim hisseyi ucuz buluyor sinyali, arz azalır.'],
+  [/temett[üu]|kâr pay[ıi]|kar pay[ıi]/i, 'Temettü', 1, 'Nakit getirisi; hak kullanım günü fiyat temettü kadar düşer. Ödemeden sonra Temettüler kartından kaydet.'],
+  [/s[öo]zle[şs]me|ihale|sipari[şs]|anla[şs]ma|i[şs] ili[şs]kisi|ihracat/i, 'Yeni iş / sözleşme', 1, 'Gelirleri artırabilir; etkisini anlamak için tutarı yıllık ciroyla karşılaştır.'],
+  [/finansal rapor|faaliyet raporu|bilan[çc]o|finansal tablo/i, 'Finansal sonuçlar', 0, 'Yeni mali tablolar geldi: karne, değerleme ve adil değer bir sonraki güncellemede yenilenir; analiz sayfasına bak.'],
+  [/pay sat[ıi][şs]|blok sat|ortakl[ıi]k yap[ıi]s|hisse sat/i, 'Ortak / blok satışı', -1, 'Büyük ortağın satışı arz baskısı yaratabilir; satışın fiyatı ve alıcısı önemli.'],
+  [/birle[şs]me|devral|sat[ıi]n al|iştirak edin|iştirak al/i, 'Birleşme / satın alma', 0, 'Etkisi ödenen fiyata ve finansmana bağlı; ayrıntıyı oku.'],
+  [/yat[ıi]r[ıi]m karar|kapasite|tesis|fabrika/i, 'Yatırım / kapasite', 1, 'Büyüme potansiyeli; nasıl finanse edileceğine dikkat.'],
+  [/derecelendirme|kredi notu/i, 'Kredi notu', 0, 'Not artışı borçlanma maliyetini düşürür, düşüş artırır; yönüne bak.'],
+  [/fiyat istikrar|kald[ıi]ra[çc]|borçlanma arac[ıi] ihrac|tahvil ihrac|bono ihrac/i, 'Borçlanma', 0, 'Yeni borçlanma: maliyeti ve kullanım amacı önemli.']
+];
+function exposureMap() {
+  const out = {}, P = portfolio(), cash = cashTL(), tot = P.value + Math.max(0, cash); if (!tot) return { out, tot };
+  for (const p of P.pos.filter(p => p.qty > 0)) { const k = p.sym; out[k] = out[k] || { d: 0, i: 0, via: [] }; out[k].d += p.value / tot; }
+  try { for (const f of P.pos.filter(p => p.qty > 0 && p.type === 'fon')) { const a = S.assets[f.sym]; const lt = C.lookThrough([{ sym: f.sym, value: f.value }], S.assets); for (const r of lt.rows) { if (!/^Hisse · Türkiye|^Hisse$/.test(r.cat)) continue; const k = /^TRA/.test(r.key) ? (S.radar?.rows?.[r.key.slice(3, 8)] ? r.key.slice(3, 8) : r.key.slice(3, 7)) : r.key; out[k] = out[k] || { d: 0, i: 0, via: [] }; out[k].i += r.total / tot; out[k].via.push(f.sym); } } } catch (e) { }
+  return { out, tot };
+}
+function newsBrief() {
+  const td = today(), E = exposureMap().out, items = [], seenT = new Set(), watch = new Set(Object.values(S.assets).filter(isWatch).map(a => a.sym));
+  const rel = sym => { const e = E[sym]; return e ? e.d + e.i : 0; };
+  const add = (o) => { const k = (o.sym || '') + '|' + String(o.t).slice(0, 60).toLowerCase(); if (seenT.has(k)) return; seenT.add(k); items.push(o); };
+  const analyze = (sym, t, isRiskN) => {
+    const rule = isRiskN ? ['', 'Risk / hukuki gelişme', -1, 'Olumsuz bir gelişme: riskli listeye almayı ve pozisyon büyüklüğünü gözden geçirmeyi düşün.'] : NEWS_RULES.find(r => r[0].test(t)) || null;
+    const e = E[sym] || { d: 0, i: 0, via: [] }, w = e.d + e.i, a = S.assets[sym], s = a ? sig(a) : null, V = a && a.type === 'hisse' ? (() => { try { return valOf(a); } catch (er) { return null; } })() : null, adv = [];
+    if (w > 0) adv.push(`Portföyünün <b>%${fmt(w * 100, 1)}</b>'i${e.i > .0005 ? ` (doğrudan %${fmt(e.d * 100, 1)}, fonlar üzerinden %${fmt(e.i * 100, 1)}: ${[...new Set(e.via)].slice(0, 3).map(esc).join(', ')})` : ''}.`);
+    else if (watch.has(sym)) adv.push('Takip listende; portföyünde yok.');
+    const dir = rule ? rule[2] : 0;
+    if (dir < 0 && w > .05) adv.push('Payın yüksek: pozisyon büyüklüğünü ve stop seviyesini gözden geçir.');
+    if (dir > 0 && w > .15) adv.push('Ağırlık zaten yüksek; olumlu habere rağmen ek alım riski artırır.');
+    if (dir >= 0 && V && !V.few && V.mos > .2) adv.push(`Değerleme ucuz görünüyor (güvenlik marjı ${fpct(V.mos)}).`);
+    if (dir >= 0 && V && !V.few && V.mos < -.15) adv.push(`Fiyat adil değerin üstünde (${fpct(V.mos)}); olumlu haber fiyatlanmış olabilir.`);
+    if (s?.comb) adv.push(`Sinyal: ${s.comb.label}.`);
+    return { cat: rule ? rule[1] : 'Bildirim', dir, why: rule ? rule[3] : '', adv, w };
+  };
+  for (const n of (S.news || []).filter(n => n && n.kat === 'kap' && n.d && dayDiff(n.d, td) <= 3)) for (const sym of (n.ilgili || [])) { if (!(rel(sym) > .002 || watch.has(sym))) continue; const r = isRiskTxt(n.t); const A = analyze(sym, n.t, r); add({ id: 'k:' + (n.u || n.t), d: n.d, sym, t: n.t, u: n.u, src: 'KAP', ...A }); }
+  for (const [sym, L] of Object.entries(S.risk?.items || {})) { if (!(rel(sym) > .002 || watch.has(sym))) continue; for (const x of L.filter(x => dayDiff(x.d, td) <= 3)) add({ id: 'r:' + sym + x.d + x.t, d: x.d, sym, t: x.t, src: 'KAP risk taraması', ...analyze(sym, x.t, true) }); }
+  for (const a of Object.values(S.assets)) { if (!(rel(a.sym) > .01) || !(a.gn || []).length) continue; for (const g of a.gn.filter(g => dayDiff(g.d, td) <= 2 && (g.r || NEWS_RULES.some(r => r[0].test(g.t))))) add({ id: 'g:' + (g.u || g.t), d: g.d, sym: a.sym, t: g.t, u: g.u, src: g.src || 'Basın', ...analyze(a.sym, g.t, !!g.r) }); }
+  // Makro: politika faizi kararı
+  const ppk = S.macro?.ppk || []; if (ppk.length > 1) { const [d, v] = ppk[ppk.length - 1], pv = ppk[ppk.length - 2][1]; if (dayDiff(d, td) <= 4 && v !== pv) { const th = themeParts(), part = k => th ? (th.parts.find(p => p[0] === k)?.[1] || 0) / th.tot : 0, cut = v < pv; add({ id: 'ppk:' + d, d, sym: 'TCMB', t: `Politika faizi %${fmt(pv, 2)} → %${fmt(v, 2)}`, src: 'TCMB', cat: cut ? 'Faiz indirimi' : 'Faiz artırımı', dir: 0, w: 1, why: cut ? 'İndirim genelde bankalar, borçlu şirketler ve hisse piyasası için olumlu; mevduat ve para piyasası fonlarının getirisini düşürür.' : 'Artırım TL mevduat ve para piyasası getirisini yükseltir; hisse değerlemelerini baskılayabilir.', adv: [`Portföyünde bankacılık %${fmt(part('Bankacılık') * 100, 1)}, nakit/para piyasası %${fmt((part('Nakit / para piyasası') + part('Nakit / mevduat (hesaplar)')) * 100, 1)}, tahvil %${fmt(part('Tahvil / borçlanma') * 100, 1)}.`] }); } }
+  return items.sort((p, q) => q.d.localeCompare(p.d) || (q.dir < 0) - (p.dir < 0) || q.w - p.w).slice(0, 25);
+}
+function isRiskTxt(t) { try { return /konkordato|iflas|yakın izleme|tedbir|brüt takas|tek fiyat|işlem yasağı|soruşturma|gözaltı|tutukla|suç duyurusu|kayyum|kayyım|haciz|temerrüt|borca batık|manipülasyon|aklama|masak|el konul|dolandırıcılık|vurgun/i.test(t); } catch (e) { return false; } }
+function rNewsBrief() {
+  const box = $('#newsBrief'); if (!box) return; let L = []; try { L = newsBrief(); } catch (e) { console.error(e); }
+  const on = S.settings.newsNotif !== 0;
+  if (!L.length) { box.hidden = true; return; } box.hidden = false;
+  const tag = d => d > 0 ? '<span class="tag up">olumlu</span>' : d < 0 ? '<span class="tag dn">olumsuz</span>' : '<span class="tag">nötr</span>';
+  box.innerHTML = `<h3>Önemli gelişmeler <span class="xs mut">(son 3 gün, portföyünü ve takip listeni ilgilendirenler)</span></h3>
+    <ul class="li2" style="margin:0">${L.slice(0, 10).map(x => `<li><span class="xs mut">${dtr(x.d)} · ${esc(x.src)}</span> ${tag(x.dir)} <b>${esc(x.sym)}</b> · ${esc(x.cat)}<br>${x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(String(x.t).slice(0, 200))}</a>` : esc(String(x.t).slice(0, 200))}${x.why ? `<br><span class="sm">${esc(x.why)}</span>` : ''}${x.adv.length ? `<br><span class="sm"><b>Senin için:</b> ${x.adv.join(' ')}</span>` : ''}${S.assets[x.sym] ? ` <a href="#" data-go="${esc(x.sym)}" class="xs">analiz</a>` : ''}</li>`).join('')}</ul>
+    ${L.length > 10 ? `<p class="xs mut">+${L.length - 10} gelişme daha</p>` : ''}
+    <div class="row" style="gap:12px;margin-top:10px;align-items:center"><label class="chk-l"><input type="checkbox" data-nnot${on ? ' checked' : ''}> Yeni önemli gelişmelerde masaüstü bildirimi gönder</label></div>
+    <p class="xs mut" style="margin:6px 0 0">Ön analiz kurallara dayanır (haber türü, portföydeki doğrudan ve fonlar üzerinden payın, sinyal ve değerleme); yatırım tavsiyesi değildir, haberin kendisini oku.</p>`;
+}
+document.addEventListener('change', async e => { const c = e.target.closest('[data-nnot]'); if (!c) return; S.settings.newsNotif = c.checked ? 1 : 0; await putSettings(); });
+function checkNews() {
+  if (!DESK || S.settings.newsNotif === 0) return; let L = []; try { L = newsBrief(); } catch (e) { return; }
+  let seen; try { seen = JSON.parse(localStorage.getItem('gorulenGelisme') || 'null'); } catch (e) { seen = null; }
+  const ids = L.map(x => x.id); if (!seen) { try { localStorage.setItem('gorulenGelisme', JSON.stringify(ids)); } catch (e) { } return; }
+  const set = new Set(seen), fresh = L.filter(x => !set.has(x.id) && (x.dir !== 0 || x.w > .02 || x.sym === 'TCMB'));
+  fresh.slice(0, 3).forEach(x => window.pusula.notify(`${x.sym} · ${x.cat}${x.dir < 0 ? ' (olumsuz)' : x.dir > 0 ? ' (olumlu)' : ''}`, `${String(x.t).slice(0, 120)}${x.w > 0 && x.w < 1 ? ` — portföyünün %${fmt(x.w * 100, 1)}'i` : ''}`));
+  try { localStorage.setItem('gorulenGelisme', JSON.stringify([...new Set([...ids, ...seen])].slice(0, 500))); } catch (e) { }
+}
 
 /* ================= Türkiye makro paneli ================= */
 const ymAdd = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
@@ -2248,45 +2378,77 @@ function fundDailyCard(a) {
     </div>
     <p class="xs mut" style="margin:10px 0 0">Yatırımcı sayısı ve büyüklük TEFAS'tan günde bir kaydedilir; geçmişleri uygulama kullandıkça birikir.</p></div>`;
 }
-async function fundEst(a) {
-  const h = C.latestHold(a); if (!h || !DESK) return { err: h ? 'Masaüstü uygulamasında hesaplanır.' : 'Fon içeriği gelince hesaplanır.' };
-  const lt1 = C.lookThrough([{ sym: a.sym, value: 1 }], S.assets), rows = lt1.rows.filter(r => /^Hisse/.test(r.cat)).slice(0, 40);
-  const map = rows.map(r => { const s = secOf(r); let y = null; if (s.tr) { const k = r.key; y = (/^TRA/.test(k) ? (S.radar?.rows?.[k.slice(3, 8)] ? k.slice(3, 8) : k.slice(3, 7)) : k) + '.IS'; } else { const m = S.secmap?.map?.[r.key]; y = m?.s || (S.assets[r.key]?.mkt === 'US' ? (S.assets[r.key].src || r.key) : null); } return { r, y, fx: !s.tr }; }).filter(x => x.y);
-  if (!map.length) return { err: 'İçerikteki hisseler için piyasa sembolü bulunamadı.' };
-  let mv; try { mv = await window.pusula.liveMoves([...map.map(x => x.y), 'USDTRY=X']); } catch (e) { return { err: 'Piyasa verisi alınamadı.' }; }
-  // İki yöntem: (1) 18:00 BIST kapanış saatindeki fiyatlar, (2) piyasa kapanışları. Hangisinin tuttuğu zamanla görülür.
-  const fxm = mv['USDTRY=X'] || {}, run = key => { let e = 0, cov = 0, wF = 0, wT = 0, ds = []; const con = [];
-    for (const x of map) { const m = mv[x.y]; if (!m || m[key] == null) continue; const f = x.fx ? (fxm[key] || 0) : 0, rr = x.fx ? (1 + m[key]) * (1 + f) - 1 : m[key]; e += x.r.total * rr; cov += x.r.total; if (x.fx) wF += x.r.total; else wT += x.r.total; ds.push(m[key === 'r18' ? 'd18' : 'd']); con.push({ n: x.r.name, w: x.r.total, r: m[key], c: x.r.total * rr }); }
-    con.sort((p, q) => Math.abs(q.c) - Math.abs(p.c)); return cov ? { e, cov, wF, wT, con, d: ds.filter(Boolean).sort().pop(), fx: fxm[key] || 0 } : null; };
-  const A = run('r18'), B = run('r');
-  if (!A && !B) return { err: 'Piyasa verisi bulunamadı.' };
-  const M = A || B;
-  // TEFAS fiyatı bir önceki iş gününün değerlemesiyle açıklanır: o günün verisi ertesi iş günü tarihli fiyata yansır
+/* ---- Fon fiyat tahmini (v2): tüm varlık türleri + son 60 günle kalibrasyon ----
+   Hisse ve yabancı BYF: Yahoo günlük kapanışlar (bugünün çubuğu canlı fiyat). Altın/gümüş: vadeli × dolar/TL.
+   Tahvil, mevduat, repo ve kalan kısım: politika faizine göre günlük getiri. Zamanlama (fon fiyatı aynı gün mü,
+   bir iş günü sonra mı; yabancı hisselerde bir gün gecikme var mı) ve ölçek (beta) geçmiş gerçekleşmelerden seçilir. */
+function fundItems(a) {
+  const h = C.latestHold(a); if (!h) return { items: [], cov: 0, carry: 1, noHold: true };
+  const lt1 = C.lookThrough([{ sym: a.sym, value: 1 }], S.assets), out = [];
+  for (const r of lt1.rows) {
+    const w = r.total; if (!(w > 0) || r.key === 'DIGER') continue; let y = null, fx = false;
+    if (/^Hisse/.test(r.cat) || r.cat === 'Fon / BYF') { y = ySymOf(r); if (!y && r.cat === 'Fon / BYF') y = S.secmap?.map?.[r.key]?.s || null; fx = !!y && !/\.IS$/.test(y); }
+    else if (r.cat === 'Altın / kıymetli maden') { y = /gumus|gümüş|silver|xag/i.test((r.name || '') + ' ' + r.key) ? 'SI=F' : 'GC=F'; fx = true; }
+    if (y) out.push({ y, fx, w, n: r.name || r.key });
+  }
+  const cov = out.reduce((s, x) => s + x.w, 0); return { items: out, cov: Math.min(1, cov), carry: Math.max(0, 1 - cov), date: h.date };
+}
+function fundFit(a, H, F) {
+  const px = (a.px || []).map(r => [r[0], r[4]]).filter(r => r[1] > 0); if (px.length < 25) return null;
+  const fxS = H['USDTRY=X'] || [], days = fxS.map(r => r[0]);
+  const at = (ser, d, strict) => { let v = null; for (const r of ser || []) { if (strict ? r[0] >= d : r[0] > d) break; v = r[1]; } return v; };
+  const shift = (d, L) => { if (!L) return d; let i = days.findIndex(x => x >= d); if (i < 0) i = days.length; return days[Math.max(0, i - L)] || d; };
+  const rate = ((S.macro?.ppk || []).slice(-1)[0]?.[1] || 40) / 100, carryD = n => (1 + rate) ** (n / 365) - 1;
+  const est = (v0, v1, Fl) => { if (!(v1 > v0)) return null; let e = 0, cw = 0; const con = [];
+    for (const x of F.items) { const s = H[x.y]; if (!s) continue; const st = Fl && x.fx && x.y !== 'GC=F' && x.y !== 'SI=F', p0 = at(s, v0, st), p1 = at(s, v1, st); if (!p0 || !p1) continue; let r = p1 / p0 - 1; if (x.fx) { const f0 = at(fxS, v0), f1 = at(fxS, v1); if (f0 && f1) r = (1 + r) * (f1 / f0) - 1; } e += x.w * r; cw += x.w; con.push({ n: x.n, w: x.w, r, c: x.w * r }); }
+    const cd = Math.round((Date.parse(v1) - Date.parse(v0)) / 864e5); e += (1 - cw) * carryD(cd); return { e, cw, con }; };
+  const V = [[1, 0], [0, 0], [1, 1], [0, 1]], recent = px.slice(-61), res = [];
+  for (const [L, Fl] of V) {
+    const pts = []; for (let j = 1; j < recent.length; j++) { const v0 = shift(recent[j - 1][0], L), v1 = shift(recent[j][0], L), E = est(v0, v1, Fl); if (E) pts.push([E.e, recent[j][1] / recent[j - 1][1] - 1, recent[j][0]]); }
+    if (pts.length < 15) continue;
+    const n = pts.length, mx = pts.reduce((s, p) => s + p[0], 0) / n, my = pts.reduce((s, p) => s + p[1], 0) / n;
+    let sxy = 0, sxx = 0, syy = 0; for (const [x, y] of pts) { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; syy += (y - my) ** 2; }
+    let b = sxx > 1e-12 ? sxy / sxx : 0; b = Math.max(0, Math.min(1.5, b)); const a0 = my - b * mx, r2 = sxx > 1e-12 && syy > 0 ? (sxy * sxy) / (sxx * syy) : 0;
+    const fit = pts.map(([x, y, d]) => ({ d, f: a0 + b * x, g: y, raw: x }));
+    res.push({ L, Fl, a: a0, b, r2, n, mae: fit.reduce((s, p) => s + Math.abs(p.g - p.f), 0) / n, maeRaw: fit.reduce((s, p) => s + Math.abs(p.g - p.raw), 0) / n, hit: fit.filter(p => Math.abs(p.g) > 1e-5 && Math.sign(p.g) === Math.sign(p.f)).length / Math.max(1, fit.filter(p => Math.abs(p.g) > 1e-5).length), fit });
+  }
+  if (!res.length) return null;
+  res.sort((p, q) => q.r2 - p.r2 || p.mae - q.mae); const m = res[0];
+  // bugünün tahmini: son fon fiyatının değerleme gününden bugüne
+  const tLast = px[px.length - 1][0], vLast = shift(tLast, m.L), vNow = days[days.length - 1];
   const nextBiz = d => { const t = new Date(d + 'T12:00:00Z'); do { t.setUTCDate(t.getUTCDate() + 1); } while ([0, 6].includes(t.getUTCDay())); return t.toISOString().slice(0, 10); };
-  const target = nextBiz(M.d), px = (a.px || []).map(r => [r[0], r[4]]);
-  const gOf = t => { const i = px.findIndex(r => r[0] === t); return i > 0 ? px[i][1] / px[i - 1][1] - 1 : null; };
-  const actual = gOf(target);
-  const prev = (a.lest || []).find(x => x.t === target), rec = { t: target, e: A ? +A.e.toFixed(5) : null, c: B ? +B.e.toFixed(5) : null };
-  if (!prev || Math.abs((prev.e ?? 0) - (rec.e ?? 0)) > 1e-4 || Math.abs((prev.c ?? 0) - (rec.c ?? 0)) > 1e-4) { a.lest = [...(a.lest || []).filter(x => x.t !== target), rec].sort((p, q) => p.t.localeCompare(q.t)).slice(-40); putAsset(a).catch(() => { }); }
+  let now = null; if (vNow > vLast) { const E = est(vLast, vNow, m.Fl); if (E) now = { raw: E.e, e: m.a + m.b * E.e, cw: E.cw, con: E.con.sort((p, q) => Math.abs(q.c) - Math.abs(p.c)), v0: vLast, v1: vNow, target: m.L ? nextBiz(vNow) : vNow }; }
+  return { m, all: res, now, tLast };
+}
+var fmCache = new Map();
+async function fundEst(a) {
+  if (!DESK) return { err: 'Masaüstü uygulamasında hesaplanır.' };
+  const F = fundItems(a), syms = [...new Set([...F.items.map(x => x.y), 'USDTRY=X'])].slice(0, 60);
+  const ck = a.sym + '|' + (F.date || '') + '|' + (a.px || []).length, c = fmCache.get(ck); if (c && Date.now() - c.t < 10 * 60e3) return c.v;
+  let H; try { H = await window.pusula.histCloses(syms); } catch (e) { return { err: 'Piyasa verisi alınamadı.' }; }
+  const R = fundFit(a, H, F); if (!R) return { err: 'Tahmin için yeterli fiyat geçmişi yok (en az 25 gün).' };
+  const { m, now } = R, px = (a.px || []).map(r => [r[0], r[4]]), gOf = t => { const i = px.findIndex(r => r[0] === t); return i > 0 ? px[i][1] / px[i - 1][1] - 1 : null; };
+  if (now) { const rec = { t: now.target, e: +now.e.toFixed(5) }, prev = (a.lest || []).find(x => x.t === rec.t); if (!prev || Math.abs((prev.e ?? 0) - rec.e) > 1e-4) { a.lest = [...(a.lest || []).filter(x => x.t !== rec.t), rec].sort((p, q) => p.t.localeCompare(q.t)).slice(-40); putAsset(a).catch(() => { }); } }
   const done = (a.lest || []).map(x => ({ ...x, g: gOf(x.t) })).filter(x => x.g != null).slice(-10);
-  const acc = k => { const L = done.filter(x => x[k] != null); return L.length >= 3 ? { mae: L.reduce((s, x) => s + Math.abs(x.g - x[k]), 0) / L.length, dir: L.filter(x => Math.sign(x.g) === Math.sign(x[k])).length, n: L.length } : null; };
-  const aE = acc('e'), aC = acc('c');
-  return { A, B, M, target, actual, done, aE, aC };
+  const aE = done.length >= 3 ? { mae: done.reduce((s, x) => s + Math.abs(x.g - x.e), 0) / done.length, dir: done.filter(x => Math.sign(x.g) === Math.sign(x.e)).length, n: done.length } : null;
+  const M = now ? { e: now.e, raw: now.raw, cov: F.cov, cw: now.cw, con: now.con, d: now.v1 } : null;
+  const v = { F, m, M, A: M, target: now?.target, actual: now ? gOf(now.target) : null, done, aE, tLast: R.tLast, noHold: F.noHold };
+  fmCache.set(ck, { t: Date.now(), v }); return v;
 }
 async function fundLiveFill(a) {
   if (!$('#fLive')) return;
   const R = await fundEst(a);
   if (selA !== a.sym || !$('#fLive')) return;
   if (R.err) { $('#fLive').textContent = R.err; return; }
-  const { A, B, M, target, actual, done, aE, aC } = R;
+  const { F, m, M, target, actual, done, aE } = R, varAd = `${m.L ? 'piyasadaki hareket fon fiyatına ertesi iş günü yansıyor' : 'fon fiyatı aynı günün piyasa kapanışıyla hesaplanıyor'}${m.Fl ? '; yabancı hisseler bir gün gecikmeli' : ''}`;
   $('#fLive').classList.remove('mut');
-  $('#fLive').innerHTML = `<p style="margin:0 0 4px;font-size:17px">${actual == null ? `<b>${dtr(target)}</b> fiyatına beklenen etki` : `${dtr(target)} fiyatı için tahmin`}: <b class="${cls(M.e)}">${fpct(M.e)}</b></p>
-    <p class="xs mut" style="margin:0 0 4px">${A ? `${dtr(M.d)} saat 18:00 (BIST kapanışı) fiyatlarıyla, bir önceki işlem gününün aynı saatine göre` : `${dtr(M.d)} kapanışlarıyla`} · fonun %${fmt(M.cov * 100, 0)}'lik hisse kısmı${M.fx ? ` · dolar/TL ${fpct(M.fx)}` : ''}${actual != null ? ` · <b>gerçekleşen <span class="${cls(actual)}">${fpct(actual)}</span></b>` : ' · TEFAS fiyatı henüz açıklanmadı'}</p>
-    ${A && B ? `<p class="xs" style="margin:0 0 10px">Piyasa kapanışlarına göre hesaplansaydı: <span class="${cls(B.e)}">${fpct(B.e)}</span></p>` : ''}
-    <div class="lv">${M.con.slice(0, 8).map(c => `<span>${esc(c.n)} <span class="xs mut">%${fmt(c.w * 100, 1)}</span></span><span><span class="${cls(c.r)}">${fpct(c.r)}</span> <span class="xs mut">→ ${c.c >= 0 ? '+' : '−'}${fmt(Math.abs(c.c) * 100, 2)} puan</span></span>`).join('')}</div>
-    ${done.length ? `<h4 style="margin:14px 0 4px">Önceki tahminler ve gerçekleşen</h4><div class="lv">${done.slice().reverse().map(x => `<span>${dtr(x.t)}</span><span>${x.e != null ? `18:00 <span class="${cls(x.e)}">${fpct(x.e)}</span> · ` : ''}${x.c != null ? `kapanış <span class="${cls(x.c)}">${fpct(x.c)}</span> · ` : ''}gerçek <b class="${cls(x.g)}">${fpct(x.g)}</b></span>`).join('')}</div>
-      ${aE || aC ? `<p class="xs" style="margin:6px 0 0">${aE ? `18:00 yöntemi: ortalama sapma ${fmt(aE.mae * 100, 2)} puan, yön ${aE.dir}/${aE.n}. ` : ''}${aC ? `Kapanış yöntemi: ortalama sapma ${fmt(aC.mae * 100, 2)} puan, yön ${aC.dir}/${aC.n}.` : ''}${aE && aC ? ` <b>${aE.mae <= aC.mae ? '18:00 yöntemi' : 'Kapanış yöntemi'} bu fonda daha iyi tutuyor.</b>` : ''}</p>` : ''}` : ''}
-    <p class="xs mut" style="margin:8px 0 0">Fikir vermesi için kaba bir hesap. Nakit, tahvil ve fon giderleri hesaba girmez; rapor tarihinden bu yana fonun içeriği değişmiş olabilir. Tahminler saklanır ve TEFAS fiyatı gelince karşılaştırılır.</p>`;
+  $('#fLive').innerHTML = `${M ? `<p style="margin:0 0 4px;font-size:17px">${actual == null ? `<b>${dtr(target)}</b> fiyatına beklenen değişim` : `${dtr(target)} fiyatı için tahmin`}: <b class="${cls(M.e)}">${fpct(M.e)}</b>${actual != null ? ` · gerçekleşen <b class="${cls(actual)}">${fpct(actual)}</b>` : ''}</p>
+    <p class="xs mut" style="margin:0 0 8px">${dtr(M.d)} itibarıyla piyasa fiyatlarıyla; fonun %${fmt(M.cw * 100, 0)}'i piyasa fiyatından, kalanı (tahvil, mevduat, repo, raporda olmayan) faiz getirisiyle hesaplandı.${F.noHold ? ' Fonun KAP portföy raporu yok; tahmin fonun kendi geçmiş davranışına dayanıyor.' : ''}</p>` : `<p class="sm" style="margin:0 0 8px">TEFAS fiyatı (${dtr(R.tLast)}) piyasadaki son günü zaten yansıtıyor; yeni tahmin bir sonraki işlem gününde.</p>`}
+    <div class="lv" style="margin-bottom:8px"><span>Model doğruluğu (son ${m.n} gün) <span class="hap" tabindex="0" title="Aynı model son günlerde her gün uygulandı ve TEFAS'ta gerçekleşen değişimle karşılaştırıldı. Ayarlı model: fonun içeriğe göre beklenen hareketinin ne kadarını gerçekte yansıttığı (ölçek) ve fon giderleri geçmişten öğrenildi.">?</span></span><span>ortalama sapma <b>${fmt(m.mae * 100, 2)} puan</b> · yön isabeti <b>%${fmt(m.hit * 100, 0)}</b> · açıklama gücü %${fmt(m.r2 * 100, 0)}</span>
+      <span>Ayarsız hesaba göre</span><span>ortalama sapma ${fmt(m.maeRaw * 100, 2)} puandı; ölçek ${fmt(m.b, 2)}</span><span>Zamanlama</span><span class="sm">${esc(varAd)}</span></div>
+    ${M && M.con.length ? `<div class="lv">${M.con.slice(0, 8).map(c => `<span>${esc(c.n)} <span class="xs mut">%${fmt(c.w * 100, 1)}</span></span><span><span class="${cls(c.r)}">${fpct(c.r)}</span> <span class="xs mut">→ ${c.c >= 0 ? '+' : '−'}${fmt(Math.abs(c.c) * 100, 2)} puan</span></span>`).join('')}</div>` : ''}
+    ${done.length ? `<h4 style="margin:14px 0 4px">Önceki tahminler ve gerçekleşen</h4><div class="lv">${done.slice().reverse().map(x => `<span>${dtr(x.t)}</span><span>tahmin <span class="${cls(x.e)}">${fpct(x.e)}</span> · gerçekleşen <b class="${cls(x.g)}">${fpct(x.g)}</b></span>`).join('')}</div>${aE ? `<p class="xs" style="margin:6px 0 0">Kayıtlı tahminlerde ortalama sapma ${fmt(aE.mae * 100, 2)} puan, yön ${aE.dir}/${aE.n}.</p>` : ''}` : ''}
+    <p class="xs mut" style="margin:8px 0 0">Fikir vermesi için tahmin. Rapor tarihinden bu yana fonun içeriği değişmiş olabilir; model her açılışta son 60 günle yeniden ayarlanır.</p>`;
 }
 
 /* ================= Telefon için özet dosyası (pusula-mobil.json) ================= */
@@ -2351,7 +2513,7 @@ var mobT = null, estT = null;
 // Elde tutulan fonların tahminini arka planda güncelle (telefon özeti de görsün); en çok 30 dakikada bir
 async function fundEstAll() {
   if (!DESK || fundEstAll.busy) return;
-  const L = portfolio('fon').pos.filter(p => p.qty > 0).map(p => S.assets[p.sym]).filter(a => a && C.latestHold(a)), key = L.map(a => a.sym + C.latestHold(a).date).join(',');
+  const L = portfolio('fon').pos.filter(p => p.qty > 0).map(p => S.assets[p.sym]).filter(a => a && (a.px || []).length > 25), key = L.map(a => a.sym + (C.latestHold(a)?.date || '') + (a.px || []).length).join(',');
   if (!L.length || (fundEstAll.key === key && Date.now() - fundEstAll.at < 30 * 60e3)) return;
   fundEstAll.busy = true;
   try { for (const a of L) { try { await fundEst(a); } catch (e) { } } fundEstAll.key = key; fundEstAll.at = Date.now(); } finally { fundEstAll.busy = false; }

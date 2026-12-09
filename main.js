@@ -220,6 +220,15 @@ ipcMain.handle('press-news', async (e, sym, name) => {
 });
 // Fon içindeki hisselerin son günlük hareketi (fon detayında tahmini günlük hareket için)
 const liveCache = new Map();
+// Fon tahmin modeli için günlük kapanışlar (6 ay; bugünün çubuğu canlı fiyat, 10 dk önbellek)
+const hcCache = new Map();
+ipcMain.handle('hist-closes', async (e, syms) => {
+  if (!Array.isArray(syms)) return {}; syms = syms.filter(x => typeof x === 'string' && /^[A-Za-z0-9.^=\-]{1,20}$/.test(x)).slice(0, 80);
+  const out = {}; let k = 0; const todo = [];
+  for (const s of syms) { const c = hcCache.get(s); if (c && Date.now() - c.t < 10 * 60e3) out[s] = c.v; else todo.push(s); }
+  const worker = async () => { while (k < todo.length) { const s = todo[k++]; try { const r = await sources.yahoo(s, '6mo'); const v = r.map(x => [x[0], x[4]]); hcCache.set(s, { t: Date.now(), v }); out[s] = v; } catch (err) { } } };
+  await Promise.all([worker(), worker(), worker(), worker()]); return out;
+});
 ipcMain.handle('live-moves', async (e, syms) => {
   if (!Array.isArray(syms)) return {}; syms = syms.filter(x => typeof x === 'string' && /^[A-Za-z0-9.^=\-]{1,20}$/.test(x)).slice(0, 80);
   const key = syms.slice().sort().join(','), c = liveCache.get(key); if (c && Date.now() - c.t < 10 * 60e3) return c.v;
@@ -401,6 +410,13 @@ async function selftest() {
       const h=evdsPanel(E); document.querySelector('#evBox2').innerHTML=h; return document.querySelector('#evBox2').innerText.slice(0,900); } catch(e) { return 'HATA '+e.message; } })()`);
     await win.webContents.executeJavaScript("document.querySelector('#evBox2')?.scrollIntoView()"); await wait(500); await shot('58-evds-ornek');
     result.makro = await win.webContents.executeJavaScript("document.querySelector('#mkPanel')?.innerText.slice(0,2000)||null");
+    for (const f of ['KUT', 'YAY', 'AFT']) { await win.webContents.executeJavaScript(`scrollTo(0,0); window.pusulaGo('${f}')`); for (let k = 0; k < 15; k++) { await wait(2000); const t = await win.webContents.executeJavaScript("document.querySelector('#fLive')?.innerText||''"); if (!/alınıyor|hesaplanıyor|^$/.test(t)) break; } result['fonTahmin' + f] = await win.webContents.executeJavaScript("document.querySelector('#fLive')?.innerText.slice(0,900)||null"); }
+    await win.webContents.executeJavaScript("document.querySelector('#fLive')?.scrollIntoView()"); await wait(400); await shot('59-fon-tahmin');
+    await win.webContents.executeJavaScript("scrollTo(0,0); location.hash='ana'"); for (let k = 0; k < 15; k++) { await wait(2000); const t = await win.webContents.executeJavaScript("document.querySelector('#liveBox')?.innerText||''"); if (/Anlık tahmini/.test(t)) break; }
+    await shot('60-ana-canli'); result.anaCanli = await win.webContents.executeJavaScript("document.querySelector('#liveBox')?.innerText||null");
+    await win.webContents.executeJavaScript("document.querySelector('#distBox')?.scrollIntoView()"); await wait(500); await shot('61-ana-dagilim');
+    result.anaDagilim = await win.webContents.executeJavaScript("document.querySelector('#distBox')?.innerText.slice(0,900)||null");
+    result.haberOzet = await win.webContents.executeJavaScript("document.querySelector('#newsBrief')?.hidden ? 'gizli (gelişme yok)' : document.querySelector('#newsBrief')?.innerText.slice(0,1200)");
     await win.webContents.executeJavaScript("scrollTo(0,0); window.pusulaGo('THYAO')"); await wait(2000);
     await win.webContents.executeJavaScript("[...document.querySelectorAll('#aBody h3')].find(h=>h.textContent.startsWith('Al/sat'))?.scrollIntoView()"); await wait(500); await shot('55-sinyal-testi');
     result.sinyalTesti = await win.webContents.executeJavaScript("[...document.querySelectorAll('#aBody h3')].find(h=>h.textContent.startsWith('Al/sat'))?.closest('.card')?.innerText.slice(0,1400)||null");
