@@ -556,8 +556,9 @@ const C = (() => {
   // Fon / ETF kalemini türüne göre sınıflandır (açılamayan iç fonlar için): ad ve TEFAS türünden
   const YSEC = { technology: 'Technology', realestate: 'Real Estate', consumer_cyclical: 'Consumer Cyclical', basic_materials: 'Basic Materials', consumer_defensive: 'Consumer Defensive', financial_services: 'Financial Services', healthcare: 'Healthcare', utilities: 'Utilities', communication_services: 'Communication Services', energy: 'Energy', industrials: 'Industrials' };
   function fundCat(it, cat) {
-    const c = String(it.code || it.tk || '').toUpperCase(), info = cat && cat[c], s = norm((it.name || '') + ' ' + (info ? info.ad + ' ' + info.tur : '') + ' ' + (it.t || ''));
-    if (/gumus|silver|slv|altin|gold|kiymetlimaden|maden/.test(s)) return 'Altın / kıymetli maden';
+    const c = String(it.code || it.tk || '').toUpperCase(), info = cat && cat[c], s = norm((it.name || '') + ' ' + (it.tk || '') + ' ' + (info ? info.ad + ' ' + info.tur : '') + ' ' + (it.t || ''));
+    if (/gmstr|zsilv|gumus|silver|slv|sivr|pslv/.test(s)) return 'Altın / kıymetli maden';
+    if (/gldtr|zgold|qtgld|altin|gold|kiymetlimaden|maden/.test(s)) return 'Altın / kıymetli maden';
     if (/parapiyasa|kisavadeli|likit|moneymarket/.test(s)) return 'Nakit / para piyasası';
     if (/borclanma|kirasertifika|tahvil|bono|eurobond|sukuk|bond|treasury/.test(s)) return 'Borçlanma araçları';
     return null;

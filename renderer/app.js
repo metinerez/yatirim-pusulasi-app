@@ -1272,7 +1272,7 @@ function themeParts() {
   const { lt } = lookThroughNow(); if (!lt.total) return null; const g = {};
   for (const r of lt.rows) {
     let k; const s = secOf(r), nm = (r.name || r.key || '').toLocaleLowerCase('tr');
-    if (r.cat === 'Altın / kıymetli maden' || r.cat === 'Altın (dolar bazlı)') k = /gümüş|gumus|silver|xag/.test(nm) ? 'Gümüş' : 'Altın';
+    if (r.cat === 'Altın / kıymetli maden' || r.cat === 'Altın (dolar bazlı)') k = /gümüş|gumus|silver|xag|gmstr|\bslv|sivr|zsilv/.test(nm) ? 'Gümüş' : 'Altın';
     else if (r.cat === 'Kripto') k = 'Kripto';
     else if (r.cat === 'Borçlanma araçları') k = 'Tahvil / borçlanma';
     else if (r.cat === 'Nakit / para piyasası') k = 'Nakit / para piyasası';

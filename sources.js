@@ -1056,7 +1056,7 @@ async function refreshAll(data, progress, only) {
         const h = (patches[id] && patches[id].hold) ? patches[id].hold[patches[id].hold.length - 1] : lastHold(a); if (!h) continue;
         for (const it of h.items) {
           const c = String(it.code || it.tk || '').toUpperCase(), t = String(it.t || '');
-          if (/^[A-Z0-9]{3}$/.test(c) && inCat.has(c) && !assets[c] && it.w >= .02) subW[c] = Math.max(subW[c] || 0, it.w);
+          if (/^[A-Z0-9]{3}$/.test(c) && (inCat.has(c) || (!inCat.size && /katılma|katilma|yatırım fonu|yatirim fonu|y\.fonu/i.test(t))) && !assets[c] && it.w >= .02) subW[c] = Math.max(subW[c] || 0, it.w);
           else if (it.tk && /etf|borsa y|byf/i.test(t + ' ' + (it.name || '')) && !/^TR/.test(String(it.code || '')) && /^[A-Z][A-Z.]{0,5}$/.test(it.tk) && it.w >= .02) etfW[it.tk] = Math.max(etfW[it.tk] || 0, it.w);
         }
       }
