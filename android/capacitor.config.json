@@ -1,0 +1,17 @@
+{
+  "appId": "com.metinerez.yatirimpusulasi",
+  "appName": "Yatırım Pusulası",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "CapacitorCookies": {
+      "enabled": true
+    }
+  }
+}

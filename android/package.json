@@ -1,0 +1,20 @@
+{
+  "name": "yatirim-pusulasi-android",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Yatırım Pusulası Android kabuğu (Capacitor). Ekranlar ve hesaplar masaüstüyle ortak: ../renderer, ../sources.js, ../core.js",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/app": "^7.0.0",
+    "@capacitor/cli": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/filesystem": "^7.0.0",
+    "@capacitor/local-notifications": "^7.0.0",
+    "@capacitor/preferences": "^7.0.0",
+    "buffer": "^6.0.3",
+    "esbuild": "^0.24.0",
+    "pdfjs-dist": "4.10.38",
+    "xlsx": "0.18.5"
+  }
+}

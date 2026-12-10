@@ -1,0 +1,147 @@
+/* Android "ana süreç": masaüstündeki main.js'in telefondaki karşılığı.
+   Renderer (app.js) yalnızca window.pusula arayüzünü kullanır; burada aynı arayüz cihaz depolamasıyla sağlanır.
+   Ağ istekleri Capacitor'ın yerel HTTP katmanından geçer (tarayıcı CORS kısıtı yok). */
+import { Buffer } from 'buffer';
+globalThis.Buffer = Buffer;
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Preferences } from '@capacitor/preferences';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { App } from '@capacitor/app';
+// pdf.js: KAP portföy raporları için; uygulamanın içinden yüklenir
+globalThis.__pdfjs = async () => { const m = await import('./pdfjs/pdf.min.mjs'); m.GlobalWorkerOptions.workerSrc = './pdfjs/pdf.worker.min.mjs'; return m; };
+const sources = require('../sources');
+const core = require('../core');
+const api = core.makeApi(sources);
+const VERSION = __APP_VERSION__;
+const FILE = 'pusula-veri.json';
+
+let data = null, refreshing = false, queued = null;
+const cbData = [], cbRefresh = [], cbUpdate = [];
+const emitData = () => cbData.forEach(f => { try { f(data); } catch (e) { } });
+const emitRefresh = s => cbRefresh.forEach(f => { try { f(s); } catch (e) { } });
+
+async function load() {
+  try { const r = await Filesystem.readFile({ path: FILE, directory: Directory.Data, encoding: Encoding.UTF8 }); data = JSON.parse(r.data); }
+  catch (e) { data = {}; }
+  return data;
+}
+let wT = null, wP = null;
+function write() {
+  clearTimeout(wT);
+  return new Promise(res => { wT = setTimeout(async () => {
+    try {
+      const s = JSON.stringify(data);
+      await Filesystem.writeFile({ path: FILE + '.tmp', directory: Directory.Data, data: s, encoding: Encoding.UTF8 });
+      await Filesystem.rename({ from: FILE + '.tmp', to: FILE, directory: Directory.Data, toDirectory: Directory.Data });
+      // Günlük yerel yedek (son 14 gün)
+      const day = 'yedek/pusula-' + new Date().toISOString().slice(0, 10) + '.json';
+      try { await Filesystem.stat({ path: day, directory: Directory.Data }); } catch (e) { await Filesystem.writeFile({ path: day, directory: Directory.Data, data: s, encoding: Encoding.UTF8, recursive: true }); }
+    } catch (e) { console.error('kayıt hatası', e); }
+    res();
+  }, 200); });
+}
+
+function lastRefresh() { return data && data.settings && data.settings.main && data.settings.main.lastRefresh; }
+function due() {
+  const lr = lastRefresh(); if (!lr) return true;
+  const last = new Date(lr.at), now = new Date();
+  if ((now - last) / 36e5 >= 12) return true;
+  return now.getHours() >= 19 && last.toDateString() !== now.toDateString();
+}
+async function refresh(why, only) {
+  if (refreshing) { if (only && only.length) queued = [...new Set([...(queued || []), ...only])]; return { busy: true }; }
+  refreshing = true; emitRefresh({ running: true, msg: 'Veriler çekiliyor…' });
+  let res;
+  try { res = await sources.refreshAll(JSON.parse(JSON.stringify(data)), msg => emitRefresh({ running: true, msg }), only); }
+  catch (e) { res = { patches: {}, errors: [String(e && e.message || e)], updated: [] }; }
+  core.applyRefresh(data, res, why, only);
+  await write(); emitData();
+  try { const A = data.assets || {}; console.log('PUSULA_OZET ' + JSON.stringify({ why, varlik: Object.keys(A).length, fiyatli: Object.values(A).filter(a => (a.px || []).length).length, icerikli: Object.values(A).filter(a => (a.hold || []).length).length, hata: (res.errors || []).slice(0, 15), guncellenen: (res.updated || []).length })); } catch (e) { }
+  refreshing = false; emitRefresh({ running: false });
+  if (queued) { const q = queued; queued = null; setTimeout(() => refresh('yeni varlık', q), 500); }
+  return { errors: res.errors, updated: res.updated };
+}
+
+// Yedekten içe aktarma: .json ya da şifreli .pyk (masaüstüyle aynı biçim: AES-256-GCM, PBKDF2-SHA256)
+let rsPend = null;
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function pyDecrypt(j, pass) {
+  const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(pass)), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(j.salt), iterations: j.it || 600000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const ct = b64(j.ct), tag = b64(j.tag), all = new Uint8Array(ct.length + tag.length); all.set(ct); all.set(tag, ct.length);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(j.iv) }, key, all));
+}
+function rsCheck(txt) { const d = JSON.parse(txt); if (!d || typeof d !== 'object' || !d.assets || typeof d.assets !== 'object') throw new Error('Bu dosya bir Yatırım Pusulası yedeği değil.'); return { d, n: Object.keys(d.assets).length, t: Object.keys(d.txns || {}).length }; }
+function pickFile() {
+  return new Promise(res => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,.pyk,application/json,application/octet-stream,*/*';
+    i.onchange = () => res(i.files && i.files[0] || null); i.addEventListener('cancel', () => res(null)); i.click();
+  });
+}
+
+// Uygulama içi güncelleme: GitHub'daki "android" sürüm kaydında yeni APK var mı?
+const REL = 'https://api.github.com/repos/metinerez/yatirim-pusulasi-app/releases/tags/android';
+let updateInfo = null;
+const vnum = v => String(v || '0').split('.').map(Number).reduce((a, b) => a * 1000 + (b || 0), 0);
+async function updateCheck() {
+  try {
+    const r = await fetch(REL, { headers: { Accept: 'application/vnd.github+json' } }); const j = await r.json();
+    const v = ((j.name || '').match(/(\d+\.\d+\.\d+)/) || [])[1], asset = (j.assets || []).find(a => /\.apk$/.test(a.name));
+    if (v && asset && vnum(v) > vnum(VERSION)) { updateInfo = { state: 'ready', version: v, url: asset.browser_download_url }; cbUpdate.forEach(f => f(updateInfo)); return updateInfo; }
+    return { state: 'none', version: VERSION };
+  } catch (e) { return { state: 'error', err: String(e.message || e) }; }
+}
+
+const notSup = async () => null;
+window.pusula = {
+  platform: 'android',
+  load: async () => { if (!data) await load(); return data; },
+  save: async d => { if (d && typeof d === 'object') { data = d; await write(); } return true; },
+  refresh: only => refresh(Array.isArray(only) && only.length ? (only[0] === '__RADAR' ? 'fırsat radarı' : 'yeni varlık') : 'elle', Array.isArray(only) && only.length ? only : undefined),
+  detail: i => api.detail(i), histCloses: s => api.histCloses(s), liveMoves: s => api.liveMoves(s), pressNews: (s, n) => api.pressNews(s, n), quickChart: s => api.quickChart(s), marketView: (k, c) => api.marketView(k, c),
+  bulkPrices: async syms => { let cache = {}; try { cache = JSON.parse((await Filesystem.readFile({ path: 'toplu-fiyat.json', directory: Directory.Cache, encoding: Encoding.UTF8 })).data); } catch (e) { } const out = await api.bulkPrices(syms, cache); if (out) try { await Filesystem.writeFile({ path: 'toplu-fiyat.json', directory: Directory.Cache, data: JSON.stringify(cache), encoding: Encoding.UTF8 }); } catch (e) { } return out; },
+  // EVDS anahtarı: yalnızca bu telefonda, uygulamanın kendi deposunda
+  evdsKeySet: async k => { if (typeof k !== 'string' || !/^[A-Za-z0-9]{6,80}$/.test(k.trim())) return { ok: false, err: 'Anahtar biçimi geçersiz (yalnız harf ve rakam).' }; k = k.trim(); await Preferences.set({ key: 'evds', value: k }); try { const t = await sources.evdsTest(k); return { ok: true, test: t, enc: false }; } catch (e) { return { ok: true, testErr: String(e.message || e), enc: false }; } },
+  evdsKeyStatus: async () => { const k = (await Preferences.get({ key: 'evds' })).value; return k ? { set: true, masked: k.slice(0, 3) + '•••' + k.slice(-2) } : { set: false }; },
+  evdsKeyDel: async () => { await Preferences.remove({ key: 'evds' }); return true; },
+  evdsTest: async () => { const k = (await Preferences.get({ key: 'evds' })).value; if (!k) return { ok: false, err: 'Anahtar kayıtlı değil.' }; try { return await sources.evdsTest(k); } catch (e) { return { ok: false, err: String(e.message || e) }; } },
+  evdsMacro: async force => {
+    const k = (await Preferences.get({ key: 'evds' })).value; if (!k) return null;
+    try { const c = JSON.parse((await Filesystem.readFile({ path: 'evds-makro.json', directory: Directory.Cache, encoding: Encoding.UTF8 })).data); if (!force && Date.now() - Date.parse(c.at) < 12 * 3600e3) return c; } catch (e) { }
+    try { const v = await sources.evdsMacro(k); if (Object.keys(v.s).length) await Filesystem.writeFile({ path: 'evds-makro.json', directory: Directory.Cache, data: JSON.stringify(v), encoding: Encoding.UTF8 }); return v; } catch (e) { return { err: String(e.message || e) }; }
+  },
+  bkRestorePick: async () => {
+    const f = await pickFile(); if (!f) return null;
+    try { const txt = await f.text(), j = JSON.parse(txt); if (j && j.pusula === 'sifreli-yedek') { rsPend = { enc: j }; return { file: f.name, need: true, at: j.at }; } const c = rsCheck(txt); rsPend = { d: c.d }; return { file: f.name, need: false, n: c.n, t: c.t }; }
+    catch (e) { return { err: String(e.message || e) }; }
+  },
+  bkRestoreUnlock: async pass => { if (!rsPend || !rsPend.enc) return { err: 'Önce dosya seç.' }; try { const c = rsCheck(await pyDecrypt(rsPend.enc, pass)); rsPend.d = c.d; return { ok: true, n: c.n, t: c.t }; } catch (e) { return { err: /operation|decrypt/i.test(String(e.name + e.message)) ? 'Parola yanlış ya da dosya bozuk.' : String(e.message || e) }; } },
+  bkRestoreDo: async () => {
+    if (!rsPend || !rsPend.d) return { err: 'Geri yüklenecek veri hazır değil.' };
+    try { if (data && data.assets && Object.keys(data.assets).length) await Filesystem.writeFile({ path: 'yedek/geri-yukleme-oncesi-' + Date.now() + '.json', directory: Directory.Data, data: JSON.stringify(data), encoding: Encoding.UTF8, recursive: true }); } catch (e) { }
+    data = rsPend.d; rsPend = null; await write(); setTimeout(() => location.reload(), 300); return { ok: true };
+  },
+  bkPassStatus: async () => ({ on: false, plain: 0, dir: false, android: true }), bkPassSet: notSup, bkPassDel: notSup, bkPlainClean: notSup,
+  backupVerify: notSup, writeMobile: async () => true, mobileStatus: async () => ({ android: true }),
+  pickBackupDir: notSup, backupNow: notSup, loginItem: notSup, openFolder: notSup,
+  attachment: async o => { if (o && o.url) window.open(o.url, '_blank'); return null; },
+  updateStatus: async () => updateInfo, updateCheck, updateInstall: async () => { if (updateInfo) window.open(updateInfo.url, '_system'); return true; }, onUpdate: cb => cbUpdate.push(cb),
+  notify: async (title, body) => { try { const p = await LocalNotifications.checkPermissions(); if (p.display !== 'granted') await LocalNotifications.requestPermissions(); await LocalNotifications.schedule({ notifications: [{ id: Math.floor(Math.random() * 2e9), title: String(title).slice(0, 80), body: String(body).slice(0, 400) }] }); } catch (e) { } return true; },
+  version: async () => VERSION,
+  onData: cb => cbData.push(cb), onRefresh: cb => cbRefresh.push(cb)
+};
+
+// Açılış: veri yükle, gerekiyorsa güncelle; uygulama öne gelince yeniden kontrol et
+(async () => {
+  await load();
+  setTimeout(() => { if (data && data.assets && Object.keys(data.assets).length && due()) refresh('açılış'); }, 4000);
+  setTimeout(updateCheck, 15000);
+  App.addListener('resume', () => { if (data && data.assets && Object.keys(data.assets).length && due()) refresh('uygulama açıldı'); });
+  // Test ve kısayol bağlantıları: yatirimpusulasi://ornek (yalnız boş uygulamada örnek veri), yatirimpusulasi://git/<sayfa>
+  App.addListener('appUrlOpen', async ev => {
+    const u = String(ev.url || '');
+    if (/\/\/ornek/.test(u) && !(data && data.assets && Object.keys(data.assets).length)) { const r = await fetch('./data/ornek-test.json'); data = await r.json(); await write(); location.reload(); return; }
+    const m = u.match(/\/\/git\/([a-z0-9-]+)/i); if (m) location.hash = m[1];
+    if (/\/\/guncelle/.test(u)) refresh('test');
+  });
+})();

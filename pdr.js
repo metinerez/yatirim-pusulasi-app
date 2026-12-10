@@ -6,7 +6,7 @@
 //   - en az iki sayı içeren ve son sayısı 0–100 arası olan satır = varlık satırı; son sayı fon toplam değerine oranı (%)
 //   - varlık satırının altındaki rakamsız satırlar ihraççı adının devamıdır
 let pdfjsP = null;
-const pdfjs = () => pdfjsP || (pdfjsP = import('pdfjs-dist/legacy/build/pdf.mjs'));
+const pdfjs = () => pdfjsP || (pdfjsP = globalThis.__pdfjs ? globalThis.__pdfjs() : import('pdfjs-dist/legacy/build/pdf.mjs'));   // Android: uygulama içi pdf.js
 
 function unwrap(buf) {
   const b = Buffer.from(buf); const i = b.indexOf('%PDF');

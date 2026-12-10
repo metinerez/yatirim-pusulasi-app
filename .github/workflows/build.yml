@@ -2,7 +2,7 @@ name: windows-derleme
 on:
   push:
     branches: [main]
-    paths-ignore: ['README.md', 'SECURITY.md', '.github/dependabot.yml']
+    paths-ignore: ['README.md', 'SECURITY.md', '.github/dependabot.yml', 'android/**', '.github/workflows/android.yml']
   workflow_dispatch:
 # Varsayılan: yalnız okuma. Sürüm yayımlamak için yazma izni yalnız bu işte.
 permissions:

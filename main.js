@@ -3,6 +3,7 @@ const { app, BrowserWindow, ipcMain, shell, Notification, Menu, dialog } = requi
 const path = require('path');
 const fs = require('fs');
 const sources = require('./sources');
+const core = require('./core'), api = core.makeApi(sources);
 let autoUpdater = null; try { ({ autoUpdater } = require('electron-updater')); } catch (e) { }
 
 const SELFTEST = process.argv.includes('--selftest');
@@ -166,42 +167,7 @@ async function refresh(why, only) {
   let res;
   try { res = await sources.refreshAll(JSON.parse(JSON.stringify(data)), msg => send('refresh-state', { running: true, msg }), only); }
   catch (e) { res = { patches: {}, errors: [String(e && e.message || e)], updated: [] }; }
-  // Yamaları güncel veriye uygula (kullanıcı bu sırada düzenleme yapmış olabilir)
-  data.assets = data.assets || {};
-  for (const [id, p] of Object.entries(res.patches || {})) { if (!data.assets[id]) continue; data.assets[id] = { ...data.assets[id], ...p }; } // güncelleme sürerken silinen varlık geri gelmesin
-  for (const [id, n] of Object.entries(res.news || {})) { data.news = data.news || {}; data.news[id] = n; }
-  if (res.radar) { data.radar = { main: res.radar }; }
-  if (res.bench) { data.bench = { main: res.bench }; }
-  if (res.cal) { data.cal = { main: res.cal }; }
-  if (res.fonlar) { data.fonlar = { main: res.fonlar }; }
-  if (res.risk) { data.risk = { main: res.risk }; }
-  if (res.mk) { data.mk = { main: res.mk }; }
-  if (res.health) {   // kaynak başına son başarılı çekim korunur, son çalışmanın sonucu üzerine yazılır
-    const H = (data.health && data.health.main) || { src: {} }, at = new Date().toISOString();
-    for (const [k, v] of Object.entries(res.health)) { const o = H.src[k] || {}; H.src[k] = { lastOk: v.lastOk || o.lastOk || null, run: { ok: v.ok, fail: v.fail, err: v.fail ? v.lastErr : null, at }, lastErr: v.lastErr || o.lastErr || null, lastErrAt: v.lastErrAt || o.lastErrAt || null }; }
-    H.at = at; if (res.full) H.fullAt = at; data.health = { main: H };
-  }
-  if (res.logos) { data.logos = { main: { ...((data.logos && data.logos.main) || {}), ...res.logos } }; }
-  if (res.subHold) data.subHold = { main: { ...((data.subHold && data.subHold.main) || {}), ...res.subHold } };
-  if (res.etfHold) data.etfHold = { main: { ...((data.etfHold && data.etfHold.main) || {}), ...res.etfHold } };
-  if (res.secmap) { const old = (data.secmap && data.secmap.main && data.secmap.main.map) || {}; data.secmap = { main: { map: { ...old, ...res.secmap }, at: new Date().toISOString() } }; }
-  if (res.macro) {
-    const mm = { ...((data.macro || {}).main || {}) };
-    if (res.macro.ufe) Object.assign(mm, { ufe: res.macro.ufe, tufe: res.macro.tufe, at: res.macro.at });
-    if (res.macro.pka) mm.pka = { ...res.macro.pka, at: new Date().toISOString() };
-    if (res.macro.tufeY) mm.tufeY = res.macro.tufeY;
-    if (res.macro.ppk) { mm.ppk = res.macro.ppk; mm.mpx = res.macro.px; mm.mAt = new Date().toISOString(); }
-    if (res.macro.stress && Object.keys(res.macro.stress).length) mm.stress = res.macro.stress;
-    data.macro = { main: mm };
-    // TÜFE tablosunu otomatik tamamla (elle girilen aylar korunur)
-    const st = data.settings = data.settings || {}; const cur = (st.cpi && st.cpi.m) || {};
-    const m = { ...cur }; let add = 0; for (const [k, v] of Object.entries(res.macro.tufe || {})) if (k >= '2015-01' && m[k] == null) { m[k] = v; add++; }
-    if (add) st.cpi = { m, updated: new Date().toISOString().slice(0, 10), src: 'TCMB / TÜİK aylık TÜFE değişimi' };
-  }
-  data.settings = data.settings || {};
-  const kapOk = !only && !(res.errors || []).some(e => e.startsWith('KAP'));
-  const info = { at: new Date().toISOString(), why, errors: res.errors || [], updated: res.updated || [] };
-  data.settings.main = { ...(data.settings.main || {}), [only ? 'lastPartial' : 'lastRefresh']: info, ...(kapOk ? { kapSince: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10) } : {}) };
+  core.applyRefresh(data, res, why, only);
   write(); send('data', data);
   refreshing = false; send('refresh-state', { running: false });
   if (queued) { const q = queued; queued = null; setTimeout(() => refresh('yeni varlık', q), 500); }
@@ -219,22 +185,12 @@ ipcMain.handle('login-item', (e, on) => {
   return app.getLoginItemSettings({ args: ['--gizli'] }).openAtLogin;
 });
 // KAP bildirim detayı ve ekleri (uygulama içinde)
-const detCache = new Map();
-ipcMain.handle('detail', async (e, index) => {
-  index = parseInt(index, 10); if (!(index > 0)) throw new Error('geçersiz bildirim');
-  if (detCache.has(index)) return detCache.get(index);
-  const d = await sources.kapDetail(index); detCache.set(index, d); return d;
-});
+ipcMain.handle('detail', (e, index) => api.detail(index));
 // Toplu sinyal testi için BIST fiyatları (5 yıl günlük; diskte 24 saat önbellek)
 ipcMain.handle('bulk-prices', async (e, syms) => {
-  if (!Array.isArray(syms) || syms.length > 150 || !syms.every(x => typeof x === 'string' && /^[A-Z0-9]{3,6}$/.test(x))) return null;
   const f = path.join(app.getPath('userData'), 'toplu-fiyat.json'); let cache = {};
   try { cache = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (err) { }
-  const fresh = s => cache[s] && Date.now() - cache[s].t < 24 * 3600e3, todo = syms.filter(s => !fresh(s));
-  let k = 0; const worker = async () => { while (k < todo.length) { const s = todo[k++]; try { const r = await sources.yahoo(s + '.IS', '5y'); cache[s] = { t: Date.now(), px: r.map(x => [x[0], x[1], x[2], x[3], x[4], x[5]]) }; } catch (err) { } } };
-  await Promise.all([worker(), worker(), worker(), worker()]);
-  try { fs.writeFileSync(f, JSON.stringify(cache)); } catch (err) { }
-  const out = {}; for (const s of syms) if (cache[s]) out[s] = cache[s].px; return out;
+  const out = await api.bulkPrices(syms, cache); if (out) try { fs.writeFileSync(f, JSON.stringify(cache)); } catch (err) { } return out;
 });
 // TCMB EVDS anahtarı: yalnızca bu bilgisayarda, işletim sisteminin şifreli deposuyla (yedeğe ve telefona gitmez)
 const EVDS_F = () => path.join(app.getPath('userData'), 'evds.key');
@@ -264,43 +220,11 @@ ipcMain.handle('backup-verify', async () => {
   } catch (err) { return { ok: false, err: String(err.message || err) }; }
 });
 // Takip listesine yeni eklenen emtia/kripto için anlık etkenler (6 saat önbellek)
-const mvCache = new Map();
-ipcMain.handle('market-view', async (e, kinds, coins) => {
-  const ok = x => Array.isArray(x) && x.length <= 4 && x.every(s => typeof s === 'string' && /^[A-Za-z0-9]{1,12}$/.test(s));
-  if (!ok(kinds) || !ok(coins)) return null; const key = kinds.join(',') + '|' + coins.join(',');
-  const c = mvCache.get(key); if (c && Date.now() - c.t < 6 * 3600e3) return c.v;
-  try { const v = await sources.marketView(kinds, coins); mvCache.set(key, { t: Date.now(), v }); return v; } catch (err) { return null; }
-});
-// Fon içindeki bir hissenin 1 yıllık fiyatı (fon detayında hızlı bakış; 30 dk önbellek)
-const qcCache = new Map();
-ipcMain.handle('quick-chart', async (e, sym) => {
-  if (typeof sym !== 'string' || !/^[A-Za-z0-9.^=\-]{1,20}$/.test(sym)) return null;
-  const c = qcCache.get(sym); if (c && Date.now() - c.t < 30 * 60e3) return c.v;
-  try { const r = await sources.yahoo(sym, '1y'); const v = { px: r.map(x => [x[0], x[4]]), hi: Math.max(...r.map(x => x[2])), lo: Math.min(...r.map(x => x[3])), cur: r.currency || null, name: r.name || null }; qcCache.set(sym, { t: Date.now(), v }); return v; } catch (err) { return null; }
-});
-// Portföy dışı hisseler için anlık basın haberleri (analiz ve radar; 12 saat önbellek)
-const pressCache = new Map();
-ipcMain.handle('press-news', async (e, sym, name) => {
-  if (typeof sym !== 'string' || !/^[A-Z0-9.]{2,12}$/.test(sym)) return [];
-  const c = pressCache.get(sym); if (c && Date.now() - c.t < 12 * 3600e3) return c.v;
-  try { const v = await sources.pressNews(sym, typeof name === 'string' ? name.slice(0, 80) : ''); pressCache.set(sym, { t: Date.now(), v }); return v; } catch (err) { return []; }
-});
-// Fon içindeki hisselerin son günlük hareketi (fon detayında tahmini günlük hareket için)
-const liveCache = new Map();
-// Fon tahmin modeli için günlük kapanışlar (6 ay; bugünün çubuğu canlı fiyat, 10 dk önbellek)
-const hcCache = new Map();
-ipcMain.handle('hist-closes', async (e, syms) => {
-  if (!Array.isArray(syms)) return {}; syms = syms.filter(x => typeof x === 'string' && /^[A-Za-z0-9.^=\-]{1,20}$/.test(x)).slice(0, 80);
-  const out = {}; let k = 0; const todo = [];
-  for (const s of syms) { const c = hcCache.get(s); if (c && Date.now() - c.t < 10 * 60e3) out[s] = c.v; else todo.push(s); }
-  const worker = async () => { while (k < todo.length) { const s = todo[k++]; try { const r = await sources.yahoo(s, '6mo'); const v = r.map(x => [x[0], x[4]]); hcCache.set(s, { t: Date.now(), v }); out[s] = v; } catch (err) { } } };
-  await Promise.all([worker(), worker(), worker(), worker()]); return out;
-});
-ipcMain.handle('live-moves', async (e, syms) => {
-  if (!Array.isArray(syms)) return {}; syms = syms.filter(x => typeof x === 'string' && /^[A-Za-z0-9.^=\-]{1,20}$/.test(x)).slice(0, 80);
-  const key = syms.slice().sort().join(','), c = liveCache.get(key); if (c && Date.now() - c.t < 10 * 60e3) return c.v;
-  const v = await sources.liveMoves(syms); liveCache.set(key, { t: Date.now(), v }); return v;
-});
+ipcMain.handle('market-view', (e, kinds, coins) => api.marketView(kinds, coins));
+ipcMain.handle('quick-chart', (e, sym) => api.quickChart(sym));
+ipcMain.handle('press-news', (e, sym, name) => api.pressNews(sym, name));
+ipcMain.handle('hist-closes', (e, syms) => api.histCloses(syms));
+ipcMain.handle('live-moves', (e, syms) => api.liveMoves(syms));
 // Genel güvenlik: hiçbir pencere uzak sayfaya gitmesin, yeni pencere açmasın, izin (kamera, konum…) istemesin
 app.on('web-contents-created', (e, wc) => {
   wc.on('will-attach-webview', ev => ev.preventDefault());

@@ -1,0 +1,29 @@
+/* Android: telefon ekranı uyarlamaları (masaüstü stilinin üzerine) */
+html.android{-webkit-tap-highlight-color:transparent}
+html.android body{padding-top:env(safe-area-inset-top);padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+html.android .band{padding:14px 12px}
+html.android header.band{padding-bottom:0;position:sticky;top:0;z-index:20;background:var(--bg)}
+html.android .top{gap:6px;flex-wrap:wrap}
+html.android .top h1{font-size:19px}
+html.android #thm{display:none}
+html.android #refMsg{font-size:11px;max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Ana menü alt sekme çubuğu */
+html.android nav#nav{position:fixed;left:0;right:0;bottom:0;margin:0;z-index:30;background:var(--card,var(--bg));border-top:1px solid var(--line);border-bottom:0;padding-bottom:env(safe-area-inset-bottom);justify-content:space-between;box-shadow:0 -4px 16px rgba(0,0,0,.08)}
+html.android nav#nav a{flex:1 0 auto;min-width:62px;flex-direction:column;gap:3px;padding:7px 4px 6px;min-height:58px;font-size:10.5px;font-weight:600;border-bottom:0;border-top:3px solid transparent;justify-content:center;text-align:center}
+html.android nav#nav a.on{border-top-color:var(--gold)}
+html.android nav#nav .ni,html.android nav#nav .nb{width:22px;height:22px}
+html.android #subnav{padding:8px 0 6px}
+html.android #subnav a{padding:6px 12px;min-height:34px;font-size:13px}
+/* Kartlar ve ızgaralar tek sütun */
+html.android .grid{gap:14px}
+html.android .card{padding:14px;border-radius:12px}
+html.android .g2,html.android .g3{grid-template-columns:1fr}
+html.android .g4{grid-template-columns:1fr 1fr}
+html.android h2{font-size:20px}
+html.android h3{font-size:16px}
+html.android .tw,html.android .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+html.android table{font-size:13px}
+html.android input,html.android select,html.android textarea,html.android button{font-size:16px}
+html.android .fig{min-height:240px}
+/* Masaüstüne özgü bölümler */
+html.android .desk-only,html.android #bkPassBox,html.android [data-desk]{display:none!important}

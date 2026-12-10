@@ -1,0 +1,91 @@
+name: android
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', 'renderer/**', 'sources.js', 'core.js', 'pdr.js', 'package.json', 'data/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      KS_PASS: ${{ secrets.ANDROID_KS_PASS }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Bağımlılıklar ve web paketi
+        working-directory: android
+        run: |
+          npm install --no-audit --no-fund
+          node build.mjs
+      - name: İmza anahtarı (parola gizli değişkende; anahtar depoda yalnız şifreli durur)
+        run: |
+          if [ -z "$KS_PASS" ]; then echo "ANDROID_KS_PASS yok: test için hata ayıklama imzasıyla derlenecek"; exit 0; fi
+          if [ ! -f android/imza.p12.enc ]; then
+            keytool -genkeypair -alias pusula -keyalg RSA -keysize 3072 -validity 10000 -storetype pkcs12 -keystore /tmp/imza.p12 -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Yatirim Pusulasi"
+            openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in /tmp/imza.p12 -out android/imza.p12.enc -pass env:KS_PASS
+            git config user.name "Claude"; git config user.email "noreply@anthropic.com"
+            git add android/imza.p12.enc
+            git commit -m "Android imza anahtarı (parolayla şifreli) [skip ci]" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+            git push
+          fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in android/imza.p12.enc -out /tmp/imza.p12 -pass env:KS_PASS
+          echo "KS_FILE=/tmp/imza.p12" >> "$GITHUB_ENV"
+      - name: Android projesi
+        working-directory: android
+        run: |
+          npx cap add android
+          node patch-android.mjs
+          npx cap sync android
+          # Uygulama simgesi: masaüstü simgesinden
+          RES=android/app/src/main/res; rm -rf $RES/mipmap-anydpi-v26
+          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do n=${d%%:*}; s=${d##*:}; convert ../build/icon.png -resize ${s}x${s} $RES/mipmap-$n/ic_launcher.png; cp $RES/mipmap-$n/ic_launcher.png $RES/mipmap-$n/ic_launcher_round.png; done
+      - name: Derle
+        working-directory: android/android
+        run: |
+          if [ -n "$KS_FILE" ]; then ./gradlew --no-daemon -q assembleRelease; cp app/build/outputs/apk/release/app-release.apk ../../YatirimPusulasi.apk
+          else ./gradlew --no-daemon -q assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk ../../YatirimPusulasi.apk; fi
+          ls -la ../../YatirimPusulasi.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: YatirimPusulasi.apk
+      - name: KVM (emülatör için)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Emülatörde deneme
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash android/emu-test.sh
+      - name: Sonuçları yayınla
+        if: always()
+        run: |
+          mkdir -p durum-a && cp -r emu/* durum-a/ 2>/dev/null || true
+          echo "{\"status\":\"${{ job.status }}\",\"sha\":\"${GITHUB_SHA}\",\"imzali\":\"${KS_FILE:+evet}\"}" > durum-a/durum.json
+          cd durum-a && git init -q -b durum-android && git config user.name "build-bot" && git config user.email "build-bot@users.noreply.github.com"
+          git add -A && git commit -qm "android ${GITHUB_RUN_NUMBER}" && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" durum-android
+      - name: Sürümü yayınla (yalnız imzalı)
+        if: success() && env.KS_FILE != ''
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          gh release view android >/dev/null 2>&1 || gh release create android --target main --prerelease --title "Android $VER" --notes "Yatırım Pusulası Android uygulaması. APK'yı telefona indirip kurun; uygulama yeni sürümü kendisi haber verir."
+          gh release edit android --title "Android $VER" --prerelease
+          gh release upload android YatirimPusulasi.apk --clobber
