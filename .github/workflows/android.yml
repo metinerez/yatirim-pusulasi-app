@@ -51,7 +51,7 @@ jobs:
           npx cap sync android
           # Uygulama simgesi: masaüstü simgesinden
           RES=android/app/src/main/res; rm -rf $RES/mipmap-anydpi-v26
-          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do n=${d%%:*}; s=${d##*:}; convert ../build/icon.png -resize ${s}x${s} $RES/mipmap-$n/ic_launcher.png; cp $RES/mipmap-$n/ic_launcher.png $RES/mipmap-$n/ic_launcher_round.png; done
+          for n in mdpi hdpi xhdpi xxhdpi xxxhdpi; do cp ../build/icon.png $RES/mipmap-$n/ic_launcher.png; cp ../build/icon.png $RES/mipmap-$n/ic_launcher_round.png; rm -f $RES/mipmap-$n/ic_launcher_foreground.png; done
       - name: Derle
         working-directory: android/android
         run: |
