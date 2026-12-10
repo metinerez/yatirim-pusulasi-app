@@ -15,7 +15,7 @@ const api = core.makeApi(sources);
 const VERSION = __APP_VERSION__;
 const FILE = 'pusula-veri.json';
 
-let data = null, refreshing = false, queued = null;
+let data = null, refreshing = false, queued = null, fullAgain = null;
 const cbData = [], cbRefresh = [], cbUpdate = [];
 const cnt = d => d ? `${Object.keys(d.assets || {}).length} varlık, ${Object.keys(d.txns || {}).length} işlem` : 'boş';
 const emitData = () => { console.log('PUSULA_EMIT ' + cnt(data)); cbData.forEach(f => { try { f(data); } catch (e) { console.error('PUSULA_EMIT_HATA ' + e.message); } }); };
@@ -51,7 +51,7 @@ function due() {
   return now.getHours() >= 19 && last.toDateString() !== now.toDateString();
 }
 async function refresh(why, only) {
-  if (refreshing) { if (only && only.length) queued = [...new Set([...(queued || []), ...only])]; return { busy: true }; }
+  if (refreshing) { if (only && only.length) queued = [...new Set([...(queued || []), ...only])]; else fullAgain = why; return { busy: true }; }
   refreshing = true; emitRefresh({ running: true, msg: 'Veriler çekiliyor…' });
   let res;
   try { res = await sources.refreshAll(JSON.parse(JSON.stringify(data)), msg => emitRefresh({ running: true, msg }), only); }
@@ -60,7 +60,8 @@ async function refresh(why, only) {
   await write(); emitData();
   try { const A = data.assets || {}; console.log('PUSULA_OZET ' + JSON.stringify({ why, varlik: Object.keys(A).length, fiyatli: Object.values(A).filter(a => (a.px || []).length).length, icerikli: Object.values(A).filter(a => (a.hold || []).length).length, hata: (res.errors || []).slice(0, 15), guncellenen: (res.updated || []).length })); } catch (e) { }
   refreshing = false; emitRefresh({ running: false });
-  if (queued) { const q = queued; queued = null; setTimeout(() => refresh('yeni varlık', q), 500); }
+  if (fullAgain) { const w = fullAgain; fullAgain = queued = null; setTimeout(() => refresh(w), 500); }
+  else if (queued) { const q = queued; queued = null; setTimeout(() => refresh('yeni varlık', q), 500); }
   return { errors: res.errors, updated: res.updated };
 }
 
