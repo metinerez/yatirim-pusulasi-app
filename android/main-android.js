@@ -119,7 +119,7 @@ window.pusula = {
   bkRestoreDo: async () => {
     if (!rsPend || !rsPend.d) return { err: 'Geri yüklenecek veri hazır değil.' };
     try { if (data && data.assets && Object.keys(data.assets).length) await Filesystem.writeFile({ path: 'yedek/geri-yukleme-oncesi-' + Date.now() + '.json', directory: Directory.Data, data: JSON.stringify(data), encoding: Encoding.UTF8, recursive: true }); } catch (e) { }
-    data = rsPend.d; rsPend = null; await write(); setTimeout(() => location.reload(), 300); return { ok: true };
+    data = rsPend.d; rsPend = null; await write(); emitData(); setTimeout(() => refresh('geri yükleme'), 1500); return { ok: true };
   },
   bkPassStatus: async () => ({ on: false, plain: 0, dir: false, android: true }), bkPassSet: notSup, bkPassDel: notSup, bkPlainClean: notSup,
   backupVerify: notSup, writeMobile: async () => true, mobileStatus: async () => ({ android: true }),
@@ -140,7 +140,7 @@ window.pusula = {
   // Test ve kısayol bağlantıları: yatirimpusulasi://ornek (yalnız boş uygulamada örnek veri), yatirimpusulasi://git/<sayfa>
   App.addListener('appUrlOpen', async ev => {
     const u = String(ev.url || '');
-    if (/\/\/ornek/.test(u) && !(data && data.assets && Object.keys(data.assets).length)) { const r = await (window.CapacitorWebFetch || fetch)('/data/ornek-test.json'); data = await r.json(); await write(); location.reload(); return; }
+    if (/\/\/ornek/.test(u) && !(data && data.assets && Object.keys(data.assets).length)) { const r = await (window.CapacitorWebFetch || fetch)('/data/ornek-test.json'); data = await r.json(); await write(); emitData(); setTimeout(() => refresh('örnek veri'), 1500); return; }
     const m = u.match(/\/\/git\/([a-z0-9-]+)/i); if (m) location.hash = m[1];
     if (/\/\/guncelle/.test(u)) refresh('test');
   });

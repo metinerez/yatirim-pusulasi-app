@@ -121,7 +121,7 @@ ipcMain.handle('bk-restore-do', () => {
     fs.copyFileSync(DATA(), path.join(dir, `geri-yukleme-oncesi-${new Date().toISOString().replace(/[:.]/g, '-')}.json`));
     const keep = data && data.settings && data.settings.main ? { backupDir: data.settings.main.backupDir } : {};
     data = rsPend.d; rsPend = null; data.settings = data.settings || {}; data.settings.main = { ...(data.settings.main || {}), ...Object.fromEntries(Object.entries(keep).filter(([, v]) => v)) };
-    write(); if (!SELFTEST) setTimeout(() => win && win.reload(), 300); return { ok: true };
+    write(); send('data', data); if (!SELFTEST) setTimeout(() => win && win.reload(), 600); return { ok: true };
   } catch (err) { return { err: String(err.message || err) }; }
 });
 // Telefon için özet: bulut klasörüne pusula-mobil.json (yalnız yedek klasörü seçiliyse)
