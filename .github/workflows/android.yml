@@ -74,7 +74,9 @@ jobs:
           SDK=${ANDROID_HOME:-$ANDROID_SDK_ROOT}; export PATH=$SDK/cmdline-tools/latest/bin:$SDK/emulator:$SDK/platform-tools:$PATH
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager --install "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" >/dev/null
-          echo no | avdmanager create avd -n test -k "system-images;android-34;google_apis;x86_64" -d pixel_6 --force
+          export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME
+          echo no | avdmanager create avd -n test -k "system-images;android-34;google_apis;x86_64" -d pixel_6 -p $ANDROID_AVD_HOME/test.avd --force
+          ls -la $ANDROID_AVD_HOME; emulator -list-avds
           mkdir -p emu; ls -l /dev/kvm || true; emulator -accel-check || true
           nohup emulator -avd test -no-window -accel on -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-metrics -camera-back none -memory 3072 > emu/emulator.log 2>&1 &
           ok=0; for i in $(seq 1 120); do [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && { ok=1; break; }; sleep 5; done
