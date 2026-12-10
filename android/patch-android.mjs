@@ -5,7 +5,7 @@ const ver = JSON.parse(fs.readFileSync(R('../package.json'), 'utf8')).version, [
 const G = R('android/app/build.gradle'); let g = fs.readFileSync(G, 'utf8');
 g = g.replace(/versionCode \d+/, 'versionCode ' + code).replace(/versionName "[^"]*"/, `versionName "${ver}"`);
 if (process.env.KS_FILE && !g.includes('signingConfigs {')) {
-  g = g.replace(/android \{/, `android {\n    signingConfigs { release { storeFile file(System.getenv("KS_FILE")); storePassword System.getenv("KS_PASS"); keyAlias "pusula"; keyPassword System.getenv("KS_PASS"); storeType "pkcs12" } }`);
+  g = g.replace(/android \{/, `android {\n    signingConfigs { release { storeFile file(System.getenv("KS_FILE")); storePassword System.getenv("KS_STOREPW"); keyAlias "pusula"; keyPassword System.getenv("KS_STOREPW"); storeType "pkcs12" } }`);
   g = g.replace(/buildTypes \{\s*release \{/, 'buildTypes {\n        release {\n            signingConfig signingConfigs.release');
 }
 fs.writeFileSync(G, g);

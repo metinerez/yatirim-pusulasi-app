@@ -33,8 +33,10 @@ jobs:
       - name: İmza anahtarı (parola gizli değişkende; anahtar depoda yalnız şifreli durur)
         run: |
           if [ -z "$KS_PASS" ]; then echo "ANDROID_KS_PASS yok: test için hata ayıklama imzasıyla derlenecek"; exit 0; fi
+          # Android imza aracı yalnız ASCII parola kabul eder: gizli paroladan sabit bir ASCII parola türet
+          SP=$(printf %s "$KS_PASS" | sha256sum | cut -c1-48); echo "::add-mask::$SP"; echo "KS_STOREPW=$SP" >> "$GITHUB_ENV"
           if [ ! -f android/imza.p12.enc ]; then
-            keytool -genkeypair -alias pusula -keyalg RSA -keysize 3072 -validity 10000 -storetype pkcs12 -keystore /tmp/imza.p12 -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Yatirim Pusulasi"
+            keytool -genkeypair -alias pusula -keyalg RSA -keysize 3072 -validity 10000 -storetype pkcs12 -keystore /tmp/imza.p12 -storepass "$SP" -keypass "$SP" -dname "CN=Yatirim Pusulasi"
             openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in /tmp/imza.p12 -out android/imza.p12.enc -pass env:KS_PASS
             git config user.name "Claude"; git config user.email "noreply@anthropic.com"
             git add android/imza.p12.enc
