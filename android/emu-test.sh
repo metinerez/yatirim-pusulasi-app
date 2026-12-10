@@ -15,5 +15,5 @@ for v in fonlar hisseler emtia kripto plan makro dolayli; do adb shell am start 
 adb shell input swipe 500 1500 500 400 300; sleep 2; adb exec-out screencap -p > emu/11-dolayli-asagi.png
 adb logcat -d -s Capacitor/Console:* Capacitor:* chromium:* AndroidRuntime:E > emu/logcat.txt
 adb logcat -d | grep -iE "FATAL|crash|Uncaught|TypeError|ReferenceError" | head -80 > emu/hatalar.txt
-adb logcat -d | grep -o 'PUSULA_OZET .*' | tail -1 > emu/ozet.txt
+adb logcat -d | grep -o 'PUSULA_[A-Z_]* .*' > emu/ozet.txt; adb logcat -d | grep -iE 'Console.*(error|hata|uncaught|exception)' | head -40 > emu/js-hatalar.txt
 true

@@ -17,12 +17,14 @@ const FILE = 'pusula-veri.json';
 
 let data = null, refreshing = false, queued = null;
 const cbData = [], cbRefresh = [], cbUpdate = [];
-const emitData = () => cbData.forEach(f => { try { f(data); } catch (e) { } });
+const cnt = d => d ? `${Object.keys(d.assets || {}).length} varlık, ${Object.keys(d.txns || {}).length} işlem` : 'boş';
+const emitData = () => { console.log('PUSULA_EMIT ' + cnt(data)); cbData.forEach(f => { try { f(data); } catch (e) { console.error('PUSULA_EMIT_HATA ' + e.message); } }); };
 const emitRefresh = s => cbRefresh.forEach(f => { try { f(s); } catch (e) { } });
 
 async function load() {
   try { const r = await Filesystem.readFile({ path: FILE, directory: Directory.Data, encoding: Encoding.UTF8 }); data = JSON.parse(r.data); }
   catch (e) { data = {}; }
+  console.log('PUSULA_LOAD ' + cnt(data));
   return data;
 }
 let wT = null, wP = null;
@@ -96,7 +98,7 @@ const notSup = async () => null;
 window.pusula = {
   platform: 'android',
   load: async () => { if (!data) await load(); return data; },
-  save: async d => { if (d && typeof d === 'object') { data = d; await write(); } return true; },
+  save: async d => { console.log('PUSULA_SAVE ' + cnt(d) + (d === data ? ' (aynı nesne)' : ' (yeni nesne)')); if (d && typeof d === 'object') { data = d; await write(); } return true; },
   refresh: only => refresh(Array.isArray(only) && only.length ? (only[0] === '__RADAR' ? 'fırsat radarı' : 'yeni varlık') : 'elle', Array.isArray(only) && only.length ? only : undefined),
   detail: i => api.detail(i), histCloses: s => api.histCloses(s), liveMoves: s => api.liveMoves(s), pressNews: (s, n) => api.pressNews(s, n), quickChart: s => api.quickChart(s), marketView: (k, c) => api.marketView(k, c),
   bulkPrices: async syms => { let cache = {}; try { cache = JSON.parse((await Filesystem.readFile({ path: 'toplu-fiyat.json', directory: Directory.Cache, encoding: Encoding.UTF8 })).data); } catch (e) { } const out = await api.bulkPrices(syms, cache); if (out) try { await Filesystem.writeFile({ path: 'toplu-fiyat.json', directory: Directory.Cache, data: JSON.stringify(cache), encoding: Encoding.UTF8 }); } catch (e) { } return out; },
