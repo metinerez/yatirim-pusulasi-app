@@ -142,7 +142,7 @@ window.pusula = {
   // Test ve kısayol bağlantıları: yatirimpusulasi://ornek (yalnız boş uygulamada örnek veri), yatirimpusulasi://git/<sayfa>
   App.addListener('appUrlOpen', async ev => {
     const u = String(ev.url || '');
-    if (/\/\/ornek/.test(u) && !(data && data.assets && Object.keys(data.assets).length)) { const r = await (window.CapacitorWebFetch || fetch)('/data/ornek-test.json'); data = await r.json(); await write(); emitData(); setTimeout(() => refresh('örnek veri'), 1500); return; }
+    if (/\/\/ornek/.test(u) && !(data && data.txns && Object.keys(data.txns).length)) { const r = await (window.CapacitorWebFetch || fetch)('/data/ornek-test.json'), demo = await r.json(); data = { ...(data || {}), assets: { ...((data && data.assets) || {}), ...demo.assets }, txns: demo.txns }; await write(); emitData(); setTimeout(() => refresh('örnek veri'), 1500); return; }
     const m = u.match(/\/\/git\/([a-z0-9-]+)/i); if (m) location.hash = m[1];
     if (/\/\/guncelle/.test(u)) refresh('test');
   });
