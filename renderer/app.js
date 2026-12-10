@@ -1,6 +1,6 @@
 {
 const $ = s => document.querySelector(s);
-const DESK = !!window.pusula;
+const DESK = !!window.pusula, ANDROID = !!(window.pusula && window.pusula.platform === 'android'), HERE = ANDROID ? 'Bu telefonda' : 'Bu bilgisayarda';
 const pRefresh = async only => { if (window.pusulaFlush) await window.pusulaFlush(); return window.pusula.refresh(only); };
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NF = {};
@@ -3036,7 +3036,7 @@ $('#wipe').addEventListener('click', async e => {
 if (DESK) {
   const btn = $('#refBtn'), msg = $('#refMsg'); btn.hidden = false; $('#deskCard').hidden = false;
   const fmtT = iso => { const d = new Date(iso); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-  window.deskStatus = () => { const lr = S.settings.lastRefresh; if (!lr) return ['Bu bilgisayarda · henüz güncellenmedi', 'warn']; const n = (lr.errors || []).length; return [`Bu bilgisayarda · güncelleme ${fmtT(lr.at)}${n ? ` · ${n} uyarı` : ''}`, n ? 'warn' : 'ok']; };
+  window.deskStatus = () => { const lr = S.settings.lastRefresh; if (!lr) return [`${HERE} · henüz güncellenmedi`, 'warn']; const n = (lr.errors || []).length; return [`${HERE} · güncelleme ${fmtT(lr.at)}${n ? ` · ${n} uyarı` : ''}`, n ? 'warn' : 'ok']; };
   const busy = on => { btn.disabled = on; btn.textContent = on ? 'Güncelleniyor…' : 'Verileri güncelle'; if (!on) msg.textContent = ''; };
   btn.addEventListener('click', async () => { busy(true); try { await pRefresh(); } catch (e) { toast('Güncelleme başarısız: ' + (e.message || e)); } busy(false); });
   window.pusula.onRefresh(s => { busy(!!s.running); if (s.running && s.msg) msg.textContent = s.msg; });

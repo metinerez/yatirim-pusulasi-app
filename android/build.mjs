@@ -8,7 +8,7 @@ fs.copyFileSync(R('../data/ornek-test.json'), W + '/data/ornek-test.json');
 fs.copyFileSync(R('node_modules/xlsx/dist/xlsx.full.min.js'), W + '/vendor/xlsx.full.min.js');
 for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) fs.copyFileSync(R('node_modules/pdfjs-dist/legacy/build/' + f), W + '/pdfjs/' + f);
 fs.copyFileSync(R('android.css'), W + '/android.css');
-await build({ entryPoints: [R('main-android.js')], bundle: true, format: 'iife', platform: 'browser', target: 'chrome100', outfile: W + '/pusula-android.js', define: { __APP_VERSION__: JSON.stringify(ver), global: 'globalThis' }, external: ['./pdfjs/*', 'pdfjs-dist/*'], nodePaths: [R('node_modules')], logLevel: 'info' });
+await build({ entryPoints: [R('main-android.js')], bundle: true, format: 'iife', platform: 'browser', target: 'chrome100', outfile: W + '/pusula-android.js', define: { __APP_VERSION__: JSON.stringify(ver), global: 'globalThis' }, external: ['/pdfjs/*', 'pdfjs-dist/*'], nodePaths: [R('node_modules')], logLevel: 'info' });
 let h = fs.readFileSync(W + '/index.html', 'utf8');
 h = h.replace('../node_modules/xlsx/dist/xlsx.full.min.js', 'vendor/xlsx.full.min.js')
   .replace("connect-src 'self'", "connect-src 'self' https: capacitor: http://localhost")

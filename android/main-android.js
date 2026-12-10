@@ -8,7 +8,7 @@ import { Preferences } from '@capacitor/preferences';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { App } from '@capacitor/app';
 // pdf.js: KAP portföy raporları için; uygulamanın içinden yüklenir
-globalThis.__pdfjs = async () => { const m = await import('./pdfjs/pdf.min.mjs'); m.GlobalWorkerOptions.workerSrc = './pdfjs/pdf.worker.min.mjs'; return m; };
+globalThis.__pdfjs = async () => { const m = await import('/pdfjs/pdf.min.mjs'); m.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs'; return m; };
 const sources = require('../sources');
 const core = require('../core');
 const api = core.makeApi(sources);
@@ -140,7 +140,7 @@ window.pusula = {
   // Test ve kısayol bağlantıları: yatirimpusulasi://ornek (yalnız boş uygulamada örnek veri), yatirimpusulasi://git/<sayfa>
   App.addListener('appUrlOpen', async ev => {
     const u = String(ev.url || '');
-    if (/\/\/ornek/.test(u) && !(data && data.assets && Object.keys(data.assets).length)) { const r = await fetch('./data/ornek-test.json'); data = await r.json(); await write(); location.reload(); return; }
+    if (/\/\/ornek/.test(u) && !(data && data.assets && Object.keys(data.assets).length)) { const r = await (window.CapacitorWebFetch || fetch)('/data/ornek-test.json'); data = await r.json(); await write(); location.reload(); return; }
     const m = u.match(/\/\/git\/([a-z0-9-]+)/i); if (m) location.hash = m[1];
     if (/\/\/guncelle/.test(u)) refresh('test');
   });
