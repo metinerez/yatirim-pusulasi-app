@@ -1,0 +1,80 @@
+12-11 18:22:35.832  1792  2348 V DynamiteModule: Dynamite loader version >= 2, using loadModule2NoCrashUtils
+12-11 18:22:42.190   523   573 W ActivityManager: Scheduling restart of crashed service com.google.android.gm/com.android.email.job.BootCompletedJob$BootCompletedJobService in 1000ms for connection
+12-11 18:22:42.191   523   573 W ActivityManager: Scheduling restart of crashed service com.google.android.gm/.job.GoogleMailWidgetAndShortcutSwitchJob$GoogleMailWidgetAndShortcutSwitchJobService in 10999ms for connection
+12-11 18:22:42.191   523   573 W ActivityManager: Scheduling restart of crashed service com.google.android.gm/com.android.email.job.UpgradeJob$UpgradeJobService in 20999ms for connection
+12-11 18:22:42.191   523   573 W ActivityManager: Scheduling restart of crashed service com.google.android.gm/com.android.email.job.MigrateDaJob$MigrateDaJobService in 30999ms for connection
+12-11 18:22:44.048  3845  4027 I org.webrtc.Logging: CrashStartupListener: Checking conference crashes for 0 account(s).
+12-11 18:22:53.129  1623  4653 I AiAiEcho: Settings changed for uri: content://settings/secure/dropbox:data_app_crash
+12-11 18:22:54.829  1623  4653 I AiAiEcho: Settings changed for uri: content://settings/secure/dropbox:data_app_crash
+12-11 18:22:59.689  1792  2778 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:04.197  1792  2256 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:04.944  1792  2294 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:05.536  1792  2320 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:06.082  1792  2294 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:06.891  1792  2256 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:07.692  1792  2557 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:07.870  1792  2348 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:08.101  1792  2348 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:08.347  1792  2294 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:08.905  1792  2320 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:09.257  1792  2294 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:09.548  1792  2256 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:09.762   523   573 W ActivityManager: Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.PruneDatabaseJobService in 1000ms for connection
+12-11 18:23:09.762   523   573 W ActivityManager: Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.ComputeNewInferencesJobService in 11000ms for connection
+12-11 18:23:09.762   523   573 W ActivityManager: Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.appsearchindexing.impl.AppSearchIndexUpdateJobService in 21000ms for connection
+12-11 18:23:09.762   523   573 W ActivityManager: Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.RoutinesJobIntentService in 31000ms for connection
+12-11 18:23:10.074  4341  4959 V DynamiteModule: Dynamite loader version >= 2, using loadModule2NoCrashUtils
+12-11 18:23:10.086  1034  1397 E JavaBinder: *** Uncaught remote exception! Exceptions are not yet supported across processes. Client PID 4158 UID 10118.
+12-11 18:23:10.367  1792  2294 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:10.737  1792  2256 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:11.032  1792  2348 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:11.293  1792  2256 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:11.436  1792  2320 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:11.573  1792  2348 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:11.792  1792  2256 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:12.025  1792  2320 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:12.466  1792  2348 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:12.754  1792  2256 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:12.967  1792  2320 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:13.368  1792  2294 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-11 18:23:14.638  1422  5239 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:14.644  1422  5169 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.579  1422  5239 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.597  1422  5239 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.604  1422  5270 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.607  1422  5239 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.619  1422  5271 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.633  1422  5271 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.651  1422  5271 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.667  1422  5271 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.689  1422  5269 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.728  1422  5271 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.763  1422  5271 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.779  1422  5271 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.794  1422  5271 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.797  1422  5264 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.818  1422  5264 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.840  1422  5264 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.846  1422  5268 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.865  1422  5271 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.883  1422  5015 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.901  1422  5015 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.915  1422  5015 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.932  1422  5008 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.940  1422  5266 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.972  1422  5256 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:17.981  1422  5266 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:18.055  1422  5008 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:18.210  1422  5008 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:18.239  1422  5168 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:18.268  1422  5168 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:18.289  1422  5168 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:18.307  1422  5269 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:18.322  1422  5269 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:18.337  1422  5008 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:18.349  1422  3738 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:18.373  1422  5008 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:18.378  1422  3208 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:18.392  1422  3208 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:18.408  1422  5168 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+12-11 18:23:18.436  1422  5168 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.

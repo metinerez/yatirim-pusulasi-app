@@ -1,0 +1,11 @@
+PUSULA_LOAD 0 varlık, 0 işlem
+PUSULA_LOAD 0 varlık, 0 işlem
+PUSULA_SAVE 6 varlık, 0 işlem (aynı nesne)
+PUSULA_EMIT 6 varlık, 0 işlem
+PUSULA_OZET {"why":"yeni varlık","varlik":6,"fiyatli":6,"icerikli":0,"hata":[],"guncellenen":6}
+PUSULA_EMIT 11 varlık, 10 işlem
+PUSULA_EMIT 11 varlık, 10 işlem
+PUSULA_OZET {"why":"uygulama açıldı","varlik":11,"fiyatli":6,"icerikli":0,"hata":[],"guncellenen":8}
+PUSULA_EMIT 11 varlık, 10 işlem
+PUSULA_OZET {"why":"uygulama açıldı","varlik":11,"fiyatli":11,"icerikli":5,"hata":[],"guncellenen":17}
+PUSULA_SAVE 11 varlık, 10 işlem (aynı nesne)
