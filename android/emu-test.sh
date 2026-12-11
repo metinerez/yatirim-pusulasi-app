@@ -13,6 +13,12 @@ for i in $(seq 1 30); do sleep 20; adb exec-out screencap -p > emu/02-guncelleni
 adb exec-out screencap -p > emu/03-ana.png
 for v in fonlar hisseler emtia kripto plan makro dolayli; do adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/$v" $P; sleep 8; adb exec-out screencap -p > emu/10-$v.png; done
 adb shell input swipe 500 1500 500 400 300; sleep 2; adb exec-out screencap -p > emu/11-dolayli-asagi.png
+adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/ana" $P; sleep 6
+for k in 1 2 3 4 5; do adb shell input swipe 540 1700 540 500 400; sleep 2; adb exec-out screencap -p > emu/20-ana-$k.png; done
+adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/fonlar" $P; sleep 5
+for k in 1 2 3; do adb shell input swipe 540 1700 540 500 400; sleep 2; adb exec-out screencap -p > emu/21-fonlar-$k.png; done
+for s in THYAO KUT BTC; do adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://analiz/$s" $P; sleep 8; adb exec-out screencap -p > emu/30-$s-0.png
+  for k in 1 2 3; do adb shell input swipe 540 1700 540 500 400; sleep 2; adb exec-out screencap -p > emu/30-$s-$k.png; done; done
 adb logcat -d -s Capacitor/Console:* Capacitor:* chromium:* AndroidRuntime:E > emu/logcat.txt
 adb logcat -d | grep -iE "FATAL|crash|Uncaught|TypeError|ReferenceError" | head -80 > emu/hatalar.txt
 adb logcat -d | grep -o 'PUSULA_[A-Z_]* .*' > emu/ozet.txt; adb logcat -d | grep -iE 'Console.*(error|hata|uncaught|exception)' | head -40 > emu/js-hatalar.txt

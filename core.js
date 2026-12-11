@@ -36,7 +36,7 @@ function applyRefresh(data, res, why, only) {
   }
   data.settings = data.settings || {};
   const kapOk = !only && !(res.errors || []).some(e => e.startsWith('KAP'));
-  const info = { at: new Date().toISOString(), why, errors: res.errors || [], updated: res.updated || [] };
+  const info = { at: new Date().toISOString(), why, errors: res.errors || [], updated: res.updated || [], ...(res.lite ? { lite: true } : {}) };
   data.settings.main = { ...(data.settings.main || {}), [only ? 'lastPartial' : 'lastRefresh']: info, ...(kapOk ? { kapSince: new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10) } : {}) };
   return data;
 }

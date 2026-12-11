@@ -932,6 +932,8 @@ async function refreshAll(data, progress, only) {
   healthReset();
   const assets = data.assets || {}, patches = {}, errors = [], updated = [];
   const want = only && only.length ? new Set(only.map(x => String(x).toUpperCase())) : null;
+  // Hafif güncelleme (telefonda mobil veri): fiyat, haber ve makro her zaman; zaten elde olan ağır veriler (mali tablolar, fon raporları, radar, logolar) Wi-Fi'a ertelenir
+  const lite = !!data.__lite && !want;
   const rangeFor = a => (a.px && a.px.length > 30 ? '3mo' : '5y');
   const now = Date.now();
   for (const [id, a] of Object.entries(assets)) {
@@ -977,7 +979,7 @@ async function refreshAll(data, progress, only) {
     // Hisse: mali tablolar — ilk eklemede geçmiş 12 çeyrek, sonra haftada bir yeni dönem kontrolü
     if (a.type === 'hisse' && (!a.noFin || want) && !(patch.noAuto || (a.noAuto && !want))) {
       const age = a.finAt ? now - Date.parse(a.finAt) : Infinity;
-      if (want || !(a.fin && a.fin.length) || age > 7 * 864e5 || (a.mkt !== 'US' && a.finVer !== FIN_VER)) {
+      if ((want || !(a.fin && a.fin.length) || age > 7 * 864e5 || (a.mkt !== 'US' && a.finVer !== FIN_VER)) && !(lite && a.fin && a.fin.length)) {
         try {
           progress && progress(`${a.sym} mali tablolar`);
           const f = a.mkt === 'US' ? await foreignFin(a.src || a.sym, patch.fx || a.fx, patch.cur || a.cur) : await financials(a.src ? a.src.replace(/\.IS$/, '') : a.sym, a.fin && a.fin.length >= 16 && a.finVer === FIN_VER ? 4 : 20);
@@ -988,7 +990,7 @@ async function refreshAll(data, progress, only) {
       }
     }
     // Analist beklentileri: günde bir (hisse; BIST'te İş Yatırım + Yahoo, yabancıda Yahoo)
-    if (a.type === 'hisse' && !a.noAuto && !patch.noAuto && (want || !a.insAt || now - Date.parse(a.insAt) > 20 * 3600e3)) {
+    if (a.type === 'hisse' && !a.noAuto && !patch.noAuto && (want || !a.insAt || now - Date.parse(a.insAt) > 20 * 3600e3) && !(lite && a.insAt)) {
       const ins = { ...(a.ins || {}) }; let ok = false;
       try { progress && progress(`${a.sym} analist beklentileri`); const y = await yahooInsights(a.mkt === 'US' ? (a.src || a.sym) : `${a.sym}.IS`); if (y) { ins.y = y; ok = true; } } catch (e) { }
       if (a.mkt !== 'US') { try { const c = await isyCard(a.sym); if (c) { ins.i = c; ok = true; } } catch (e) { } }
@@ -1026,7 +1028,7 @@ async function refreshAll(data, progress, only) {
   const funds = Object.entries(assets).filter(([id, a]) => a && a.type === 'fon' && a.sym && /^[A-Z0-9]{3}$/.test(a.sym) && (!want || want.has(a.sym)));
   const lastHold = a => (a.hold && a.hold.length ? a.hold[a.hold.length - 1] : null);
   const needPdr = ([id, a]) => { const h = lastHold(a); const age = a.pdrAt ? Date.now() - Date.parse(a.pdrAt) : Infinity; const pm = new Date(new Date().getFullYear(), new Date().getMonth(), 0), stale = !h || h.date < isoD(pm) /* geçen ay sonu */; return want || (stale && age > 20 * 3600e3); };
-  if (funds.length && (!want || funds.some(needPdr))) {
+  if (funds.length && (!want || funds.some(needPdr)) && !(lite && funds.every(([, a]) => (a.hold || []).length))) {
     try {
       const scan = await kapFundScan(funds.map(([, a]) => a.sym), want ? null : since, progress);
       if (!want) Object.assign(news, scan.news);
@@ -1048,7 +1050,7 @@ async function refreshAll(data, progress, only) {
   }
   // Fon sepeti: fonların içindeki fonları aç (Türk fonları → kendi KAP portföy raporu; yabancı ETF → Yahoo içerik ve sektör)
   let subHold = null, etfHold = null; const etfSyms = [];
-  if (!want || funds.length) {
+  if (!lite && (!want || funds.length)) {
     try {
       const catRows = (data.fonlar && data.fonlar.main && data.fonlar.main.rows) || [], inCat = new Set(catRows.map(r => r[0]));
       const SH = (data.subHold && data.subHold.main) || {}, EH = (data.etfHold && data.etfHold.main) || {}, subW = {}, etfW = {};
@@ -1073,7 +1075,7 @@ async function refreshAll(data, progress, only) {
   }
   // Fon içeriklerindeki yabancı şirketlere sektör etiketi (önbellekli; her güncellemede en fazla 120 yeni)
   let secmap = null;
-  try {
+  if (!lite) try {
     const known = (data.secmap && data.secmap.main && data.secmap.main.map) || {}, items = [];
     for (const a of Object.values(assets)) if (a && a.type === 'hisse' && a.mkt === 'US') items.push({ key: String(a.sym).toUpperCase(), tk: a.src || a.sym, name: a.name || '' });   // doğrudan yabancı hisseler
     for (const [id, a] of funds) { const h = (patches[id] && patches[id].hold) ? patches[id].hold[patches[id].hold.length - 1] : lastHold(a); if (h) items.push(...h.items.slice().sort((x, y) => y.w - x.w)); }
@@ -1109,7 +1111,7 @@ async function refreshAll(data, progress, only) {
   }
   // Fırsat radarı: günlük tam güncellemede ya da radar düğmesiyle
   let radar = null;
-  if (!want || want.has('__RADAR')) {
+  if ((!want && !lite) || (want && want.has('__RADAR'))) {
     try {
       radar = await radarFetch(progress);
       const top = Object.values(radar.rows).filter(r => r.mc && r.ha).sort((a, b) => b.mc * b.ha - a.mc * a.ha).slice(0, 100).map(r => r.k);
@@ -1129,8 +1131,8 @@ async function refreshAll(data, progress, only) {
     }
   }
   let logos = null;
-  if (!want) { try { const L = await assetLogos(assets, data.logos && data.logos.main, progress); if (Object.keys(L).length) logos = L; } catch (e) { } }
-  return { patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap, subHold, etfHold, risk, mk, logos, health: healthSnap(), full: !want };
+  if (!want && !lite) { try { const L = await assetLogos(assets, data.logos && data.logos.main, progress); if (Object.keys(L).length) logos = L; } catch (e) { } }
+  return { lite, patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap, subHold, etfHold, risk, mk, logos, health: healthSnap(), full: !want };
 }
 
 module.exports = { brokerTargets, etfHoldings, recNorm, healthReset, healthSnap, evds, evdsTest, evdsMacro, marketView, MK_KIND, coinBase, headlineTargets, refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };

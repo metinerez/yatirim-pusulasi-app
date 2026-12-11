@@ -426,11 +426,11 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
     <div class="card" id="deskCard" hidden>
       <h3>Masaüstü program</h3>
       <p class="sm mut" style="margin-top:0">Portföy verilerin yalnızca bu bilgisayarda saklanır ve her gün otomatik yedeklenir. Fon fiyatları TEFAS'tan; hisse, altın, gümüş, coin ve dolar kuru Yahoo Finance'ten; şirket bildirimleri KAP'tan; hisselerin mali tabloları (KAP'a bildirilen finansal raporlar) İş Yatırım'ın mali tablo servisinden otomatik çekilir. Yeni bir hisse eklediğinde son 12 çeyreğin tabloları hemen gelir. Program açılışta ve her akşam 19:00'dan sonra kendini günceller.</p>
-      <label class="row" style="font-weight:600;gap:10px"><input type="checkbox" id="deskLogin" style="width:20px;min-height:20px"> Windows açılışında arka planda başlat (akşam güncellemesi için)</label>
-      <div class="row" style="margin-top:12px"><button class="ghost" id="deskFolder">Veri klasörünü aç</button><button class="ghost" id="updChk" type="button">Güncellemeleri denetle</button><span class="xs mut" id="deskVer"></span></div>
-      <h3 style="margin-top:20px">İkinci yedek (bulut klasörü)</h3>
-      <p class="sm mut" style="margin-top:0">OneDrive ya da Google Drive klasörünü seçersen veri dosyan oraya da kopyalanır: <b>YatirimPusulasi/pusula-veri.json</b> (güncel) ve son 30 günün günlük kopyaları. Bilgisayar bozulursa veri kaybolmaz; ileride telefondan erişimin de temeli olur.</p>
-      <div class="row" style="gap:10px"><button class="ghost" id="bkPick" type="button">Yedek klasörü seç</button><button class="ghost" id="bkNow" type="button" hidden>Şimdi yedekle</button><span class="xs mut" id="bkInfo"></span></div>
+      <label data-desk class="row" style="font-weight:600;gap:10px"><input type="checkbox" id="deskLogin" style="width:20px;min-height:20px"> Windows açılışında arka planda başlat (akşam güncellemesi için)</label>
+      <div class="row" style="margin-top:12px"><button class="ghost" id="deskFolder" data-desk>Veri klasörünü aç</button><button class="ghost" id="updChk" type="button">Güncellemeleri denetle</button><span class="xs mut" id="deskVer"></span></div>
+      <h3 data-desk style="margin-top:20px">İkinci yedek (bulut klasörü)</h3>
+      <p data-desk class="sm mut" style="margin-top:0">OneDrive ya da Google Drive klasörünü seçersen veri dosyan oraya da kopyalanır: <b>YatirimPusulasi/pusula-veri.json</b> (güncel) ve son 30 günün günlük kopyaları. Bilgisayar bozulursa veri kaybolmaz; ileride telefondan erişimin de temeli olur.</p>
+      <div data-desk class="row" style="gap:10px"><button class="ghost" id="bkPick" type="button">Yedek klasörü seç</button><button class="ghost" id="bkNow" type="button" hidden>Şimdi yedekle</button><span class="xs mut" id="bkInfo"></span></div>
       <div id="bkPassBox" style="margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px">
         <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><b>Yedek parolası</b><span class="sm" id="bkPassSt">…</span></div>
         <p class="xs mut" style="margin:6px 0 8px">Parola belirlersen bulut klasörüne yazılan kopyalar <b>AES-256</b> ile şifrelenir (<b>.pyk</b> dosyaları). Bulut hesabın ele geçse bile parolasız açılamaz. Parola hiçbir yere kaydedilmez; <b>unutursan bu yedekler açılamaz</b>, bir yere not et. Bu bilgisayardaki günlük yedekler şifresiz kalır.</p>
@@ -441,10 +441,10 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
         <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><b>Yedekten geri yükle</b><button class="ghost sm" id="rsPick" type="button">Yedek dosyası seç (.json / .pyk)</button></div>
         <div id="rsBox" class="sm" style="margin-top:8px"></div>
       </div>
-      <h3 style="margin-top:20px">Telefonda görüntüle</h3>
-      <p class="sm mut" style="margin-top:0">Yedek klasörü seçiliyse program oraya ayrıca küçük bir özet yazar: <b>YatirimPusulasi/pusula-mobil.json</b>. Telefonda <a href="https://metinerez.github.io/yatirim-pusulasi-app/" target="_blank" rel="noopener">metinerez.github.io/yatirim-pusulasi-app</a> sayfasını aç, "Dosyayı seç" ile OneDrive ya da Google Drive'dan bu dosyayı göster. Sayfa yalnız görüntüler; veri telefonda kalır, hiçbir sunucuya gitmez. Chrome menüsünden "Ana ekrana ekle" ile uygulama gibi kullanabilirsin.</p>
-      <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><button class="ghost" id="mobNow" type="button">Telefon dosyasını şimdi yaz</button></div>
-      <p class="xs" id="mobInfo" style="margin:8px 0 0">Telefon dosyası henüz yazılmadı.</p>
+      <h3 data-desk style="margin-top:20px">Telefonda görüntüle</h3>
+      <p data-desk class="sm mut" style="margin-top:0">Yedek klasörü seçiliyse program oraya ayrıca küçük bir özet yazar: <b>YatirimPusulasi/pusula-mobil.json</b>. Telefonda <a href="https://metinerez.github.io/yatirim-pusulasi-app/" target="_blank" rel="noopener">metinerez.github.io/yatirim-pusulasi-app</a> sayfasını aç, "Dosyayı seç" ile OneDrive ya da Google Drive'dan bu dosyayı göster. Sayfa yalnız görüntüler; veri telefonda kalır, hiçbir sunucuya gitmez. Chrome menüsünden "Ana ekrana ekle" ile uygulama gibi kullanabilirsin.</p>
+      <div data-desk class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><button class="ghost" id="mobNow" type="button">Telefon dosyasını şimdi yaz</button></div>
+      <p data-desk class="xs" id="mobInfo" style="margin:8px 0 0">Telefon dosyası henüz yazılmadı.</p>
       <div id="deskErr" class="xs" style="margin-top:12px"></div>
     </div>
     <div class="card">

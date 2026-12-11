@@ -56,7 +56,9 @@ async function refresh(why, only) {
   if (refreshing) { if (only && only.length) queued = [...new Set([...(queued || []), ...only])]; else fullAgain = why; return { busy: true }; }
   refreshing = true; emitRefresh({ running: true, msg: 'Veriler çekiliyor…' });
   let res;
-  try { res = await sources.refreshAll(JSON.parse(JSON.stringify(data)), msg => emitRefresh({ running: true, msg }), only); }
+  const clone = JSON.parse(JSON.stringify(data)), st = data.settings && data.settings.main || {};
+  if (!only && st.liteMobile !== false && (await netType()) !== 'wifi') clone.__lite = true;   // mobil veride ağır indirmeler Wi-Fi'a ertelenir
+  try { res = await sources.refreshAll(clone, msg => emitRefresh({ running: true, msg }), only); }
   catch (e) { res = { patches: {}, errors: [String(e && e.message || e)], updated: [] }; }
   core.applyRefresh(data, res, why, only);
   await write(); emitData();
@@ -122,7 +124,12 @@ async function updateInstall() {
   return true;
 }
 // Mobil veride bekleyen güncelleme, Wi-Fi'a geçince kendiliğinden iner
-Network.addListener('networkStatusChange', st => { if (st.connectionType === 'wifi' && updateInfo && updateInfo.state === 'ask') updDownload(); });
+Network.addListener('networkStatusChange', st => {
+  if (st.connectionType !== 'wifi') return;
+  if (updateInfo && updateInfo.state === 'ask') updDownload();
+  // Mobil veride hafif güncelleme yapıldıysa Wi-Fi gelince ertelenen ağır kısmı tamamla
+  const lr = lastRefresh(); if (lr && lr.lite && data && data.assets && Object.keys(data.assets).length) setTimeout(() => refresh('Wi-Fi bağlandı'), 3000);
+});
 
 const notSup = async () => null;
 window.pusula = {
@@ -174,6 +181,7 @@ window.pusula = {
     const u = String(ev.url || '');
     if (/\/\/ornek/.test(u) && !(data && data.txns && Object.keys(data.txns).length)) { const r = await (window.CapacitorWebFetch || fetch)('/data/ornek-test.json'), demo = await r.json(); data = { ...(data || {}), assets: { ...((data && data.assets) || {}), ...demo.assets }, txns: demo.txns }; await write(); emitData(); setTimeout(() => refresh('örnek veri'), 1500); return; }
     const m = u.match(/\/\/git\/([a-z0-9-]+)/i); if (m) location.hash = m[1];
+    const an = u.match(/\/\/analiz\/([A-Za-z0-9.-]+)/); if (an && window.pusulaGo) window.pusulaGo(an[1].toUpperCase());
     if (/\/\/guncelle/.test(u)) refresh('test');
   });
 })();
