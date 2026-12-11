@@ -17,6 +17,19 @@ h = h.replace('../node_modules/xlsx/dist/xlsx.full.min.js', 'vendor/xlsx.full.mi
   .replace('</head>', '<link rel="stylesheet" href="android.css">\n</head>')
   .replace('<html lang="tr">', '<html lang="tr" class="android">')
   .replace('<meta name="viewport" content="width=device-width, initial-scale=1">', '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">');
+// Eski Android WebView'ları light-dark() renklerini tanımıyor: :root değişkenleri için açık/koyu yedek tanımlar üret
+{
+  const pairs = [], re = /(--[a-z0-9-]+):light-dark\(/g; let m;
+  while ((m = re.exec(h))) {
+    let i = re.lastIndex, d = 1, j = i; for (; j < h.length && d; j++) { if (h[j] === '(') d++; else if (h[j] === ')') d--; }
+    const inner = h.slice(i, j - 1); let k = 0, dd = 0; for (; k < inner.length; k++) { const c = inner[k]; if (c === '(') dd++; else if (c === ')') dd--; else if (c === ',' && !dd) break; }
+    pairs.push([m[1], inner.slice(0, k).trim(), inner.slice(k + 1).trim()]);
+  }
+  const lt = pairs.map(p => `${p[0]}:${p[1]}`).join(';'), dk = pairs.map(p => `${p[0]}:${p[2]}`).join(';');
+  const css = `@supports not (color: light-dark(#000, #fff)){:root{${lt}}@media (prefers-color-scheme: dark){:root:not([data-theme=light]){${dk}}}:root[data-theme=dark]{${dk}}}`;
+  fs.appendFileSync(W + '/android.css', '\n/* light-dark yedekleri (' + pairs.length + ') */\n' + css + '\n');
+  console.log('light-dark yedekleri:', pairs.length);
+}
 if (!h.includes('pusula-android.js')) throw new Error('index.html bağlanamadı');
 fs.writeFileSync(W + '/index.html', h);
 console.log('www hazır, sürüm', ver);

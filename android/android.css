@@ -42,3 +42,10 @@ html.android body{background:var(--bg)}
 html.android .card{border-color:var(--line);box-shadow:0 1px 2px rgba(0,0,0,.05),0 2px 10px rgba(0,0,0,.04)}
 html.android .kpis{border-radius:12px;overflow:hidden}
 html.android table.stack td.r,html.android table.stack th.r{text-align:end!important}
+/* Başlık kaydırmada sabit kalmasın (alt menü yeterli) */
+html.android header.band{position:static}
+/* Ana sayfa sınıf kutuları iki sütun, sıkı */
+html.android #clsMini{grid-template-columns:1fr 1fr;gap:10px}
+html.android #clsMini .card{padding:12px}
+html.android #clsMini .card h3,html.android #clsMini .card .big{font-size:18px}
+html.android .fig{min-height:260px}

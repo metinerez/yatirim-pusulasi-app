@@ -255,14 +255,16 @@ function drawTotal(fig, ser) {
     const line = k => P.filter(p => p[k] != null).map((p, i) => (i ? 'L' : 'M') + X(p.d).toFixed(1) + ' ' + Y(p[k]).toFixed(1)).join('');
     const step = P.map((p, i) => i ? `H${X(p.d).toFixed(1)}V${Y(p.inv).toFixed(1)}` : `M${X(p.d).toFixed(1)} ${Y(p.inv).toFixed(1)}`).join('');
     let g = '';
-    for (const v of ticks(lo, hi, nar ? 4 : 5)) g += `<line x1="${L}" x2="${L + iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${COL.line}"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="${COL.mut}">${esc(Math.abs(v) >= 1e6 ? fmt(v / 1e6, 2) + ' mn' : fmt(v / 1e3, 0) + ' bin')}</text>`;
+    const okT = P[P.length - 1].val >= P[P.length - 1].inv, cT = okT ? COL.up : COL.dn, gT = 'tg' + Math.random().toString(36).slice(2, 8);
+    g += `<defs><linearGradient id="${gT}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${cT}" stop-opacity=".24"/><stop offset="1" stop-color="${cT}" stop-opacity=".02"/></linearGradient></defs>`;
+    for (const v of ticks(lo, hi, nar ? 4 : 5)) g += `<line x1="${L}" x2="${L + iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${COL.line}" stroke-dasharray="2 4" opacity=".8"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="${nar ? 11 : 12}" fill="${COL.mut}" style="font-variant-numeric:tabular-nums">${esc(Math.abs(v) >= 1e6 ? fmt(v / 1e6, 2) + ' mn' : fmt(v / 1e3, 0) + ' bin')}</text>`;
     const nT = Math.max(2, Math.floor(iw / (nar ? 80 : 110))), every = Math.max(1, Math.ceil(P.length / nT));
     for (let i = 0; i < P.length; i += every) g += `<text x="${X(P[i].d)}" y="${H - 7}" text-anchor="middle" font-size="12" fill="${COL.mut}">${esc(dshort(P[i].d))}</text>`;
-    g += `<path d="${line('val')}L${X(P[P.length - 1].d)} ${T + ih}L${X(P[0].d)} ${T + ih}Z" fill="var(--y)" opacity=".28"/>`;
-    g += `<path d="${step}" fill="none" stroke="${COL.mut}" stroke-width="1.5"/>`;
+    g += `<path d="${line('val')}L${X(P[P.length - 1].d)} ${T + ih}L${X(P[0].d)} ${T + ih}Z" fill="url(#${gT})"/>`;
+    g += `<path d="${step}" fill="none" stroke="${COL.mut}" stroke-width="1.4" stroke-dasharray="1 0" opacity=".85"/>`;
     if (P.some(p => p.need != null)) g += `<path d="${line('need')}" fill="none" stroke="${COL.s200}" stroke-width="2" stroke-dasharray="6 4"/>`;
-    g += `<path d="${line('val')}" fill="none" stroke="${COL.ink}" stroke-width="2.2" stroke-linejoin="round"/>`;
-    const last = P[P.length - 1], labs = [{ v: last.val, l: fbig(last.val), bg: COL.ink, fg: 'var(--bg)' }, { v: last.inv, l: 'Yat. ' + fbig(last.inv), fg: COL.mut }];
+    { const lp = P[P.length - 1]; g += `<path d="${line('val')}" fill="none" stroke="${cT}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(lp.d)}" cy="${Y(lp.val)}" r="7" fill="${cT}" opacity=".18"/><circle cx="${X(lp.d)}" cy="${Y(lp.val)}" r="3.5" fill="${cT}"/>`; }
+    const last = P[P.length - 1], labs = [{ v: last.val, l: fbig(last.val), bg: cT, fg: '#fff' }, { v: last.inv, l: 'Yat. ' + fbig(last.inv), fg: COL.mut }];
     if (last.need != null) labs.push({ v: last.need, l: 'Gereken ' + fbig(last.need), fg: COL.s200 });
     labs.forEach(o => o.y = Y(o.v)); labs.sort((a, b) => a.y - b.y);
     for (let i = 1; i < labs.length; i++) labs[i].y = Math.max(labs[i].y, labs[i - 1].y + 18);
@@ -911,7 +913,9 @@ function drawPrice(fig, a, t, txns, hist) {
     const X = i => L + (i - st + .5) / Math.max(1, n - st) * iw, Y = v => T + (hi - v) / (hi - lo) * ih, cw = Math.max(1, iw / Math.max(1, n - st) * .7);
     const path = arr => { let s = '', pen = false; for (const i of idx) { const v = arr[i]; if (v == null) { pen = false; continue; } s += (pen ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); pen = true; } return s; };
     let g = '';
-    for (const v of ticks(lo, hi, nar ? 4 : 6)) g += `<line x1="${L}" x2="${L + iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${COL.line}"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="${COL.mut}">${esc(nar && Math.abs(v) >= 1e6 ? fmt(v / 1e6, 1) + 'mn' : fc(v))}</text>`;
+    const first = px[idx[0]][4], lastC = px[idx[idx.length - 1]][4], dirC = lastC >= first ? COL.up : COL.dn, gid = 'pg' + Math.random().toString(36).slice(2, 8);
+    g += `<defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${dirC}" stop-opacity=".22"/><stop offset="1" stop-color="${dirC}" stop-opacity="0"/></linearGradient></defs>`;
+    for (const v of ticks(lo, hi, nar ? 4 : 6)) g += `<line x1="${L}" x2="${L + iw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${COL.line}" stroke-dasharray="2 4" opacity=".8"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="${nar ? 11 : 12}" fill="${COL.mut}" style="font-variant-numeric:tabular-nums">${esc(nar && Math.abs(v) >= 1e6 ? fmt(v / 1e6, 1) + 'mn' : fc(v))}</text>`;
     const every = Math.max(1, Math.ceil(idx.length / Math.max(2, Math.floor(iw / (nar ? 80 : 110)))));
     for (let k = 0; k < idx.length; k += every) { const i = idx[k]; g += `<text x="${X(i)}" y="${H - 7}" text-anchor="middle" font-size="12" fill="${COL.mut}">${esc(dshort(px[i][0]))}</text>`; }
     // Sinyal dönemleri: AL ile SAT arasını hafifçe boya
@@ -923,12 +927,12 @@ function drawPrice(fig, a, t, txns, hist) {
     if (o.l.s50) g += `<path d="${path(s50)}" fill="none" stroke="${COL.blue}" stroke-width="1.5"/>`;
     if (o.l.s20) g += `<path d="${path(s20)}" fill="none" stroke="${COL.up}" stroke-width="1.2" opacity=".8"/>`;
     if (candle) for (const i of idx) { const [, op, h, l, c] = px[i], up = c >= op, col = up ? COL.up : COL.dn; g += `<line x1="${X(i)}" x2="${X(i)}" y1="${Y(h)}" y2="${Y(l)}" stroke="${col}"/><rect x="${X(i) - cw / 2}" width="${cw}" y="${Y(Math.max(op, c))}" height="${Math.max(1, Math.abs(Y(op) - Y(c)))}" fill="${up ? 'var(--card)' : col}" stroke="${col}"/>`; }
-    else g += `<path d="${path(px.map(r => r[4]))}" fill="none" stroke="${COL.ink}" stroke-width="1.8" stroke-linejoin="round"/>`;
+    else { const pl = path(px.map(r => r[4])), i0 = idx[0], i1 = idx[idx.length - 1]; g += `<path d="${pl}L${X(i1).toFixed(1)} ${T + ih}L${X(i0).toFixed(1)} ${T + ih}Z" fill="url(#${gid})"/><path d="${pl}" fill="none" stroke="${dirC}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(i1)}" cy="${Y(px[i1][4])}" r="7" fill="${dirC}" opacity=".18"/><circle cx="${X(i1)}" cy="${Y(px[i1][4])}" r="3.5" fill="${dirC}"/>`; }
     if (vol) { let vm = 0; for (const i of idx) vm = Math.max(vm, px[i][5] || 0); const y0 = T + ih + vh; for (const i of idx) { const v = px[i][5] || 0; if (!v) continue; const hh = v / vm * (vh - 4); g += `<rect x="${X(i) - cw / 2}" width="${cw}" y="${y0 - hh}" height="${hh}" fill="${px[i][4] >= px[i][1] ? COL.up : COL.dn}" opacity=".35"/>`; } g += `<text x="${L - 8}" y="${T + ih + 12}" text-anchor="end" font-size="11" fill="${COL.mut}">hacim</text>`; }
     for (const x of [{ v: t.stop, c: COL.dn }, { v: t.t1, c: COL.up }]) g += `<line x1="${L}" x2="${L + iw}" y1="${Y(x.v)}" y2="${Y(x.v)}" stroke="${x.c}" stroke-dasharray="4 4"/>`;
     if (o.l.sg && hist) for (const e of hist.ev) { if (e.i < st) continue; const cx = X(e.i), al = e.k === 'AL', cy = al ? Y(px[e.i][3] ?? px[e.i][4]) + 14 : Y(px[e.i][2] ?? px[e.i][4]) - 14; g += `<g><circle cx="${cx}" cy="${cy}" r="8" fill="${al ? COL.up : COL.dn}"/><text x="${cx}" y="${cy + 3.5}" text-anchor="middle" font-size="9" font-weight="700" fill="var(--card)">${al ? 'AL' : 'S'}</text></g>`; }
     if (o.l.tx) for (const x of txns) { const i = idx.find(j => px[j][0] >= x.d); if (i == null) continue; const cx = X(i), cy = Y(+x.price), s = 6; g += x.side === 'AL' ? `<path d="M${cx} ${cy + 2}l${s} ${s * 1.6}h${-2 * s}z" fill="${COL.up}" stroke="var(--ink)" stroke-width="1"/>` : `<path d="M${cx} ${cy - 2}l${s} ${-s * 1.6}h${-2 * s}z" fill="${COL.dn}" stroke="var(--ink)" stroke-width="1"/>`; }
-    const labs = [{ v: t.last, l: fc(t.last), bg: COL.ink, fg: 'var(--bg)' }, { v: t.stop, l: 'Stop ' + fc(t.stop), fg: COL.dn }, { v: t.t1, l: 'H1 ' + fc(t.t1), fg: COL.up }, { v: (t.zone[0] + t.zone[1]) / 2, l: 'Alım', fg: COL.up }].map(o => ({ ...o, y: Y(o.v) })).sort((a, b) => a.y - b.y);
+    const labs = [{ v: t.last, l: fc(t.last), bg: dirC, fg: '#fff' }, { v: t.stop, l: 'Stop ' + fc(t.stop), fg: COL.dn }, { v: t.t1, l: 'H1 ' + fc(t.t1), fg: COL.up }, { v: (t.zone[0] + t.zone[1]) / 2, l: 'Alım', fg: COL.up }].map(o => ({ ...o, y: Y(o.v) })).sort((a, b) => a.y - b.y);
     for (let k = 1; k < labs.length; k++) labs[k].y = Math.max(labs[k].y, labs[k - 1].y + 17);
     const over = labs[labs.length - 1].y - (T + ih); if (over > 0) labs.forEach(o => o.y -= over);
     for (const o of labs) g += (o.bg ? `<rect x="${L + iw + 4}" y="${o.y - 10}" width="${R - 6}" height="19" rx="4" fill="${o.bg}"/>` : '') + `<text x="${L + iw + 9}" y="${o.y + 4}" font-size="12" font-weight="700" fill="${o.fg}">${esc(nar ? o.l.replace('Stop ', 'S ') : o.l)}</text>`;
@@ -936,7 +940,7 @@ function drawPrice(fig, a, t, txns, hist) {
     svg.innerHTML = g; geo = { L, iw, T, ih: ihAll, X, Y, W };
   };
   observe(svg, draw);
-  const hv = i => { const h = svg.querySelector('.hv'); if (!h || !geo) return; h.innerHTML = i == null ? '' : `<line x1="${geo.X(i)}" x2="${geo.X(i)}" y1="${geo.T}" y2="${geo.T + geo.ih}" stroke="${COL.mut}" stroke-dasharray="2 3"/><circle cx="${geo.X(i)}" cy="${geo.Y(px[i][4])}" r="4" fill="${COL.ink}"/>`; };
+  const hv = i => { const h = svg.querySelector('.hv'); if (!h || !geo) return; const yy = i == null ? 0 : geo.Y(px[i][4]); h.innerHTML = i == null ? '' : `<line x1="${geo.X(i)}" x2="${geo.X(i)}" y1="${geo.T}" y2="${geo.T + geo.ih}" stroke="${COL.mut}" stroke-dasharray="2 3"/><line x1="${geo.L}" x2="${geo.L + geo.iw}" y1="${yy}" y2="${yy}" stroke="${COL.mut}" stroke-dasharray="2 3" opacity=".7"/><circle cx="${geo.X(i)}" cy="${yy}" r="5" fill="var(--card)" stroke="${COL.ink}" stroke-width="2"/>`; };
   const move = cx => {
     if (!geo) return; const r = svg.getBoundingClientRect(), x = cx - r.left;
     if (x < geo.L || x > geo.L + geo.iw) { tip.style.display = 'none'; HOV.forEach(f => f(null)); hv(null); return; }
@@ -946,8 +950,10 @@ function drawPrice(fig, a, t, txns, hist) {
     tip.style.display = 'block'; const tw = tip.offsetWidth; tip.style.left = (x + 14 + tw > geo.W ? x - tw - 14 : x + 14) + 'px'; tip.style.top = '10px';
   };
   svg.addEventListener('mousemove', e => move(e.clientX));
+  svg.addEventListener('touchstart', e => { if (e.touches[0]) move(e.touches[0].clientX); }, { passive: true });
   svg.addEventListener('touchmove', e => { if (e.touches[0]) move(e.touches[0].clientX); }, { passive: true });
-  svg.addEventListener('mouseleave', () => { tip.style.display = 'none'; hv(null); HOV.forEach(f => f(null)); });
+  const leave = () => { tip.style.display = 'none'; hv(null); HOV.forEach(f => f(null)); };
+  svg.addEventListener('mouseleave', leave); svg.addEventListener('touchend', () => setTimeout(leave, 1800), { passive: true });
 }
 function drawSub(svg, a, t, kind, hist) {
   const { n, st, idx } = frame(a, t); let geo = null;
