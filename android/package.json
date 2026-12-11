@@ -3,7 +3,9 @@
   "private": true,
   "version": "0.0.0",
   "description": "Yatırım Pusulası Android kabuğu (Capacitor). Ekranlar ve hesaplar masaüstüyle ortak: ../renderer, ../sources.js, ../core.js",
-  "scripts": { "build": "node build.mjs" },
+  "scripts": {
+    "build": "node build.mjs"
+  },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
     "@capacitor/app": "^7.0.0",
@@ -15,6 +17,8 @@
     "buffer": "^6.0.3",
     "esbuild": "^0.24.0",
     "pdfjs-dist": "4.10.38",
-    "xlsx": "0.18.5"
+    "xlsx": "0.18.5",
+    "@capacitor/network": "^7.0.0",
+    "@capawesome-team/capacitor-file-opener": "^7.0.0"
   }
 }

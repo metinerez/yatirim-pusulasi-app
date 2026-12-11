@@ -576,7 +576,7 @@ document.addEventListener('click', async e => {
   if (e.target.closest('#xlsOut')) { exportXlsx(); return; }
   if (e.target.closest('#bkPick') && DESK) { const d = await window.pusula.pickBackupDir(); if (d) { S.settings.backupDir = d; await putSettings(); await window.pusulaFlush?.(); const at = await window.pusula.backupNow(); toast('Yedek klasörü kaydedildi.'); rBk(at); mobileNow(true); } return; }
   if (e.target.closest('#bkNow') && DESK) { await window.pusulaFlush?.(); const at = await window.pusula.backupNow(); rBk(at); mobileNow(true); toast(at ? 'Yedeklendi. Telefon dosyası da 1 dakika içinde yazılır.' : 'Yedeklenemedi; klasöre erişilebiliyor mu?'); return; }
-  if (e.target.closest('#updChk') && DESK) { const b = e.target.closest('#updChk'); b.disabled = true; const r = await window.pusula.updateCheck(); b.disabled = false; toast(r.state === 'dev' ? 'Geliştirme sürümünde güncelleme denetlenmez.' : r.state === 'error' ? 'Denetlenemedi: ' + r.message : r.version && r.version !== r.current ? `Yeni sürüm ${r.version} indiriliyor; hazır olunca haber verilecek.` : 'Program güncel.'); }
+  if (e.target.closest('#updChk') && DESK) { const b = e.target.closest('#updChk'); b.disabled = true; const r = await window.pusula.updateCheck(); b.disabled = false; toast(r.state === 'dev' ? 'Geliştirme sürümünde güncelleme denetlenmez.' : r.state === 'error' ? 'Denetlenemedi: ' + r.message : r.version && r.version !== r.current ? (r.state === 'ask' ? `Yeni sürüm ${r.version} var; mobil veride indirmeden önce sorulur.` : `Yeni sürüm ${r.version} indiriliyor; hazır olunca haber verilecek.`) : 'Program güncel.'); }
 });
 // Yedek parolası ve geri yükleme
 async function rBkPass() {
@@ -3161,9 +3161,21 @@ window.addEventListener('hashchange', route); route();
 
 /* ---------- Otomatik güncelleme bildirimi ---------- */
 if (DESK && window.pusula.onUpdate) {
-  const show = d => { if (!d || d.state !== 'ready') return; $('#updMsg').innerHTML = `<b>Yeni sürüm hazır: ${esc(d.version)}</b><br><span class="xs mut">İndirildi. Şimdi kurabilir ya da programı kapattığında otomatik kurulmasını bekleyebilirsin.</span>`; $('#upd').hidden = false; };
-  window.pusula.onUpdate(show); window.pusula.updateStatus().then(v => v && show({ state: 'ready', version: v.version })).catch(() => { });
-  $('#updGo').addEventListener('click', () => { $('#updGo').disabled = true; $('#updGo').textContent = 'Kuruluyor…'; window.pusula.updateInstall(); });
+  const show = d => {
+    if (!d) return;
+    if (ANDROID) {
+      const go = $('#updGo'); go.disabled = false;
+      if (d.state === 'ready') { $('#updMsg').innerHTML = `<b>Yeni sürüm hazır: ${esc(d.version)}</b><br><span class="xs mut">İndirildi. "Kur"a dokun; Android kurulumu onaylamanı isteyecek. Verilerin korunur.</span>`; go.textContent = 'Kur'; }
+      else if (d.state === 'ask') { $('#updMsg').innerHTML = `<b>Yeni sürüm var: ${esc(d.version)}</b><br><span class="xs mut">Mobil veridesin. İndirme yaklaşık ${fmt(d.mb || 4.5, 1)} MB. Şimdi indirilsin mi? Wi-Fi'a bağlanınca kendiliğinden de iner.</span>`; go.textContent = 'Mobil veriyle indir'; }
+      else if (d.state === 'downloading') { $('#updMsg').innerHTML = `<b>Yeni sürüm indiriliyor: ${esc(d.version)}</b><br><span class="xs mut">%${d.percent || 0}</span>`; go.disabled = true; go.textContent = 'İndiriliyor…'; }
+      else if (d.state === 'error') { $('#updMsg').innerHTML = `<b>Güncelleme indirilemedi</b><br><span class="xs mut">${esc(d.message || '')}</span>`; go.textContent = 'Tekrar dene'; }
+      else return;
+      $('#upd').hidden = false; return;
+    }
+    if (d.state !== 'ready') return; $('#updMsg').innerHTML = `<b>Yeni sürüm hazır: ${esc(d.version)}</b><br><span class="xs mut">İndirildi. Şimdi kurabilir ya da programı kapattığında otomatik kurulmasını bekleyebilirsin.</span>`; $('#upd').hidden = false;
+  };
+  window.pusula.onUpdate(show); window.pusula.updateStatus().then(v => v && show(ANDROID ? v : { state: 'ready', version: v.version })).catch(() => { });
+  $('#updGo').addEventListener('click', () => { $('#updGo').disabled = true; if (!ANDROID) $('#updGo').textContent = 'Kuruluyor…'; window.pusula.updateInstall(); });
   $('#updLater').addEventListener('click', () => { $('#upd').hidden = true; });
 }
 

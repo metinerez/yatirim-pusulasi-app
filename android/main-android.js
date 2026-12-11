@@ -7,6 +7,8 @@ import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Preferences } from '@capacitor/preferences';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { App } from '@capacitor/app';
+import { Network } from '@capacitor/network';
+import { FileOpener } from '@capawesome-team/capacitor-file-opener';
 // pdf.js: KAP portföy raporları için; uygulamanın içinden yüklenir
 globalThis.__pdfjs = async () => { const m = await import('/pdfjs/pdf.min.mjs'); m.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs'; return m; };
 const sources = require('../sources');
@@ -83,17 +85,44 @@ function pickFile() {
 }
 
 // Uygulama içi güncelleme: GitHub'daki "android" sürüm kaydında yeni APK var mı?
+// Wi-Fi'da kendiliğinden indirilir; mobil veride önce kullanıcıya sorulur.
 const REL = 'https://api.github.com/repos/metinerez/yatirim-pusulasi-app/releases/tags/android';
-let updateInfo = null;
+let updateInfo = null, updAt = 0, dling = false;
 const vnum = v => String(v || '0').split('.').map(Number).reduce((a, b) => a * 1000 + (b || 0), 0);
-async function updateCheck() {
+const emitUpd = () => cbUpdate.forEach(f => { try { f(updateInfo); } catch (e) { } });
+async function netType() { try { return (await Network.getStatus()).connectionType; } catch (e) { return 'unknown'; } }
+async function updDownload() {
+  if (!updateInfo || dling) return; dling = true; updateInfo = { ...updateInfo, state: 'downloading', percent: 0 }; emitUpd();
   try {
+    const h = await Filesystem.addListener('progress', p => { if (p.contentLength) { updateInfo.percent = Math.round(p.bytes / p.contentLength * 100); emitUpd(); } });
+    const r = await Filesystem.downloadFile({ url: updateInfo.url, path: 'guncelleme.apk', directory: Directory.Cache, progress: true });
+    try { h.remove(); } catch (e) { }
+    updateInfo = { ...updateInfo, state: 'ready', path: r.path || (await Filesystem.getUri({ path: 'guncelleme.apk', directory: Directory.Cache })).uri };
+  } catch (e) { updateInfo = { ...updateInfo, state: 'error', message: String(e.message || e).slice(0, 160) }; }
+  dling = false; emitUpd();
+}
+async function updateCheck(manual) {
+  try {
+    updAt = Date.now();
     const r = await fetch(REL, { headers: { Accept: 'application/vnd.github+json' } }); const j = await r.json();
     const v = ((j.name || '').match(/(\d+\.\d+\.\d+)/) || [])[1], asset = (j.assets || []).find(a => /\.apk$/.test(a.name));
-    if (v && asset && vnum(v) > vnum(VERSION)) { updateInfo = { state: 'ready', version: v, url: asset.browser_download_url }; cbUpdate.forEach(f => f(updateInfo)); return updateInfo; }
-    return { state: 'none', version: VERSION };
-  } catch (e) { return { state: 'error', err: String(e.message || e) }; }
+    if (!(v && asset && vnum(v) > vnum(VERSION))) return { state: 'none', version: VERSION, current: VERSION };
+    if (updateInfo && updateInfo.version === v && /ready|downloading/.test(updateInfo.state)) return { ...updateInfo, current: VERSION };
+    const net = await netType();
+    updateInfo = { state: net === 'wifi' ? 'available' : 'ask', version: v, url: asset.browser_download_url, mb: Math.round(asset.size / 1e5) / 10, net };
+    if (net === 'wifi') updDownload(); else emitUpd();
+    return { ...updateInfo, current: VERSION };
+  } catch (e) { return { state: 'error', message: String(e.message || e) }; }
 }
+async function updateInstall() {
+  if (!updateInfo) return false;
+  if (updateInfo.state !== 'ready') { await updDownload(); if (!updateInfo || updateInfo.state !== 'ready') return false; }
+  try { await FileOpener.openFile({ path: updateInfo.path, mimeType: 'application/vnd.android.package-archive' }); }
+  catch (e) { window.open(updateInfo.url, '_system'); }
+  return true;
+}
+// Mobil veride bekleyen güncelleme, Wi-Fi'a geçince kendiliğinden iner
+Network.addListener('networkStatusChange', st => { if (st.connectionType === 'wifi' && updateInfo && updateInfo.state === 'ask') updDownload(); });
 
 const notSup = async () => null;
 window.pusula = {
@@ -128,7 +157,7 @@ window.pusula = {
   backupVerify: notSup, writeMobile: async () => true, mobileStatus: async () => ({ android: true }),
   pickBackupDir: notSup, backupNow: notSup, loginItem: notSup, openFolder: notSup,
   attachment: async o => { if (o && o.url) window.open(o.url, '_blank'); return null; },
-  updateStatus: async () => updateInfo, updateCheck, updateInstall: async () => { if (updateInfo) window.open(updateInfo.url, '_system'); return true; }, onUpdate: cb => cbUpdate.push(cb),
+  updateStatus: async () => updateInfo, updateCheck: () => updateCheck(true), updateInstall, onUpdate: cb => cbUpdate.push(cb),
   notify: async (title, body) => { try { const p = await LocalNotifications.checkPermissions(); if (p.display !== 'granted') await LocalNotifications.requestPermissions(); await LocalNotifications.schedule({ notifications: [{ id: Math.floor(Math.random() * 2e9), title: String(title).slice(0, 80), body: String(body).slice(0, 400) }] }); } catch (e) { } return true; },
   version: async () => VERSION,
   onData: cb => cbData.push(cb), onRefresh: cb => cbRefresh.push(cb)
@@ -139,7 +168,7 @@ window.pusula = {
   await load();
   setTimeout(() => { if (data && data.assets && Object.keys(data.assets).length && due()) refresh('açılış'); }, 4000);
   setTimeout(updateCheck, 15000);
-  App.addListener('resume', () => { if (data && data.assets && Object.keys(data.assets).length && due()) refresh('uygulama açıldı'); });
+  App.addListener('resume', () => { if (Date.now() - updAt > 6 * 3600e3) updateCheck(); if (data && data.assets && Object.keys(data.assets).length && due()) refresh('uygulama açıldı'); });
   // Test ve kısayol bağlantıları: yatirimpusulasi://ornek (yalnız boş uygulamada örnek veri), yatirimpusulasi://git/<sayfa>
   App.addListener('appUrlOpen', async ev => {
     const u = String(ev.url || '');
