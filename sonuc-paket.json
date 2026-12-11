@@ -1,0 +1,846 @@
+{
+ "started": "2026-12-11T18:34:10.856Z",
+ "refresh": {
+  "errors": [],
+  "updated": [
+   "BTC",
+   "ETH",
+   "SOL",
+   "BNB",
+   "LINK",
+   "UNI",
+   "AFT",
+   "YAY",
+   "KUT",
+   "YJK",
+   "OTJ",
+   "THYAO",
+   "THYAO mali",
+   "ALTIN",
+   "AKBNK",
+   "AKBNK mali",
+   "NVDA",
+   "NVDA mali",
+   "ASML.AS",
+   "ASML.AS mali",
+   "CEYREK",
+   "CUMHURIYET",
+   "ASELS",
+   "ASELS mali",
+   "AFT içerik",
+   "YAY içerik",
+   "KUT içerik",
+   "YJK içerik",
+   "OTJ içerik",
+   "fırsat radarı",
+   "emtia/kripto etkenleri"
+  ]
+ },
+ "refreshMs": 236661,
+ "news": [
+  [
+   "k1705476",
+   {
+    "d": "2026-12-02",
+    "t": "Portföy Dağılım Raporu: Portföy Dağılım Raporu ",
+    "s": "KAP",
+    "u": "https://www.kap.org.tr/tr/Bildirim/1705476",
+    "kat": "kap",
+    "tip": "pdr",
+    "ilgili": [
+     "AFT"
+    ],
+    "idx": 1705476
+   }
+  ],
+  [
+   "k1708952",
+   {
+    "d": "2026-12-08",
+    "t": "Portföy Dağılım Raporu: 2026 KASIM AYLIK RAPOR",
+    "s": "KAP",
+    "u": "https://www.kap.org.tr/tr/Bildirim/1708952",
+    "kat": "kap",
+    "tip": "pdr",
+    "ilgili": [
+     "OTJ"
+    ],
+    "idx": 1708952
+   }
+  ],
+  [
+   "k1708571",
+   {
+    "d": "2026-12-08",
+    "t": "Portföy Dağılım Raporu",
+    "s": "KAP",
+    "u": "https://www.kap.org.tr/tr/Bildirim/1708571",
+    "kat": "kap",
+    "tip": "pdr",
+    "ilgili": [
+     "KUT"
+    ],
+    "idx": 1708571
+   }
+  ],
+  [
+   "k1707635",
+   {
+    "d": "2026-12-07",
+    "t": "Portföy Dağılım Raporu: Kasım 2026 Portföy Dağılım Raporu Bildirimidir.",
+    "s": "KAP",
+    "u": "https://www.kap.org.tr/tr/Bildirim/1707635",
+    "kat": "kap",
+    "tip": "pdr",
+    "ilgili": [
+     "YAY"
+    ],
+    "idx": 1707635
+   }
+  ],
+  [
+   "k1707601",
+   {
+    "d": "2026-12-07",
+    "t": "Portföy Dağılım Raporu: Portföy Dağılım Raporu Bildirimidir. ",
+    "s": "KAP",
+    "u": "https://www.kap.org.tr/tr/Bildirim/1707601",
+    "kat": "kap",
+    "tip": "pdr",
+    "ilgili": [
+     "YJK"
+    ],
+    "idx": 1707601
+   }
+  ]
+ ],
+ "kapLink": 200,
+ "plan": {
+  "bm": [
+   "Senin portföyün ₺99.400 +%97,0 +%38,4 ",
+   "Dolar (USD/TL) ₺76.191 +%51,0 +%21,9 ₺23.208",
+   "Gram altın ₺102.125 +%102,4 +%40,2 −₺2.726",
+   "BIST 100 ₺63.207 +%25,3 +%11,5 ₺36.193",
+   "Nasdaq 100 (TL bazında) ₺109.953 +%117,9 +%45,2 −₺10.553",
+   "S&P 500 (TL bazında) ₺99.251 +%96,7 +%38,3 ₺149",
+   "Mevduat (net %36,0) ₺95.733 +%89,8 +%36,0 ₺3.667",
+   "Enflasyon (TÜFE) ₺91.195 +%80,8 +%32,9 ₺8.205"
+  ],
+  "risk": "Test (bedelsiz) portföyünün %35,2'i. Tek varlıkta %10'u aşan pay, o varlıktaki bir düşüşü büyütür.\nGram altın portföyünün %18,6'i. Tek varlıkta %10'u aşan pay, o varlıktaki bir düşüşü büyütür.\nNVIDIA Corporation portföyünün %13,3'i. Tek varlıkta %10'u aşan pay, o varlıktaki bir düşüşü büyütür.\nAFT ile YAY fonlarının içeriği %52 aynı; ikisini birden tutmak çeşitlendirme sağlamıyor.",
+  "sc": [
+   "Yurt dışı hisseler %30 düşer (dolar bazında) ₺24.519 −₺7.356 −%7,4",
+   "Dolar/TL %20 yükselir ₺55.932 ₺11.186 +%11,3",
+   "Kriz: yurt dışı hisse −%30, dolar/TL +%20 birlikte — ₺2.359 +%2,4",
+   "BIST hisseleri %20 düşer ₺41.859 −₺8.372 −%8,4",
+   "Altın %15 düşer ₺21.985 −₺3.298 −%3,3",
+   "Kripto %50 düşer ₺9.577 −₺4.789 −%4,8"
+  ]
+ },
+ "radar": {
+  "n": 629,
+  "top": 100,
+  "tech": 100,
+  "ornek": {
+   "k": "THYAO",
+   "ad": "Türk Hava Yolları",
+   "sek": "Havayolları ve Hizm.",
+   "px": 334,
+   "mc": 460920,
+   "mcUsd": 9018.1,
+   "ha": 49,
+   "ser": 1380,
+   "fk": 3.2,
+   "fdf": 6.1,
+   "fds": 0.8,
+   "pddd": 0.4,
+   "donem": "9/2026",
+   "g1": 6.37,
+   "g5": 5.28,
+   "g21": 6.12,
+   "gy": 24.39,
+   "fkT": 6.2,
+   "fdfT": 9.1,
+   "pdT": 0.4
+  }
+ },
+ "ins": {
+  "THYAO": {
+   "y": {
+    "n": 14,
+    "mean": 462.7426,
+    "rec": "strong_buy",
+    "earn": {
+     "d": "2027-03-04",
+     "est": true,
+     "eps": null
+    }
+   },
+   "i": {
+    "oneri": "AL",
+    "hedef": 490,
+    "tahmin": true
+   },
+   "finVer": 3,
+   "cfo": 138336000000
+  },
+  "AKBNK": {
+   "y": {
+    "n": 14,
+    "mean": 89.575,
+    "rec": "buy",
+    "earn": {
+     "d": "2027-02-02",
+     "est": false,
+     "eps": 4.25924
+    }
+   },
+   "i": {
+    "oneri": "AL",
+    "hedef": 93,
+    "tahmin": false
+   },
+   "finVer": 3
+  },
+  "NVDA": {
+   "y": {
+    "n": 59,
+    "mean": 232.59729,
+    "rec": "buy",
+    "earn": {
+     "d": "2027-02-24",
+     "est": true,
+     "eps": 2.86961
+    }
+   },
+   "finVer": 3
+  },
+  "ASML.AS": {
+   "y": {
+    "n": 33,
+    "mean": 2064.121,
+    "rec": "strong_buy",
+    "earn": {
+     "d": "2027-01-27",
+     "est": false,
+     "eps": 15.38838
+    }
+   },
+   "finVer": 3
+  },
+  "ASELS": {
+   "y": {
+    "n": 11,
+    "mean": 468.6182,
+    "rec": null,
+    "earn": {
+     "d": "2027-02-23",
+     "est": true,
+     "eps": 7.56699
+    }
+   },
+   "i": {
+    "oneri": "AL",
+    "hedef": 534.57,
+    "tahmin": true
+   },
+   "finVer": 3,
+   "cfo": 22998149000
+  }
+ },
+ "cal": {
+  "n": 57,
+  "ornek": [
+   {
+    "d": "2026-12-02",
+    "tip": "Genel kurul",
+    "firma": "OYAK ÇİMENTO FABRİKALARI A.Ş.",
+    "idx": 1705708
+   },
+   {
+    "d": "2026-12-02",
+    "tip": "Genel kurul",
+    "firma": "QUİCK SİGORTA A.Ş.",
+    "idx": 1708015
+   },
+   {
+    "d": "2026-12-02",
+    "tip": "Genel kurul",
+    "firma": "TREND GAYRİMENKUL YATIRIM ORTAKLIĞI A.Ş.",
+    "idx": 1705121
+   }
+  ]
+ },
+ "karne": " · otomatik yorum\nGüçlü yanlar\nF/K (3,2x) Havayolları ve Hizm. sektörü medyanının (9,0x) %65 altında.\nPD/DD (0,41x) sektör medyanının (0,85x) %52 altında.\nSatışlar enflasyonun üstünde büyüyor (+%42,0).\nKâr nakde dönüyor (işletme nakit akışı net kârın 1,6 katı).\n14 analistin ortalama hedefi bugünkü fiyatın +%38,5 üstünde.\n26 aracı kurumun medyan hedefi bugünkü fiyatın +%36,4 üstünde (22 al, 3 tut, 0 sat).\nSon 30 günde 3 kurum hedefini yükseltti, 0 kurum düşürdü.\nDikkat edilecekler\nÖzkaynak kârlılığı %12,9, enflasyon beklentisinin (%24,1, TCMB piyasa katılımcıları anketi) altında: ortakların parası reelde eriyor.\nNet borç 4,1x yıllık FAVÖK'e eşit: borç yükü yüksek, faiz artışlarına duyarlı.\nCari oran 0,97x: kısa vadeli borçlar dönen varlıklardan fazla.\nNet döviz açığı özkaynağın %31'i: TL'deki ani değer kaybı kârı vurabilir.\nBilgi notları\nSerbest nakit akışı eksi: yatırım harcamaları nakit",
+ "yeni": {
+  "fon": 150,
+  "mine": "Fon1 yılTürünün medyanıTüründe sıraReel (TÜFE sonrası)Mevduata göre3 yıl (yıllık)DeğerlendirmeAFTHisse Senedi · risk 6−%3,8+%2,3114 / 173−%26,0−39,8 puan+%36,3TÜFE +%35,9Enflasyonun gerisindeYAYHisse Senedi · risk 7+%21,0+%2,319 / 173−%7,0−15,0 puan+%40,3TÜFE +%35,9Enflasyonun gerisindeKUTKatılım · ",
+  "vergi": "HisseAlış → satışAdetAlış bedeliYİ-ÜFE artışıEndeksli maliyetSatış bedeliKazançNVDA03.02.2025 → 15.06.20263₺12.906%41,3₺18.234₺20.990₺2.756Toplam (zararlar kârdan düşülür)₺2.756",
+  "vsum": "Beyana girecek diğer gelirin (kira vb., TL)Tek işverenden alınan ve sınırı aşmayan maaş genelde beyana girmez.\n    Yurt dışı hisse kazancı₺2.756Yurt dışı temettü ₺0Bu gelirlerden doğan tahmini vergi₺413Ortalama oran%15,0\n    2026 ücret dışı gelir tarifesiyle (%15–%40) hesaplandı. Beyan zorunlu görün",
+  "rapor": "Aralık 2026 raporu (ay devam ediyor, bugüne kadar)\n    \n      Ay başı değer₺100.94030.11.2026\n      Bugünkü değer₺99.40011.12.2026\n      Net para girişi₺00 işlem\n      Piyasa kaynaklı değişim−₺1.540aylık −%1,5\n      Aralık 2026 TÜFE—henüz açıklanmadı\n    \n    \n      Varlık sınıflarıSınıfAy başıBugünPayFonlar₺16.027₺16.605%16,7Hisseler₺54.857₺54.726%55,1Emtia₺17.959₺18.492%18,6Coin₺12.096₺9.577%9,6\n      Ayın en iyileri ve en kötüleriTHYAO+%5,9YAY+%5,8ASELS+%5,6KUT+%2,0NVDA−%15,2BTC−%20,8\n    \n  ",
+  "sim": "36 ay × ₺10.000\n₺360.000\ntoplam yatırılan\nBugünkü değer\n₺368.606\n+%2,4 · yıllık +%1,5\nEnflasyonu yakalamak için\n₺564.552\nenflasyonun gerisinde (−₺195.946)\nTek seferde ilk ay yatırsaydın\n₺501.959\ntek seferlik daha iyi olurdu\n\nOrtalama maliyetin 10.524,35, aynı ayların ortalama fiyatı 10.825,48: düzen",
+  "div": "Hisse\tAdet\tSon 12 ay hisse başı\tVerim\tYıllık tahmini (net)\tYaklaşan\nASELS\nİş Yatırım · son 24.11.2026\t100\t0,428 TL\t%0,12\t₺36\t—\nNVDA\nYahoo verim\t2\t52,58 TL*\t%0,80\t₺105\t—\nTHYAO\t20\tdağıtmamış\t—\t—\t—\nToplam\t₺142\t"
+ },
+ "macro": {
+  "ufe": 286,
+  "pka": {
+   "ay": "Aralık 2026",
+   "url": "https://www.tcmb.gov.tr/wps/wcm/connect/085d78c0-9809-4b33-a6b6-21e0a22a6405/PKA_Rapor.pdf?MOD=AJPERES&CACHEID=ROOTWORKSPACE-085d78c0-9809-4b33-a6b6-21e0a22a6405-q9zVJXo",
+   "tufeYS": 29.93,
+   "tufe12": 24.11,
+   "tufe24": 18.58,
+   "usdYS": 51.68,
+   "usd12": 61.89,
+   "faiz": 36,
+   "gsyh": null,
+   "at": "2026-12-11T18:38:16.027Z"
+  },
+  "cpi": 143
+ },
+ "fonlar": 1389,
+ "risk": {
+  "n": 64,
+  "ornek": [
+   [
+    "EMNIS",
+    "Özel Durum Açıklaması (Genel): Konkordato 60. Taksit Ödemesi\n"
+   ],
+   [
+    "YYAPI",
+    "Pazar Geçiş Başvurusu: Yakın İzleme Pazarından bir üst pazara geçiş yapılmasına ilişkin ba"
+   ],
+   [
+    "BARMA",
+    "Özel Durum Açıklaması (Genel): Konkordato Süreci Kapsamında Kesin Mühlet Kararı Verilmesi"
+   ],
+   [
+    "BAGFS",
+    "Ortaklık Aleyhine Dava Açılması veya Davaya İlişkin Gelişmeler: İhtiyati Tedbir Taleplerin"
+   ]
+  ],
+  "ralyh": [
+   {
+    "d": "2026-10-19",
+    "t": "Özel Durum Açıklaması (Genel): Konkordato Talebi ve Geçici Mühlet Kararı Hakkında",
+    "i": 1684158
+   }
+  ]
+ },
+ "gn": {
+  "THYAO": {
+   "n": 25,
+   "risk": 0,
+   "ilk": "Borsa düşerken havacılık hisseleri kanatlandı: THYAO, PGSUS, TAVHL"
+  },
+  "AKBNK": {
+   "n": 25,
+   "risk": 1,
+   "ilk": "Bankacılık hisselerinde gün içi toparlanma: alımlar neden güçlendi?"
+  },
+  "ASELS": {
+   "n": 25,
+   "risk": 0,
+   "ilk": "BofA'dan Aselsan (ASELS) Için Hedef Fiyat: 625 TL"
+  }
+ },
+ "sinyalGecmisi": "Al/sat sinyalleri geçmişte nasıl çalıştı? bu varlıkta al-tut daha iyi\n\nSon sinyal SAT: 25.09.2026, o günden bu yana fiyat +%14,9. Bugünkü skor -29. Kural: skor +20 üstüne çıkınca al, -20 altına inince sat; her işlemde %0,25 komisyon ve kayma.\n\nSeçili dönem\tSinyallere uyma\tAl ve tut\nToplam getiri\t−%7,1\t+%20,5\nYıllık getiri\t−%6,9\t+%20,2\nOynaklık (yıllık)\t+%25,4\t+%33,8\nSharpe ?\t-0,16\t0,71\nSortino ?\t-0,24\t1,14\nEn büyük düşüş\t−%21,6\t−%30,5\nCalmar ?\t-0,32\t0,66\nPiyasada kalma\t+%54,8\t+%100,0\nİşlem sayıs",
+ "emtiaEtken": "Altın: fiyatı ne etkiliyor?\nReel faiz: ABD faizleri enflasyonun üzerine çıktıkça faiz getirmeyen altını tutmanın maliyeti artar; genelde altını baskılar.\nDolar: altın dolarla fiyatlanır; dolar endeksi güçlenince ons altın çoğu zaman geriler.\nFed beklentisi: faiz indirimi beklentisi artarsa altın destek bulur; sıkı (şahin) mesajlar baskılar.\nMerkez bankaları ve ETF'ler: son yıllarda merkez bankaları en güçlü alıcılardan; ETF giriş-çıkışları kısa vadeli yönü belirler.\nKorku ve jeopolitik risk: savaş, kriz ve piyasa çalkantısı güvenli liman talebini artırır.\nPetrol ve enflasyon beklentisi: petrol yükselişi enflasyon beklentisini, o da altın talebini artırabilir.\nGram altın (TL): ons × dolar/TL ÷ 31,10. Ons yatay kalsa bile TL'nin değer kaybı gram altını yükseltir.\nGram altın getirisi nereden geldi?\nDönem\tOns ($)\tDolar/TL\tGram (TL)\n1 ay\t−%6,4\t+%1,9\t−%4,6\n3 ay\t−%14,0\t+%5,3\t−%9,4\n1 yıl\t−%13,5\t+%19,5\t+%3,4\nBüyük fonların konumu (CFTC) ?\nNet uzun 92.294 sözleşme (4 haftada -11.320)\nSon 3 yıllık aralıktaki yeri %31: orta seviyede\n01.12.2026 raporu\nUluslararası kurumların beklentileri\n\nBaşlıklarda sayısal hedef bulunamadı; aşağıdaki yorumlara bak.\n\nHedefler son 60 günün haber başlıklarından otomatik çıkarılır (her kurumun en son açıkladığı). Yanlış eşleşme olabilir; başlığa tıklayıp doğrula.\n\nEtkenlerin son durumu ve Altın ile ilişkisi (dolar bazında)\nEtken\tSon\t1 ay\t3 ay\tKorelasyon ?\tSon 1 aydaki etkisi ?\tYorum\nDolar endeksi (DXY)\t105,55\t+%2,6\t+%6,1\t-0,27 / -0,35\t−%3,3\tbaskıladı\nABD 10",
+ "coinGosterge": "Bitcoin: fiyatı ne etkiliyor?\nKüresel likidite ve faiz: faiz indirimi beklentisi ve zayıf dolar kriptoyu destekler.\nRisk iştahı: son yıllarda Nasdaq gibi teknoloji hisseleriyle birlikte hareket etme eğiliminde.\nETF ve kurumsal akımlar: spot ETF giriş-çıkışları ve şirket hazinelerinin alımları.\nKaldıraç: fonlama oranı yüksek pozitifse uzun pozisyonlar kalabalıktır; zorunlu kapanışlar sert düşüş yaratabilir.\nDüzenleme ve borsa güvenliği: yasal kararlar ve borsa saldırıları ani fiyat hareketlerine yol açar.\nBitcoin dominansı: yükselirse altcoinler genelde Bitcoin'in gerisinde kalır.\nKorku ve açgözlülük endeksi ?\n5 aşırı korku\n1 hafta önce 6 · 1 ay önce 29\nToplam kripto piyasa değeri\n1,74 trilyon $ 24 saatte −%4,0\nBitcoin dominansı ?\n%54,1 · Ethereum %10,2\nTürev piyasası (OKX BTC-USDT sürekli vadeli)\nFonlama oranı ?\n%-0,0046 / 8 saat (yıllık ~%-5,0)\nSon 90 ödemenin ortalaması\n%0,0019\nUzun/kısa hesap oranı\n2,16 hesapların çoğu yükselişe oynuyor\n\nFonlama negatif: piyasa düşüş bekliyor; kısa pozisyonların kapanmasıyla sert yükselişler görülebilir.\n\nAnalist ve kurum hedefleri\n\nÖnümüzdeki ~1 yıl için 4 hedefin ortası 100.000 $: bugünkü Bitcoin fiyatına (46.764 $) göre +%113,8. Aralık 60.000 – 500.000 $.\n\nKurum ve haber\tHedef ($)\tVade\tBugüne göre\nStandard Chartered\nStandard Chartered's Geoff Kendrick on cutting his year-end bitcoin price target to $60,000 · 09.12.2026 · CNBC\t60.000\t2026\t+%28,3\nStandard Chartered\nStandard Chartered'dan Bitcoin için çarpıcı karar: 500 bin dolarlık hedef ",
+ "riskliListe": "Portföyündekiler (3) | Takip listesi (1) | Riskli liste (ayrı tuttukların) (1) · unwatch:2",
+ "bedelsiz": "Bedelsiz / bölünme kontrolü\n\nBu hisselerde, ilk alışından sonra bedelsiz sermaye artırımı ya da bölünme olmuş. Fiyat geçmişi buna göre düzeltilmiş geliyor; senin adet ve maliyetin de düzeltilmezse kâr/zarar yanlış görünür. Düzeltme kayıtlarını değiştirmez, toplam maliyetin aynı kalır; yalnızca adet artar ve adet başı maliyet düşer. Geri alınabilir.\n\nASELS\n25.08.2023\t%100,00 bedelsiz / bölünme: 1 hisse → 2,0000 hisse\nO tarihte elindeki 100,00 adet → 200,00 adet olur.\tDüzelt Zaten girdim\nTemettüler\n\nKayıtlı net temettü: bu yıl ₺0 · toplam ₺0. Getiri ve yıllık getiri hesabına dahil.\n\nKaydedilmemiş ödemeler (öneri)\nHisse\tHak kullanım\tAdet\tHisse başı\tBrüt (TL)\tNet (TL)\t\nNVDA\t02.12.2026\t2,00\t0,2500 USD\t₺25\t\tKaydet Almadım\nNVDA\t10.09.2026\t2,00\t0,2500 USD\t₺24\t\tKaydet Almadım\nNVDA\t04.06.2026\t5,00\t0,2500 USD\t₺58\t\tKaydet Almadım\nNVDA\t11.03.2026\t5,00\t0,0100 USD\t₺2\t\tKaydet Almadım\nNVDA\t04.12.2025\t5,0",
+ "bedelsizSonra": "ASELS 200 20,00 69.800 65.800 +%1.645,0 %77,9 TUT 335,66 −%3,8",
+ "temettu": "Temettüler\n\nKayıtlı net temettü: bu yıl ₺20 · toplam ₺20. Getiri ve yıllık getiri hesabına dahil.\n\nKaydedilmemiş ödemeler (öneri)\nHisse\tHak kullanım\tAdet\tHisse başı\tBrüt (TL)\tNet (TL)\t\nASELS\t24.11.2026\t200,00\t0,4276 TL\t₺86\t\tKaydet Almadım\nNVDA\t10.09.2026\t2,00\t0,2500 USD\t₺24\t\tKaydet Almadım\nNVDA\t04.06.2026\t5,00\t0,2500 USD\t₺58\t\tKaydet Almadım\nNVDA\t11.03.2026\t5,00\t0,0100 USD\t₺2\t\tKaydet Almadım\nNVDA\t04.12.2025\t5,00\t0,0100 USD\t₺2\t\tKaydet Almadım\nASELS\t25.11.2025\t200,00\t0,2346 TL\t₺47\t\tKaydet Almadım\nN",
+ "dikkat": "Dikkat\n⚠ Risk haberi: AKBNK (soruşturma). Haberlere analiz sayfasından bak.\nAylık alım günün geldi: bu ay ₺20.000 alım planın var. Önerilen dağılım\n9 temettü ödemesi kaydedilmemiş (ASELS, NVDA, THYAO). Hisseler › Temettüler\nSinyali değişen: AFT SAT → TUT (MACD toparlandı) · OTJ TUT → SAT (MACD zayıfladı).\nTest (bedelsiz) portföyünün %52,0'i. Tek varlıkta %10'u aşan pay, o varlıktaki bir düşüşü büyütür.\nGram altın portföyünün %13,8'i. Tek varlıkta %10'u aşan pay, o varlıktaki bir düşüşü büyütür.\n+1 risk notu daha. Plan ve risk",
+ "clsBar": "Nakit ve mevduat %43,0 ₺101.203\nHisseler %38,1 ₺89.626\nEmtia %7,9 ₺18.492\nFonlar %7,1 ₺16.605\nCoin %4,1 ₺9.577\n\nNakit dahil toplam varlık ₺235.503.",
+ "coinListe": "Varlık\tSon fiyat\t1 ay\tRSI\tSkor\tSinyal\t | Portföyündekiler (1) | BTC · portföyde | Takip listesi (5) | UNI | LINK ⚠ risk haberi | ETH | BNB | SOL",
+ "sinyalDegisim": "Dünden bugüne: puan +17 → +2 (fiyat +%6,4). fiyat Bollinger alt bandından uzaklaştı -9 · RSI yükseldi (pahalılaştı) -6.",
+ "dagitici": "Varlık\tTutar\tYaklaşık\tNeden\n\nHisseler: ₺19.348\thedef dağılım girilmediği için bugünkü ağırlığa göre\nNVDA\npuan 58\t₺8.132\n%33\t~1 adet\t+ RSI 34: ucuzlamış\n+ fiyat alım bölgesinde\n+ Özkaynak kârlılığı %84,2, enflasyon beklentisinin (%24,1, TCMB piyasa katılımcıları anketi) üstünde: reel kâr üretiyor\n− fiyat adil değerin %76 üstünde\n− 31 aracı kurumun medyan hedefi bugünkü fiyatın −%95,4 altında (24 al, 6 tut, 0 sat)\n− Son 30 günde 0 kurum hedefini yükseltti, 12 kurum düşürdü\nTHYAO\npuan 57\t₺7.992\n%32\t~23 adet\t+ fiyat adil değerin %42 altında\n+ F/K (3,2x) Havayolları ve Hizm. sektörü medyanının (9,0x) %65 altında\n+ PD/DD (0,41x) sektör medyanının (0,85x) %52 altında\n− Özkaynak kârlılığı %12,9, enflasyon beklentisinin (%24,1, TCMB piyasa katılımcıları anketi) altında: ortakların parası reelde eriyor\n− Net borç 4,1x yıllık FAVÖK'e eşit: borç yükü yüksek, faiz artışlarına duyarlı\nASELS\npuan 23\t₺3.225\n%13\t~9 adet\t+ fiyat alım bölgesinde\n+ Kâr nakde dönüyor (işletme nakit akışı net kârın 1,1 katı)\n+ 11 analistin ortalama hedefi bugünkü fiyatın +%34,3 üstünde\n− sinyal TUT (-10)\n− fiyat adil değerin %59 üstünde\n− Özkaynak kârlılığı %14,5, enflasyon beklentisinin (%24,1, TCMB piyasa katılımcıları anketi) altında: ortakların parası reelde eriyor\n\nFonlar: ₺3.585\thedef dağılım girilmediği için bugünkü ağırlığa göre\n\nYAY\npuan 71\t₺1.792\n%7\t~1 pay\t+ sinyal TUT (+20)\n+ fiyat alım bölgesinde\n+ türünde ilk %25 (19/173, 1 yıl +%21,0)\n− sinyal değişimi onay bekliyor\n− son 1 yılda enflasyonun altında (reel −%7,0)\n\nAFT\npuan 35\t₺1.028\n%4\t~1.261 pay\t+ türünde 114/173\n− sinyal TUT (-10)\n− son 1 yılda enflasyonun altında (reel −%26,0)\n\nKUT\npuan 26\t₺764\n%3\t~75 pay\t+ fiyat alım bölgesinde\n− sinyal TUT (-10)\n− türünde son %25 (72/80)\n− son 1 yılda enflasyonun altında (reel −%21,9)\n\nCoin: ₺2.067\thedef da",
+ "veriSagligi": "Kaynak\tSon başarılı çekim\tSon güncellemede\tSon hata\n Yahoo Finance\t11.12.2026 18:38\t309 başarılı · 2 hata\tHTTP 404 · 11.12.2026\n CFTC\t11.12.2026 18:37\t1 başarılı\t—\n CoinGecko\t11.12.2026 18:38\t13 başarılı\t—\n Google Haberler\t11.12.2026 18:38\t25 başarılı\t—\n Hedef Fiyat (aracı kurum hedefleri)\t11.12.2026 18:35\t4 başarılı\t—\n İş Yatırım\t11.12.2026 18:37\t20 başarılı\t—\n KAP\t11.12.2026 18:37\t94 başarılı\t—\n Korku-açgözlülük endeksi\t11.12.2026 18:37\t1 başarılı\t—\n Logo (site simgeleri)\t11.12.2026 18:38\t5 başarılı\t—\n OKX\t11.12.2026 18:38\t18 başarılı\t—\n TCMB\t11.12.2026 18:37\t5 başarılı\t—\n TEFAS\t11.12.2026 18:37\t17 başarılı\t—\n\nYeşil: son 2 günde çalıştı. Sarı: arada hata var ya da 2–7 gündür veri yok. Kırmızı: son güncellemede hiç çalışmadı ya da 7 günü geçti. Son tam güncelleme 11.12.2026 18:38.\n\nTutarlılık taraması\n\nSorun bulunmadı: eksi adet, eksik fiyat, mükerrer işlem ya da sahipsiz kayıt yok.\n\nGerçek veriyle kontrol listesi\n\nUygulamaya güvenmeden önce bir kez aracı kurum ekstrenle karşılaştır. İşaretlediklerin hatırlanır.\n\nHer pozisyonun adedini aracı kurum ekstresiyle karşılaştır (Fonlar, Hisseler, Emtia, Kripto sayfaları).\nOrtalama maliyetleri ekstredeki maliyetle karşılaştır; fark varsa komisyon ve bedelsiz kayıtlarına bak.\nBedelsiz/bölünme kontrolü kartı çıktıysa her satırı doğrula (Hisseler sayfası).\nSon 1 yılın temettülerini hesap ekstrendeki net tutarlarla karşılaştırıp kaydet.\nAna sayfadaki toplam değeri aracı kurum uygulamasındaki toplamla karşılaştır (gün sonu fiyatlarıyla).",
+ "evds": "Türkiye makro verileri (faiz, enflasyon, rezervler, yabancı akımları) için TCMB'nin ücretsiz veri servisi anahtarı. EVDS'de oturum aç → kullanıcı adın → Profilim → \"API KEY KOPYALA\".\n\nEVDS anahtarı\nKaydet ve test et",
+ "sifreliYedek": {
+  "set": {
+   "ok": true,
+   "enc": true,
+   "plain": 0
+  },
+  "pykVar": true,
+  "boyut": 4943453,
+  "duzMetinYok": true,
+  "secim": {
+   "file": "pusula-veri.pyk",
+   "need": true,
+   "at": "2026-12-11T18:40:00.927Z"
+  },
+  "yanlis": {
+   "err": "Parola yanlış ya da dosya bozuk."
+  },
+  "dogru": {
+   "ok": true,
+   "n": 19,
+   "t": 13
+  }
+ },
+ "yedekDogrula": "Yedek açıldı: pusula-2026-12-11.json (varlık/işlem 0/0; şu an 19/13; 1 günlük yedek, bulut klasörü seçilmemiş).",
+ "evdsPanel": "TCMB brüt rezervleri ?\n139,7 mlr $\n30.10.2026 · 4 hafta +1,20 mlr $\nYabancı hisse akımı ?\n+232 mn $\nson 4 hafta · 13 hafta -132 mn $\nYabancı DİBS akımı ?\n−346 mn $\nson 4 hafta · 13 hafta -19 mn $\nTL mevduat faizi (3 ay) ?\n%44,02\n30.10.2026 haftası\nTüketici / ticari kredi faizi ?\n%59,0 / %51,0\nyeni açılan krediler\nCari denge (12 ay) ?\n−12,90 mlr $\nson veri 09/2026\nReel efektif kur (TÜFE) ?\n108,0\n12 ayda +%4,7 · yükselme TL'nin reel değerlenmesi\nSanayi üretimi ?\n+%3,3\nyıllık · 09/2026\nKapasite kullanımı ?\n%74,0\n10/2026\nTüketici güveni ?\n84,5\nbir yıl önce 83,3 · 100 altı kötümser\nİşsizlik oranı ?\n%8,1\n10/2026 · mevsimsellikten arındırılmış\nKartlı harcama (yıllık) ?\n+%8,1\nenflasyon %30,1\nEVDS göstergeleri ne anlatıyor?\nYabancılar son 4 haftada hisse senedinde net alıcı (+232 mn $), DİBS'te net satıcı (−346 mn $). Yabancı girişleri genelde BIST ve TL'yi destekler.\nTCMB brüt rezervleri son 4 h",
+ "makro": "Politika faizi ?\n%36,00\nson karar 23.10.2026 (önce %37,00)\nYıllık enflasyon (TÜFE) ?\n%30,1\n11/2026 · aylık %1,11 · önceki ay %29,8\n12 ay sonrası beklenti ?\n%24,1\npiyasa katılımcıları anketi · Aralık 2026\nReel politika faizi ?\n%9,6\nbeklentiye göre · gerçekleşene göre %4,6\nDolar/TL ?\n51,2029\n1 ay +%1,9 · 1 yıl +%19,5\nReel kur değişimi (1 yıl) ?\n−%8,1\ndolar/TL artışı − enflasyon\nBeklenen politika faizi ?\n%36,00\nanket: 12 ay sonrası\nBeklenen dolar/TL ?\n61,89\nbugüne göre +%20,9\nNe anlatıyor?\nReel faiz pozitif (beklenen enflasyona göre %9,6): para politikası sıkı. TL mevduat ve kısa vadeli TL fonlar enflasyonu yenebiliyor; kredi ve büyüme yavaşlar, hisselerde değerleme baskısı olabilir.\nSon karar indirim (23.10.2026, %37,00 → %36,00): faiz indirim döngüsü genelde bankalar ve borçlu şirketler için olumlu, mevduat getirisi için olumsuz.\nYıllık enflasyon bir yıl önceki %31,1 seviyesinden %30,1'e geriledi: dezenflasyon sürüyor; faiz indirimi beklentisini destekler.\nDolar/TL son 1 yılda enflasyondan az arttı (reel %-8,1): TL reel olarak değerleniyor. Dolar bazlı varlıkların TL getirisi enflasyonun gerisinde kalabilir; ihracatçılar zorlanır.\nBIST 100 dolar bazında son 1 yılda −%20,2: TL getirisi kur artışını karşılamadı.\n\nKurallara dayalı otomatik yorum; yatırım tavsiyesi değildir.\n\nPolitika faizi ve yıllık enflasyon\n%20\n%40\n%60\n12/22\n09/23\n06/24\n03/25\n12/25\n09/26\n Politika faizi\n Yıllık TÜFE\n 12 ay beklenti\n\nMavi çizgi kırmızının üstündeyse reel faiz pozitiftir.\n\nBIST 100: TL, dolar ve reel (3 yıl, başlangıç = 100)\n50,0\n100\n150\n200\n12 Ara 23\n13 Haz 24\n13 Ara 24\n19 Haz 25\n15 Ara 25\n19 Haz 26\n TL\n Dolar bazında\n Enflasyondan arındırılmış\n\nDolar ve reel çizgiler borsanın kur ve enflasyon karşısındaki gerçek performansını gösterir.\n\nSektör endeksleri (1 yıl, başlangıç = 100)\n80,0\n100\n120\n140\n11 Ara 25\n13 Şub 26\n16 Nis 26\n17 Haz 26\n18 Ağu 26\n19 Eki 26\n BIST 100\n Banka\n Sanayi\n MSCI Türkiye ETF (dolar)\n\nFaiz indirim dönemlerinde bankalar genelde endeksten iyi gider; MSCI Türkiye ETF",
+ "fonTahminKUT": "14.12.2026 fiyatına beklenen değişim: −%0,1\n\n11.12.2026 itibarıyla piyasa fiyatlarıyla; fonun %68'i piyasa fiyatından, kalanı (tahvil, mevduat, repo, raporda olmayan) faiz getirisiyle hesaplandı.\n\nModel doğruluğu (son 59 gün) ?\nortalama sapma 1,21 puan · yön isabeti %63 · açıklama gücü %19\nAyarsız hesaba göre\nortalama sapma 1,32 puandı; ölçek 0,48\nZamanlama\npiyasadaki hareket fon fiyatına ertesi iş günü yansıyor\nALTIN LBMA 995 %29,1\n+%0,3 → +0,10 puan\nGUMUS GR %24,7\n−%0,2 → −0,04 puan\nALTIN-KAYDİ GR %7,8\n+%0,3 → +0,03 puan\nGUMUS9999 GR %3,8\n−%0,2 → −0,01 puan\nGUMUS-KAYDİ GR %2,2\n−%0,2 → −0,00 puan\n\nFikir vermesi için tahmin. Rapor tarihinden bu yana fonun içeriği değişmiş olabilir; model her açılışta son 60 günle yeniden ayarlanır.",
+ "fonTahminYAY": "TEFAS fiyatı (11.12.2026) piyasadaki son günü zaten yansıtıyor; yeni tahmin bir sonraki işlem gününde.\n\nModel doğruluğu (son 60 gün) ?\nortalama sapma 1,65 puan · yön isabeti %77 · açıklama gücü %46\nAyarsız hesaba göre\nortalama sapma 1,99 puandı; ölçek 0,57\nZamanlama\nfon fiyatı aynı günün piyasa kapanışıyla hesaplanıyor; yabancı hisseler bir gün gecikmeli\n\nFikir vermesi için tahmin. Rapor tarihinden bu yana fonun içeriği değişmiş olabilir; model her açılışta son 60 günle yeniden ayarlanır.",
+ "fonTahminAFT": "TEFAS fiyatı (11.12.2026) piyasadaki son günü zaten yansıtıyor; yeni tahmin bir sonraki işlem gününde.\n\nModel doğruluğu (son 60 gün) ?\nortalama sapma 1,52 puan · yön isabeti %68 · açıklama gücü %42\nAyarsız hesaba göre\nortalama sapma 1,81 puandı; ölçek 0,53\nZamanlama\nfon fiyatı aynı günün piyasa kapanışıyla hesaplanıyor; yabancı hisseler bir gün gecikmeli\n\nFikir vermesi için tahmin. Rapor tarihinden bu yana fonun içeriği değişmiş olabilir; model her açılışta son 60 günle yeniden ayarlanır.",
+ "anaCanli": "Anlık tahmini değer\n₺134.295\nKayıtlı son fiyatlara göre\n−₺5 (−%0,0)\nHisseler %0,0  \nFonlar −%0,0  \nEmtia %0,0  \nCoin %0,0\n\nEn çok etkileyen: KUT −%0,1\n\n18:39 itibarıyla Yahoo anlık fiyatları; fonlarda içeriklerine göre tahmin. Kayıtlı değer günlük güncellemede netleşir. 5 dakikada bir yenilenir.",
+ "anaDagilim": "Varlık sınıfları\nNakit ve mevduat %43,0 ₺101.203\nHisseler %38,1 ₺89.626\nEmtia %7,9 ₺18.492\nFonlar %7,1 ₺16.605\nCoin %4,1 ₺9.577\nGerçekte neye yatırım yapıyorsun? ?\nNakit / mevduat (hesaplar) %43,0 ₺101.203\nSavunma %29,7 ₺70.061\nAltın %8,6 ₺20.175\nYarı iletken %7,5 ₺17.671\nKripto %4,1 ₺9.577\nHavayolları ve Hizm. %2,8 ₺6.680\nTeknoloji %1,9 ₺4.476\nGümüş %0,8 ₺1.810\nYabancı · Fon / ETF %0,6 ₺1.312\nTahvil / borçlanma %0,4 ₺914\nNakit / para piyasası %0,1 ₺296\nDiğer %0,6 ₺1.359",
+ "fonSepeti": {
+  "ic": {
+   "YHZ": "44 kalem 2026-11-30",
+   "YIK": "13 kalem 2026-12-09",
+   "YLB": "129 kalem 2026-11-30",
+   "IJC": "90 kalem 2026-11-30",
+   "AIS": "83 kalem 2026-11-30",
+   "OGD": "6 kalem 2026-11-30"
+  },
+  "etf": {
+   "BOTZ": "10 pozisyon, 6 sektör",
+   "DRAM": "3 pozisyon, 1 sektör",
+   "ROBO": "10 pozisyon, 6 sektör",
+   "ROBT": "10 pozisyon, 6 sektör",
+   "SMH": "10 pozisyon, 1 sektör",
+   "SOXX": "10 pozisyon, 1 sektör"
+  }
+ },
+ "fonSepetiTema": "ASELS Hisse · Türkiye %52.0 | ALTIN Altın / kıymetli maden %13.8 | NVDA Hisse · yurt dışı %9.9 | BTC Kripto %7.1 | THYAO Hisse · Türkiye %5.0 | TRKAU0000014 Altın / kıymetli maden %0.9 | N:gumusgr Altın / kıymetli maden %0.8 | US5949181045 Hisse · yurt dışı %0.5 | US5951121038 Hisse · yurt dışı %0.5 | US67066G1040 Hisse · yurt dışı %0.4 | US02079K3059 Hisse · yurt dışı %0.4 | US0231351067 Hisse · yurt dışı %0.4 | TRYFNBK00030 Altın / kıymetli maden %0.3 | US7960508882 Hisse · yurt dışı %0.3",
+ "haberOzet": "Önemli gelişmeler (son 3 gün, portföyünü ve takip listeni ilgilendirenler)\n11.12.2026 · hedeffiyat.com.tr olumlu ASELS · Aracı kurum\nBank Of America: hedef 575,00 → 625,00 TL, tavsiye Al\nKurum görüşünü olumlu yönde güncelledi. Bu hedef bugünkü fiyatın +%79,1 üstünde; 23 kurumun medyan hedefi +%48,2.\nSenin için: Portföyünün %29,7'i. Fiyat adil değerin üstünde (−%36,9); olumlu haber fiyatlanmış olabilir. Sinyal: TUT. analiz\n10.12.2026 · hedeffiyat.com.tr olumlu THYAO · Aracı kurum\nJ. P. Morgan: hedef 547,50 → 585,00 TL, tavsiye Endeks Üstü Getiri\nKurum görüşünü olumlu yönde güncelledi. Bu hedef bugünkü fiyatın +%75,1 üstünde; 26 kurumun medyan hedefi +%36,4.\nSenin için: Portföyünün %2,8'i. Değerleme ucuz görünüyor (güvenlik marjı +%73,7). Sinyal: TUT. analiz\n09.12.2026 · hedeffiyat.com.tr nötr THYAO · Aracı kurum\nVakıf Yatırım: hedef 450,00 TL, tavsiye Endeks Üstü Getiri\nKurum görüşünü korudu. Bu hedef bugünkü fiyatın +%34,7 üstünde; 26 kurumun medyan hedefi +%36,4.\nSenin için: Portföyünün %2,8'i. Değerleme ucuz görünüyor (güvenlik marjı +%73,7). Sinyal: TUT. analiz\nYeni önemli gelişmelerde masaüstü bildirimi gönder\n\nÖn analiz kurallara dayanır (haber türü, portföydeki doğrudan ve fo",
+ "sinyalTesti": "Al/sat sinyalleri geçmişte nasıl çalıştı? bu varlıkta al-tut daha iyi\n\nSon sinyal SAT: 25.09.2026, o günden bu yana fiyat +%14,9. Bugünkü skor -29. Kural: skor +20 üstüne çıkınca al, -20 altına inince sat; her işlemde %0,25 komisyon ve kayma.\n\nSeçili dönem\tSinyallere uyma\tAl ve tut\nToplam getiri\t−%7,1\t+%20,5\nYıllık getiri\t−%6,9\t+%20,2\nOynaklık (yıllık)\t+%25,4\t+%33,8\nSharpe ?\t-0,16\t0,71\nSortino ?\t-0,24\t1,14\nEn büyük düşüş\t−%21,6\t−%30,5\nCalmar ?\t-0,32\t0,66\nPiyasada kalma\t+%54,8\t+%100,0\nİşlem sayısı\n1\nKârlı işlem oranı ?\n%0 (%0–%0)\nOrtalama kazanç / kayıp\n— / −%7,2\nKâr faktörü ?\n0,00\n\nKayan pencere testi için en az ~1,5 yıllık veri gerekir; aralığı 3Y ya da Tümü yap.\n\nİşlem sayısı az: sonuç istatistik olarak güvenilir değil.\n\nKomisyon + kayma (% işlem başı)\nEşik (Hisseler)\nal +10 / sat -10\nal +20 / sat -20\nal +30 / sat -20\nal +20 / sat -30\nal +30 / sat -30\nal +40 / sat -20\nal +10 / sat -30\nHaftalık trend filtresi\n\nEşik seçimi bu varlık türünün (Hisseler) grafiğindeki sinyal işaretlerine ve bu teste uygulanır; listelerdeki AL/TUT etiketleri değişmez. Geçmiş sonuç geleceği garanti etmez.",
+ "kurumHedefTHYAO": "Aracı kurumlar\nson 270 günde görüş bildiren 26 kurum\nMedyan hedef\n456 TL +%36,4\nEn düşük – en yüksek\n300 TL – 585 TL\nTavsiyeler\n22 al · 3 tut · 0 sat\nSon 30 gün\n4 güncelleme · 3 yükseltme\nKurum\tTavsiye\tHedef\tPot.\tTarih\nJ. P. Morgan\tEndeks Üstü Getiri\t585 TL ▲7%\t+%75,1\t10.12.26\nVakıf Yatırım\tEndeks Üstü Getiri\t450 TL\t+%34,7\t09.12.26\nGaranti BBVA\tEndeks Üstü Getiri\t536 TL ▲9%\t+%60,5\t30.11.26\nAk Yatırım\tNötr\t385 TL ▲17%\t+%15,3\t30.11.26\nGedik Yatırım\tEndeks Üstü Getiri\t483 TL\t+%44,6\t10.11.26\nDeniz Yatırım\tAl\t461 TL\t+%38,0\t10.11.26\nQNB Finansinvest\tEndeks Üstü Getiri\t400 TL ▼11%\t+%19,8\t06.11.26\nZiraat Yatırım\tAl\t509 TL\t+%52,2\t05.11.26\nİş Yatırım Menkul Değerler\tAl\t490 TL ▲8%\t+%46,7\t05.11.26\nAhlatcı Yatırım\tAl\t426 TL\t+%27,5\t05.11.26\nTacirler Yatırım\tAl\t414 TL\t+%24,0\t04.11.26\nİnfo Yatırım\tEndeks Üstü Getiri\t373 TL\t+%11,8\t04.11.26\nŞeker Yatırım\tAl\t445 TL\t+%33,2\t04.11.26\nAta Yatırım\tAl\t474 TL ▼12%\t+%42,0\t26.10.26\n\nKaynak: hedeffiyat.com.tr. Her kurumun en son görüşü gösterilir; ▲▼ aynı kurumun önceki hedefine göre değişim.",
+ "topluTest": "94 hisse test edildi · işlem başı maliyet %0,25 · 11.12.2026 18:41\n\nKural\tSharpe'ta al-tutu geçen\tGetiride geçen\tMedyan Sharpe (sinyal / al-tut)\tMedyan en büyük düşüş\tGörülmemiş dönemde geçen\n+20 / −20\t%28\t%27\t0,88 / 1,02\t−%49,8 / −%49,6\t%32\n+20 / −20 ve trend filtresi\t%22\t%17\t0,85 / 1,02\t−%50,1 / −%49,6\t%38\nOynaklığa göre (Sharpe'ta al-tutu geçen oran)\nDüşük oynaklık (32)\n%28 · filtreli %13\nOrta (31)\n%26 · filtreli %23\nYüksek oynaklık (31)\n%29 · filtreli %32\nSektöre göre\nHoldingler (10)\n%30\nBankacılık (9)\n%0\nGYO (7)\n%29\nOtomotiv (5)\n%40\nHavayolları ve Hizm. (4)\n%0\nİnşaat- Taahhüt (4)\n%50\nDemir-Çelik Temel (4)\n%25\nÇimento (4)\n%50\nGıda (4)\n%50\nSigorta (4)\n%25\nHisse hisse sonuçlar\n\nHayatta kalma yanılgısı var: bugün BIST'in en büyükleri olan hisseler test ediliyor, geçmişte düşüp küçülenler listede yok; bu al-tut sonuçlarını olduğundan iyi gösterir.",
+ "portfoyRiski": "Yıllık oynaklık\n%30,0\nSon 1 yılda bugünkü ağırlıklarla\n1 günlük riske maruz değer (%95)\n−%3,1 · ₺4.227\nGünlerin %95'inde kayıp bundan az oldu\nBeklenen kayıp (kötü %5 gün)\n−%3,8 · ₺5.161\nEn kötü %5 günün ortalaması\n1 aylık riske maruz değer (%95)\n−%8,8 · ₺11.838\n21 iş günlük dönemler\nEtkin varlık sayısı\n3,2\n10 varlık; 1/Σağırlık²\nÇeşitlendirme oranı\n1,47\n1 ise hiç çeşitlendirme yok; yükseldikçe iyi\nBIST 100 betası\n0,77\nBIST 100 %10 hareket edince portföy ~%7,7\nS&P 500 (TL) betası\n0,70\nS&P 500 (TL) %10 hareket edince portföy ~%7,0\nASELS portföyün %52'i ama riskin %84'ini taşıyor.\nEtkin varlık sayısı 3,2: ağırlıklar birkaç varlıkta toplanmış.\nBirlikte hareket eden çiftler (korelasyon > 0,7): AFT–YAY (0,94), AFT–YJK (0,88), YAY–YJK (0,94), KUT–OTJ (0,85). Bunlar ayrı varlık gibi görünse de çeşitlendirme sağlamıyor.\nRiske katkı\nVarlık\tAğırlık\tRiske katkı\tOynaklık\nASELS\t%52,0\t%84,2\t%50\n\nALTIN\t%13,8\t%3,0\t%27\nNVDA\t%9,8\t%5,5\t%53\nBTC\t%7,1\t%3,1\t%45\nTHYAO\t%5,0\t%1,5\t%34\n\nYAY\t%3,5\t%1,0\t%35\n\nKUT\t%3,0\t%0,5\t%35\n\nAFT\t%2,7\t%0,6\t%31\n\nYJK\t%1,8\t%0,3\t%26\n\nOTJ\t%1,3\t%0,3\t%39\n\nRiske katkı ağırlıktan çok büyükse o varlık hem oynak hem diğerleriyle aynı yönde hareket ediyor demektir.\n\nKorelasyon (en büyük 10)\n\tASELS\tALTIN\tNVDA\tBTC\tTHYAO\tYAY\tKUT\tAFT\tYJK\tOTJ\nASELS\t—\t0,11\t0,12\t0,14\t0,24\t0,22\t0,11\t0,18\t0,19\t0,12\nALTIN\t0,11\t—\t0,13\t0,11\t0,02\t-0,16\t-0,17\t-0,10\t-0,15\t-0,13\nNVDA\t0,12\t0,13\t—\t0,33\t0,00\t-0,14\t-0,05\t-0,16\t-0,13\t-0,05\nBTC\t0,14\t0,11\t0,33\t—\t0,03\t-0,08\t-0,13\t-0,07\t-0,09\t-0,15\nTHYAO\t0,24\t0,02\t0,00\t0,03\t—\t0,07\t-0,04\t0,04\t0,04\t-0,08\nYAY\t0,22\t-0,16\t-0,14\t-0,08\t0,07\t—\t0,33\t0,94\t0,94\t0,39\nKUT\t0,11\t-0,17\t-0,05\t-0,13\t-0,04\t0,33\t—\t0,35\t0,37\t0,85\nAFT\t0,18\t-0,10\t-0,16\t-0,07\t0,04\t0,94\t0,35\t—\t0,88\t0,40\nYJK\t0,19\t-0,15\t-0,13\t-0,09\t0,04\t0,94\t0,37\t0,88\t—\t0,45\nOTJ\t0,12\t-0,13\t-0,05\t-0,15\t-0,08\t0,39\t0,85\t0,40\t0,45\t—\n\nKırmızı: birlikte hareket; mavi: ters hareket (riski azaltır).\n\nTarihsel kriz senaryoları ?\nSenaryo\tDönem\tBugünkü portföyde tahmini etki\tEtkenler\tEn çok etkilenecekler\n2018 kur şoku\t31.07.2018 – 03.0",
+ "degerlemeTHYAO": "Değerleme ve adil değer ucuz görünüyor\nAdil değer (ağırlıklı medyan)\n580 TL aralık 306 – 895\nBugünkü fiyat\n334\nGüvenlik marjı\n+%73,7\nYöntem\tDeğer\tBugüne göre\tVarsayım\nKendi 5 yıllık F/K medyanı\t306\t−%8,3\t2,9x × hisse başı kâr 105,96\nKendi 5 yıllık PD/DD medyanı\t580\t+%73,7\t0,71x × hisse başı özkaynak 822,55\nKendi 5 yıllık FD/FAVÖK medyanı\t268\t−%19,7\t5,7x × FAVÖK − net borç\nKârlılığa göre hak edilen PD/DD\t895\t+%168,0\tözkaynak kârlılığı (enflasyona göre düzeltilmiş tablolar) %12,9, iskonto %12, büyüme %2 → 1,09x\nAnalist hedef ortalaması\t476\t+%42,6\tİş Yatırım ve Yahoo analist hedefleri\nSektör F/K medyanı\t954\t+%185,5\t9,0x × hisse başı kâr 105,96\nSektör PD/DD medyanı (düşük ağırlık)\t699\t+%109,3\t0,85x × hisse başı özkaynak 822,55\nGraham formülü (düşük ağırlık)\t1.400\t+%319,3\t√(22,5 × kâr × özkaynak); düşük enflasyon için tasarlanmıştır\nKendi geçmişine göre (son 5 yıl)\nÇarpan\tBugün\tMedyan\tAralık ?\tYüzdelik ?\nF/K\t3,2x\t2,9x\t\n\t%63\nPD/DD\t0,41x\t0,71x\t\n\t%7\nFD/FAVÖK\t6,1x\t5,7x\t\n\t%67\n2,0\n4,0\n6,0\n8,0\n13 Nis 22\n9 Eki 23\n31 May 24\n23 Oca 25\n18 Eyl 25\n11 May 26\n F/K\n medyan\nTek seferlik / faaliyet dışı etki: son 12 ayın vergi öncesi kârının %153'i diğer faaliyet, yatırım faaliyeti ve diğer kalemlerden geliyor (239.531 mn TL). Bunlar çıkarılıp %25 vergiyle normalleştirilince çekirdek net kâr -62.583 mn TL (raporlanan 146.219 mn). Esas faaliyet bu kalemler olmadan zarar ediyor; kârın tamamı faaliyet dışı/diğer kalemlerden. Adil değerde raporlanan kâr kullanıldı, bu yüzden kâra dayalı yöntemleri temkinli oku.\nDağılım: diğer faaliyet gelir/gideri 34.936 mn · yatırım faaliyeti 102.298 mn · vergi öncesi diğer (parasal kazanç dahil olabilir) 102.298 mn · ertelenmiş vergi 2.724 mn\nDiğer faaliyet gelirleri kur farkı gibi tekrarlayan kalemler de içerebilir; dipnotlara bakmak gerekir.\nReel iskonto oran",
+ "degerlemeAKBNK": "Değerleme ve adil değer ucuz görünüyor\nAdil değer (ağırlıklı medyan)\n72,00 TL aralık 57,16 – 91,29\nBugünkü fiyat\n56,65\nGüvenlik marjı\n+%27,1\nYöntem\tDeğer\tBugüne göre\tVarsayım\nKendi 5 yıllık PD/DD medyanı\t72,00\t+%27,1\t1,13x × hisse başı özkaynak 63,51\nKârlılığa göre hak edilen PD/DD\t105\t+%85,7\tözkaynak kârlılığı (enflasyona göre düzeltilmiş tablolar) %18,6, iskonto %12, büyüme %2 → 1,66x\nKendi 5 yıllık F/K medyanı\t62,57\t+%10,4\t5,3x × hisse başı kâr 11,79\nSektör PD/DD medyanı\t57,16\t+%0,9\t0,90x × hisse başı özkaynak 63,51\nAnalist hedef ortalaması\t91,29\t+%61,1\tİş Yatırım ve Yahoo analist hedefleri\nSektör F/K medyanı\t53,05\t−%6,4\t4,5x × hisse başı kâr 11,79\nKendi geçmişine göre (son 5 yıl)\nÇarpan\tBugün\tMedyan\tAralık ?\tYüzdelik ?\nF/K\t4,8x\t5,3x\t\n\t%41\nPD/DD\t0,89x\t1,13x\t\n\t%28\n2,0\n4,0\n6,0\n8,0\n10,0\n13 Nis 22\n9 Eki 23\n31 May 24\n23 Oca 25\n18 Eyl 25\n11 May 26\n F/K\n medyan\nBanka oranları\nNet faiz marjı (yaklaşık) ?\n%4,2\nGider / gelir ?\n%35,5\nKarşılık / gelir ?\n%19,7\nÖzkaynak kârlılığı\n%18,6\nAktif kârlılığı\n%1,6\nÖzkaynak / aktif\n%8,5\nMevduat / aktif\n%64,4\nParasal pozisyonun kâra etkisi ?\n%0,0\nReel iskonto oranı %\nUzun vade reel büyüme %\nTarihsel çarpanlar bugünkü pay adedi ve bölünmeye göre düzeltilmiş fiyatlarla hesaplanır; 2023 sonrası enflasyon muhasebesi geçmiş yıllarla karşılaştırmayı bozabilir. Kurallara dayalı tahmindir, yatırım tavsiyesi değildir.",
+ "takiptenCikar": "silindi",
+ "takiptenCikarDiskte": "ASML-AS",
+ "radarRisk": "(8 hisse)",
+ "menu": {
+  "nav": [
+   "Ana sayfa",
+   "Fonlar",
+   "Hisseler",
+   "Emtia",
+   "Kripto",
+   "Plan",
+   "İncele",
+   "Ayarlar"
+  ],
+  "sub": [
+   "Fonlarım*",
+   "Fon detayı",
+   "Dolaylı portföy",
+   "Fon seçici"
+  ]
+ },
+ "fonGunluk": "Günlük hareketler ve fon künyesi\nTEFAS · 11.12.2026 18:34\nSon fiyat\n0,815575\n11.12.2026 · +%1,2\n1 hafta · 1 ay\n−%3,2 · −%9,3\nyıl başı −%4,8 · 1 yıl −%3,8\nFon büyüklüğü\n13,24 mlr TL\npazar payı %9,86\nYatırımcı sayısı\n122.052\ndeğişim birkaç gün sonra görünür\nKategori sırası\n121 / 202\nHisse Senedi Fonu\nSon 15 işlem günü (8 gün artı)\n11.12.2026\t0,815575\t\n\t+%1,2\t122.052 kişi\n10.12.2026\t0,805704\t\n\t−%0,4\t\n09.12.2026\t0,809135\t\n\t+%1,1\t\n08.12.2026\t0,800676\t\n\t−%3,1\t\n07.12.2026\t0,826591\t\n\t−%1,9\t\n04.12.2026\t0,842698\t\n\t−%0,0\t\n03.12.2026\t0,843111\t\n\t+%0,5\t\n02.12.2026\t0,838605\t\n\t+%2,2\t\n01.12.2026\t0,820278\t\n\t+%3,5\t\n30.11.2026\t0,792344\t\n\t+%6,7\t\n27.11.2026\t0,742823\t\n\t+%0,2\t\n26.11.2026\t0,741211\t\n\t−%7,0\t\n25.11.2026\t0,796602\t\n\t−%2,8\t\n24.11.2026\t0,819721\t\n\t+%4,4\t\n23.11.2026\t0,784879\t\n\t−%8,6\t\nİçindeki hisselere göre tahmini hareket\n\nTEFAS fiyatı (11.12.2026) piyasadaki son günü zaten yansıtıyor; yeni tahmin bir sonraki işlem gününde.\n\nModel doğruluğu (son 60 gün) ?\nortalama sapma 1,52 puan · yön isabeti %68 · açıklama gücü %42\nAyarsız hesaba göre\nortalama sapma 1,81 puandı; ölçek 0,53\nZamanlama\nfon fiyatı aynı günün piyasa kapanışıyla hesaplanıyor; yabancı hisseler bir gün gecikmeli\n\nFikir vermesi için tahmin. Rapor tarihinden bu yana fonun içeriği değişmiş olabilir; model her açılışta son 60 günle yeniden ayarlanır.\n\nAlım-satım bilgileri\nAlımda fiyat / valör\nT+2 (talimattan 2 iş günü sonra pay hesabında)\nSatışta para hesapta\nT+1\nTEFAS işlem saatleri\n09:00–17:45\nRisk değeri\n6 / 7\nFon belgeleri\nKAP fon",
+ "fonOrtusme": "Hisse senedi payı %99,8; en büyük 10 kalemin toplam payı %71,3 (yoğun bir fon). Senin bu fondaki ₺3.670'lik payın aşağıdaki oranlarla dağılıyor. Emtia hariç portföyünle örtüşmesi %7. Diğer fonlarınla örtüşme: YAY %52.",
+ "hizliBakis": "11.12.2025\nen düşük 352,83 · en yüksek 555,80 USD\n11.12.2026\nSon fiyat\n441,99 USD\nSon gün\n+%0,1\n1 ay\n−%15,2\n3 ay\n−%12,5\nYıl başından\n−%8,6\n1 yıl\n−%8,6\nZirveden uzaklık\n−%21,0\nFondaki ağırlığı\n%12,63\nSenin payına düşen\n₺464\n\nFiyatlar USD cinsinden, Yahoo Finance günlük kapanışları. Endüstri: Software—Infrastructure.\n\nTakibe al ve tam analizi aç",
+ "yeni2": {
+  "fon": "Fonun içinde ne var?KAP portföy dağılım raporu · 30.11.2026 · raporu aç\n    Hisse senedi payı %99,8; en büyük 10 kalemin toplam payı %71,3 (yoğun bir fon). Senin bu fondaki ₺3.670'lik payın aşağıdaki oranlarla dağılıyor. Emtia hariç portföyünle örtüşmesi %7. Diğer fonlarınla örtüşme: YAY %52.\n    #VarlıkSektörFondaki ağırlıkSenin payına düşen1MSFT · MICROSOFT CORP US5949181045Teknoloji · Yazılım%12,63₺4642MU · MICRON TECHNOLOGY US5951121038Teknoloji · Yarı iletken%10,00₺3673NVDA US67066G1040Teknoloji · Yarı iletken%9,31₺3424AMZN · AMAZON.COM INC US0231351067Tüketim (döngüsel) · İnternet%8,51₺3125GOOGL US02079K3059İletişim · İnternet%8,07₺2966SKHY · SK HYNİX INC. US78392B2060Teknoloji · Yarı ",
+  "scn": "Bu varsayımlarla portföyün tahminen ₺6.732 (+%5,0) kazanır.\n\nGrup (fon içleri dahil)\tTutar\tPay\tVarsayılan değişim (TL)\tEtki\nAltın ve kıymetli maden\t₺21.985\t%16,4\t+%22,0\t₺4.837\nBIST hisseleri\t₺76.951\t%57,3\t+%3,5\t₺2.693\nYarı iletken (yurt dışı)\t₺17.671\t%13,2\t−%12,5\t−₺2.209\nKripto\t₺9.577\t%7,1\t+%10,0\t₺958\nTeknoloji / iletişim (yurt dışı)\t₺3.798\t%2,8\t+%7,5\t₺285\nDiğer yabancı hisseler\t₺3.051\t%2,3\t+%5,5\t",
+  "au": "Öne çıkan kalıplar\n\"Neden\" yazılmamış alım: 12 / 12; gerekçesiz alımları sonradan değerlendirmek zor.\nEnflasyonu geçen alım: 8 / 12. Karşılaştırılan en iyi alternatifi (dolar, altın, BIST 100, Nasdaq, mevduat) geçen alım: 6 / 12.\nAlım\tTutar → bugün\tGetiri\tTÜFE\tEn iyi alternatif\tGerekçe ve beklenti\nYJK\n01.06.2026\t₺1.000\n₺2.423\t+%142,3\t+%10,6\tMevduat +%17,7\nönündesin\tgerekçe yazılmamış\nOTJ\n01.06.2026\t₺900\n₺1.766\t+%96,2\t+%10,6\tMevduat +%17,7\nönündesin\tgerekçe yazılmamış\nAFT\n14.04.2026\t₺660\n₺816\t+%2",
+  "bm": "Fırsat maliyeti: portföyün toplamda +%166,3 getirdi. Aynı parayla aynı günlerde Nasdaq 100 (TL bazında) alsaydın +%118,0 olurdu: alternatiflerin hepsinin önündesin. Enflasyonu geçtin.\n\nPortföyün bu dönemde karşılaştırılan seçeneklerin hepsinden iyi gitmiş. Komisyonlar dahil, vergiler hariç.",
+  "sek": "Sektör ve tema (fon içleri dahil)\n    Portföy içinde teknoloji ve iletişim şirketlerinin payı %15,8. Temalar: yarı iletken %13,2, internet %1,1, yazılım %0,9.\n    Savunma%52,0Teknoloji%14,9Havayolları ve Hizm.%5,0Fon / ETF%1,0İletişim%0,8Tüketim (döngüsel)%0,4Technology%0,4Sanayi%0,2Industrials%0,2Türkiye · sektör bilinmiyor%0,1Yurt dışı · sektör bilinmiyor%0,1Sağlık%0,1\n    Oranlar toplam portföy"
+ },
+ "secmap": {
+  "n": 120,
+  "ornek": [
+   [
+    "NVDA",
+    {
+     "s": "NVDA",
+     "sec": "Teknoloji",
+     "ind": "Semiconductors"
+    }
+   ],
+   [
+    "ASML.AS",
+    {
+     "s": "ASML.AS",
+     "sec": "Teknoloji",
+     "ind": "Semiconductor Equipment & Materials"
+    }
+   ],
+   [
+    "US5949181045",
+    {
+     "s": "MSFT",
+     "sec": "Teknoloji",
+     "ind": "Software—Infrastructure"
+    }
+   ],
+   [
+    "US5951121038",
+    {
+     "s": "MU",
+     "sec": "Teknoloji",
+     "ind": "Semiconductors"
+    }
+   ],
+   [
+    "US67066G1040",
+    {
+     "s": "NVDA",
+     "sec": "Teknoloji",
+     "ind": "Semiconductors"
+    }
+   ]
+  ]
+ },
+ "htmlDenge": "tamam",
+ "mobilDurum": "Telefon dosyası yazıldı: 11.12.2026 18:41:13 · D:\\a\\yatirim-pusulasi-app\\yatirim-pusulasi-app\\selftest-data\\bulut-test\\YatirimPusulasi\\pusula-mobil.json",
+ "mobil": {
+  "err": null,
+  "boyut": 25482,
+  "fon": [
+   "YAY",
+   "KUT",
+   "AFT",
+   "YJK",
+   "OTJ"
+  ],
+  "poz": 10
+ },
+ "mobilSayfa": "‹ Fonlar\nYAY\nYAPI KREDİ PORTFÖY YABANCI TEKNOLOJİ SEKTÖRÜ HİSSE SENEDİ FONU\nrisk 7/7\nSenin payın\n₺4.658\n₺1.508\nSon gün\n+%2,07\n11.12.2026\n1 ay · yıl başı\n−%3,5\nYB +%20,2 · 1Y +%21,0\nFon büyüklüğü\n9,98 mlr TL\n38.448 yatırımcı\nKategori sırası\n19 / 202\nHisse Senedi Fonu\nSon 15 işlem günü\n11.12.2026\t1.552,542581\t+%2,07\n10.12.2026\t1.521,054282\t−%0,17\n09.12.2026\t1.523,676978\t+%1,33\n08.12.2026\t1.503,63876",
+ "mobilHisse": "‹ Varlıklar\nASELS Hisse\nTest (bedelsiz)\nTUT\nSenin payın\n₺69.800\n₺65.800 +%1.645,0\nSon gün\n−%0,29\n11.12.2026\nSinyal skoru\n-10\nRSI 57\nAnalist\n+%34,3\n11 analist ort. hedef 468,62 TL · İş Yatırım AL 534,57 TL\nTemel oranlar 2026/09\nF/K\n32,8\nPD/DD\n4,8\nÖzkaynak kârlılığı\n+%14,5\nNet marj\n+%18,8\nSatış büyümesi\n+%28,5\nNet kâr büyümesi\n+%75,1\nKarne\nGüçlü yanlar\nKâr nakde dönüyor (işletme nakit akışı net kârın 1,1 katı).\n11 analistin ortalama hedefi bugünkü fiyatın +%34,3 üstünde.\n23 aracı kurumun medyan hedefi bugünkü fiyatın +%48,2 üstünde (15 al, 5 tut, 0 sat).\nSon 30 günde 2 kurum hedefini yükseltti, ",
+ "detailClick": "1705476",
+ "assets": {
+  "BTC": {
+   "type": "coin",
+   "name": "Bitcoin",
+   "px": 1825,
+   "last": 2394294.416075,
+   "lastDate": "2026-12-11",
+   "fin": [],
+   "hold": []
+  },
+  "ETH": {
+   "type": "coin",
+   "name": "Ethereum",
+   "px": 1825,
+   "last": 73936.789901,
+   "lastDate": "2026-12-11",
+   "shares": null,
+   "fin": [],
+   "hold": []
+  },
+  "SOL": {
+   "type": "coin",
+   "name": "Solana",
+   "px": 1825,
+   "last": 2906.720436,
+   "lastDate": "2026-12-11",
+   "shares": null,
+   "fin": [],
+   "hold": []
+  },
+  "BNB": {
+   "type": "coin",
+   "name": "BNB",
+   "px": 1825,
+   "last": 22753.523459,
+   "lastDate": "2026-12-11",
+   "shares": null,
+   "fin": [],
+   "hold": []
+  },
+  "LINK": {
+   "type": "coin",
+   "name": "Chainlink",
+   "px": 1825,
+   "last": 369.625053,
+   "lastDate": "2026-12-11",
+   "shares": null,
+   "fin": [],
+   "hold": []
+  },
+  "UNI": {
+   "type": "coin",
+   "name": "Uniswap",
+   "px": 1825,
+   "last": 192.57471,
+   "lastDate": "2026-12-11",
+   "shares": null,
+   "fin": [],
+   "hold": []
+  },
+  "AFT": {
+   "type": "fon",
+   "name": "AK PORTFÖY YENİ TEKNOLOJİLER YABANCI HİSSE SENEDİ FONU",
+   "px": 1258,
+   "last": 0.815575,
+   "lastDate": "2026-12-11",
+   "fin": [],
+   "hold": [
+    {
+     "date": "2026-11-30",
+     "src": "kap",
+     "n": 37,
+     "sum": 100.49,
+     "top": [
+      "US5949181045 MSFT · MICROSOFT CORP 0.1263",
+      "US5951121038 MU · MICRON TECHNOLOGY 0.1",
+      "US67066G1040 NVDA 0.0931",
+      "US0231351067 AMZN · AMAZON.COM INC 0.0851",
+      "US02079K3059 GOOGL 0.08070000000000001"
+     ]
+    }
+   ]
+  },
+  "YAY": {
+   "type": "fon",
+   "name": "YAPI KREDİ PORTFÖY YABANCI TEKNOLOJİ SEKTÖRÜ HİSSE SENEDİ FONU",
+   "px": 1258,
+   "last": 1552.542581,
+   "lastDate": "2026-12-11",
+   "fin": [],
+   "hold": [
+    {
+     "date": "2026-11-30",
+     "src": "kap",
+     "n": 31,
+     "sum": 100.03,
+     "top": [
+      "US5951121038 MU · MICRON TECHNOLOGY INC 0.06709999999999999",
+      "US5949181045 MSFT · Microsoft Corporation 0.056900000000000006",
+      "US02079K3059 GOOGL · GOOGLE-ALPHABET INC 0.0556",
+      "US80004C2008 SNDK · SanDisk Corporation 0.0554",
+      "US67066G1040 NVDA · NVIDIA Corporation 0.049100000000000005"
+     ]
+    }
+   ]
+  },
+  "KUT": {
+   "type": "fon",
+   "name": "KUVEYT TÜRK PORTFÖY KIYMETLİ MADENLER KATILIM FONU",
+   "px": 1258,
+   "last": 10.220699,
+   "lastDate": "2026-12-11",
+   "fin": [],
+   "hold": [
+    {
+     "date": "2026-11-30",
+     "src": "kap",
+     "n": 17,
+     "sum": 100.16,
+     "top": [
+      "TRKAU0000014 ALTIN LBMA 995 0.2914",
+      " GUMUS GR 0.2465",
+      "TRYFNBK00030 GMSTR · FINANSBANK A.S. 0.10890000000000001",
+      "TRMAUXSAFT15 ALTIN-KAYDİ GR 0.078",
+      "TRD120428T32 HAZINE 0.053200000000000004"
+     ]
+    }
+   ]
+  },
+  "YJK": {
+   "type": "fon",
+   "name": "YAPI KREDİ PORTFÖY ROBOTİK VE YARI İLETKEN TEKNOLOJİLERİ FON SEPETİ FONU",
+   "px": 1258,
+   "last": 4.845039,
+   "lastDate": "2026-12-11",
+   "fin": [],
+   "hold": [
+    {
+     "date": "2026-11-30",
+     "src": "kap",
+     "n": 16,
+     "sum": 99.98,
+     "top": [
+      "US33738R7200 ROBT · First Trust Nasdaq Artificial Intelligence and Rob 0.1813",
+      "US37954Y7159 BOTZ · Global X Robotics & Artificial 0.1751",
+      "US77926X3200 DRAM · Roundhill Memory ETF 0.12029999999999999",
+      "IJC TFÖY YARI İLETKEN TEKNOLOJİLERİ DEĞİŞKEN FON 0.11539999999999999",
+      "US92189F6768 SMH · VanEck Semiconductor ETF 0.1096"
+     ]
+    }
+   ]
+  },
+  "OTJ": {
+   "type": "fon",
+   "name": "OYAK PORTFÖY KIYMETLİ MADENLER KATILIM FON SEPETİ FONU",
+   "px": 1258,
+   "last": 5.886872,
+   "lastDate": "2026-12-11",
+   "fin": [],
+   "hold": [
+    {
+     "date": "2026-11-30",
+     "src": "kap",
+     "n": 15,
+     "sum": 100.21,
+     "top": [
+      "US00326A1043 SGOL US EQUITY 0.1655",
+      "US0032641088 SIVR US EQUITY 0.1353",
+      "US46428Q1094 SLV US EQUITY 0.1307",
+      "US0032601066 PPLT US EQUITY 0.12300000000000001",
+      "US0032621023 PALL US EQUITY 0.1013"
+     ]
+    }
+   ]
+  },
+  "THYAO": {
+   "type": "hisse",
+   "name": "Test hissesi",
+   "px": 1253,
+   "last": 334,
+   "lastDate": "2026-12-11",
+   "shares": 1380000000,
+   "fin": [
+    "2021/12 rev=97378000000 ni=8213000000 ta=353708000000 eq=90640000000 tl=263058000000",
+    "2022/3 rev=42614000000 ni=2220000000 ta=399183000000 eq=105203000000 tl=293970000000",
+    "2022/6 rev=114583000000 ni=11375000000 ta=489237000000 eq=134957000000 tl=354270000000",
+    "2022/9 rev=223120000000 ni=38493000000 ta=564217000000 eq=181529000000 tl=382678000000",
+    "2022/12 rev=311169000000 ni=47429000000 ta=578571000000 eq=181422000000 tl=397144000000",
+    "2023/3 rev=82057000000 ni=4418000000 ta=614256000000 eq=191254000000 tl=422949000000",
+    "2023/6 rev=189690000000 ni=18172000000 ta=853692000000 eq=268764000000 tl=584807000000",
+    "2023/9 rev=358781000000 ni=69503000000 ta=950340000000 eq=343276000000 tl=606940000000",
+    "2023/12 rev=504398000000 ni=163003000000 ta=1048943000000 eq=457257000000 tl=591831000000",
+    "2024/3 rev=147238000000 ni=6931000000 ta=1165976000000 eq=515404000000 tl=650455000000",
+    "2024/6 rev=330113000000 ni=37326000000 ta=1233843000000 eq=557648000000 tl=676076000000",
+    "2024/9 rev=551928000000 ni=88866000000 ta=1353669000000 eq=618586000000 tl=734978000000",
+    "2024/12 rev=975710686451 ni=148403104528 ta=1831976887193 eq=889919927396 tl=941893344386",
+    "2025/3 rev=176712000000 ni=-1818000000 ta=1534946000000 eq=717346000000 tl=817510000000",
+    "2025/6 rev=408036000000 ni=25013000000 ta=1652589000000 eq=752073000000 tl=900469000000",
+    "2025/9 rev=690825000000 ni=81064000000 ta=1794446000000 eq=843939000000 tl=950495000000",
+    "2025/12 rev=1187816196737 ni=146952895515 ta=2482297808574 eq=1132805828348 tl=1349449712373",
+    "2026/3 rev=257961000000 ni=9915000000 ta=2158033000000 eq=966388000000 tl=1191670000000",
+    "2026/6 rev=585069000000 ni=18864000000 ta=2360037000000 eq=1018517000000 tl=1341584000000",
+    "2026/9 rev=981030000000 ni=80330000000 ta=2583379000000 eq=1135117000000 tl=1448330000000"
+   ],
+   "hold": []
+  },
+  "ALTIN": {
+   "type": "emtia",
+   "name": "Gram altın",
+   "px": 1257,
+   "last": 6164.025366,
+   "lastDate": "2026-12-11",
+   "fin": [],
+   "hold": []
+  },
+  "AKBNK": {
+   "type": "hisse",
+   "name": "Test bankası",
+   "px": 1253,
+   "last": 56.650001525878906,
+   "lastDate": "2026-12-11",
+   "shares": 5200000000,
+   "fin": [
+    "2021/12 rev=48802008000 ni=12125908000 ta=708911295000 eq=75954951000 tl=632956344000",
+    "2022/3 rev=19836030000 ni=8046809000 ta=789045783000 eq=90664595000 tl=698381188000",
+    "2022/6 rev=46584992000 ni=21156862000 ta=922168300000 eq=102728932000 tl=819439368000",
+    "2022/9 rev=82880703000 ni=38223316000 ta=1003480579000 eq=126198293000 tl=877282286000",
+    "2022/12 rev=127815468000 ni=60024084000 ta=1075186455000 eq=153599884000 tl=921586571000",
+    "2023/3 rev=35499406000 ni=10711300000 ta=1185169058000 eq=153735590000 tl=1031433468000",
+    "2023/6 rev=76780941000 ni=31012976000 ta=1434576257000 eq=169535727000 tl=1265040530000",
+    "2023/9 rev=142290333000 ni=51460469000 ta=1612957984000 eq=190023960000 tl=1422934024000",
+    "2023/12 rev=220590949000 ni=66478940000 ta=1789174174000 eq=211195427000 tl=1577978747000",
+    "2024/3 rev=95819158000 ni=13184293000 ta=1959704440000 eq=213100886000 tl=1746603554000",
+    "2024/6 rev=211170727000 ni=24108123000 ta=2180575592000 eq=221093198000 tl=1959482394000",
+    "2024/9 rev=337670158000 ni=33138650000 ta=2277956968000 eq=230945078000 tl=2047011890000",
+    "2024/12 rev=480072926000 ni=42366070000 ta=2515596654000 eq=240347891000 tl=2275248763000",
+    "2025/3 rev=140202334000 ni=13727079000 ta=2706720796000 eq=242925730000 tl=2463795066000",
+    "2025/6 rev=297916000000 ni=24851000000 ta=2818347573000 eq=258900893000 tl=2559446680000",
+    "2025/12 rev=628173603000 ni=57247061000 ta=3336006508000 eq=310158190000 tl=3025848318000",
+    "2026/3 rev=162844257000 ni=19178575000 ta=3419802978000 eq=302597564000 tl=3117205414000",
+    "2026/6 rev=349461000000 ni=34378000000 ta=3727680000000 eq=324746000000 tl=3402934000000",
+    "2026/9 rev=539637000000 ni=45978000000 ta=3879556000000 eq=330258000000 tl=3549298000000"
+   ],
+   "hold": []
+  },
+  "NVDA": {
+   "type": "hisse",
+   "name": "NVIDIA Corporation",
+   "px": 1255,
+   "last": 6572.941478,
+   "lastDate": "2026-12-11",
+   "shares": 24147000000,
+   "fin": [
+    "2023/12 rev=undefined ni=223655133361.8164 ta=2108645994071.9604 eq=1131639675464.6301 tl=undefined",
+    "2024/12 rev=undefined ni=1523804205322.2656 ta=3365477244873.047 eq=2200606758613.5864 tl=undefined",
+    "2025/12 rev=undefined ni=3731681803894.043 ta=5714316973056.793 eq=4061788178615.5703 tl=undefined",
+    "2026/3 rev=undefined ni=961338170528.4119 ta=undefined eq=undefined tl=undefined",
+    "2026/6 rev=undefined ni=2314226433734.8936 ta=7206324054336.548 eq=5127017435588.837 tl=2079306618747.7112",
+    "2026/9 rev=undefined ni=3948117300395.966 ta=8251276884384.155 eq=6087894778232.574 tl=2163382106151.5808",
+    "2026/12 rev=undefined ni=6147802403240.204 ta=10588954337139.129 eq=8053888940448.761 tl=2535065396690.3687",
+    "2027/3 rev=undefined ni=2986215895786.285 ta=13285872727546.691 eq=10008874436531.066 tl=3276998291015.625",
+    "2027/6 rev=undefined ni=6042426426944.732 ta=16398918697814.941 eq=11724690260467.53 tl=4674228437347.412"
+   ],
+   "hold": []
+  },
+  "CEYREK": {
+   "type": "emtia",
+   "name": "Çeyrek altın",
+   "px": 1257,
+   "last": 9881.305721,
+   "lastDate": "2026-12-11",
+   "fin": [],
+   "hold": []
+  },
+  "CUMHURIYET": {
+   "type": "emtia",
+   "name": "Cumhuriyet altını",
+   "px": 1257,
+   "last": 41559.755502,
+   "lastDate": "2026-12-11",
+   "fin": [],
+   "hold": []
+  },
+  "ASELS": {
+   "type": "hisse",
+   "name": "Test (bedelsiz)",
+   "px": 1253,
+   "last": 349,
+   "lastDate": "2026-12-11",
+   "shares": 4560000000,
+   "fin": [
+    "2021/12 rev=20138953000 ni=7130563000 ta=46413298000 eq=25563442000 tl=20578088000",
+    "2022/3 rev=4365256000 ni=1695590000 ta=49301630000 eq=27288004000 tl=21760507000",
+    "2022/6 rev=10841207000 ni=3835607000 ta=53629118000 eq=28871065000 tl=24525309000",
+    "2022/9 rev=17728397000 ni=5791966000 ta=58462747000 eq=30853848000 tl=27394092000",
+    "2022/12 rev=66860171000 ni=1281963000 ta=144802627000 eq=79850889000 tl=63996624000",
+    "2023/3 rev=17004018423 ni=-1137747232 ta=77300847000 eq=41926314000 tl=35163713000",
+    "2023/6 rev=35937660000 ni=1721138000 ta=88458389000 eq=44627733000 tl=43614047000",
+    "2023/9 rev=53063438000 ni=4283965000 ta=99351769000 eq=49024724000 tl=50041297000",
+    "2023/12 rev=106252343000 ni=10525898000 ta=217402501000 eq=126058597000 tl=89799997000",
+    "2024/3 rev=20907611000 ni=1938650000 ta=163168448000 eq=101822559000 tl=60280306000",
+    "2024/6 rev=48237741000 ni=5130352000 ta=185508989000 eq=112080372000 tl=72247671000",
+    "2024/9 rev=80930749000 ni=8186540000 ta=212308828000 eq=123968063000 tl=86954966000",
+    "2024/12 rev=157339901315 ni=20024880987 ta=317803316376 eq=183640551133 tl=132775034302",
+    "2025/3 rev=29825146000 ni=2976938000 ta=270045781000 eq=156696703000 tl=112323505000",
+    "2025/6 rev=70956004000 ni=8461244000 ta=290272305000 eq=169002749000 tl=120026703000",
+    "2025/9 rev=117890283000 ni=15114555000 ta=324319352000 eq=186355356000 tl=136697105000",
+    "2025/12 rev=224324124596 ni=37232405949 ta=536537355038 eq=311328048348 tl=223523642308",
+    "2026/3 rev=34305800000 ni=5539312000 ta=485018937000 eq=281073867000 tl=202281032000",
+    "2026/6 rev=88494252000 ni=14439306000 ta=549748035000 eq=306744183000 tl=241223426000",
+    "2026/9 rev=151486106000 ni=26470603000 ta=618870910000 eq=334974960000 tl=278802537000"
+   ],
+   "hold": []
+  },
+  "ASML-AS": {
+   "type": "hisse",
+   "name": "ASML Holding N.V.",
+   "px": 1281,
+   "last": 67094.791735,
+   "lastDate": "2026-12-11",
+   "shares": 385417742,
+   "fin": [
+    "2022/12 rev=undefined ni=310630978356.9336 ta=2004912479418.9453 eq=486630529516.60156 tl=1518281949902.3438",
+    "2023/12 rev=undefined ni=432956907531.7383 ta=2206898282012.9395 eq=742991389575.1953 tl=1463906892437.7441",
+    "2024/12 rev=undefined ni=418188100659.1797 ta=2683659006787.1094 eq=1020494730078.125 tl=1663164276708.9844",
+    "2025/6 rev=undefined ni=256565215277.0996 ta=undefined eq=undefined tl=undefined",
+    "2025/9 rev=undefined ni=373903772497.5586 ta=2490764249859.619 eq=1049032660186.7676 tl=1441731589672.8516",
+    "2025/12 rev=undefined ni=530738118029.78516 ta=2792850970837.4023 eq=1083204166589.3555 tl=1709646804248.0469",
+    "2026/3 rev=undefined ni=152255684014.89258 ta=2654436210540.7715 eq=1150437033477.7832 tl=1503999177062.9883",
+    "2026/6 rev=undefined ni=313398058477.7832 ta=2773420655737.3047 eq=1205441725939.9414 tl=1567978929797.3633",
+    "2026/9 rev=undefined ni=587366606011.9629 ta=3257598922631.836 eq=1218614352862.5488 tl=2038984569769.287"
+   ],
+   "hold": []
+  }
+ },
+ "status": "Bu bilgisayarda · güncelleme 11.12 18:38",
+ "logs": []
+}
