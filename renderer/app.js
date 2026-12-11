@@ -1238,13 +1238,13 @@ function liveSym(a) {
 var liveV = null, liveT = null;
 async function liveValue() {
   if (!DESK) return null; const P = portfolio(), open = P.pos.filter(p => p.qty > 0 && p.value > 0);
-  const L = open.map(p => ({ p, a: S.assets[p.sym] })).filter(x => x.a), syms = new Set(['USDTRY=X']);
-  L.forEach(x => { const s = liveSym(x.a); if (s) { x.s = s; syms.add(s.y); } });
+  const L = open.map(p => ({ p, a: S.assets[p.sym] })), syms = new Set(['USDTRY=X']);
+  L.forEach(x => { if (!x.a) return; const s = liveSym(x.a); if (s) { x.s = s; syms.add(s.y); } });
   const H = await window.pusula.histCloses([...syms]).catch(() => null); if (!H) return null;
   const at = (ser, d) => { let v = null; for (const r of ser || []) { if (r[0] > d) break; v = r[1]; } return v; }, lastOfS = ser => ser && ser.length ? ser[ser.length - 1] : null, fx = H['USDTRY=X'];
   const rows = [];
   for (const x of L) {
-    const base = x.p.value, d0 = lastOf(x.a).d || '';
+    const base = x.p.value; if (!x.a) { rows.push({ sym: x.p.sym, type: '', base, now: base, r: null, src: 'kayıt yok' }); continue; } const d0 = lastOf(x.a).d || '';
     if (x.a.type === 'fon') { let e = null, t = null; try { const R = await fundEst(x.a); if (R && R.M && R.target > d0) { e = R.M.e; t = R.target; } } catch (er) { } rows.push({ sym: x.p.sym, type: 'fon', base, now: base * (1 + (e || 0)), r: e, src: e != null ? `tahmin (${dtr(t)})` : 'TEFAS fiyatı' }); continue; }
     if (!x.s || !H[x.s.y]) { rows.push({ sym: x.p.sym, type: x.a.type, base, now: base, r: null, src: 'canlı fiyat yok' }); continue; }
     const s = H[x.s.y], p0 = at(s, d0), p1 = lastOfS(s); let r = p0 && p1 ? p1[1] / p0 - 1 : 0;
