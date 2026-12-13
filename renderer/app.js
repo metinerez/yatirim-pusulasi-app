@@ -304,7 +304,7 @@ function rSinifNews(type) {
     : `<div class="empty">${type === 'hisse' ? 'Hisselerinin KAP bildirimleri (bilanço, anlaşma, temettü) burada listelenecek.' : type === 'fon' ? 'Fonlarının KAP bildirimleri (portföy dağılım raporu, izahname değişikliği, genel açıklamalar) bir sonraki güncellemede burada listelenecek.' : 'Bu sınıf için bildirim yok.'}</div>`;
 }
 function rAna() {
-  setTimeout(() => { try { rDist(); } catch (e) { console.error(e); } try { rNewsBrief(); } catch (e) { console.error(e); } rLive(); }, 0);
+  setTimeout(() => { try { rDist(); } catch (e) { console.error(e); } try { rNewsBrief(); } catch (e) { console.error(e); } rLive(); bgSync(); }, 0);
   clearRO();
   const P = portfolio(), open = P.pos.filter(p => p.qty > 0);
   $('#kpis').innerHTML = kpis(P, 'Portföy değeri');
@@ -1051,7 +1051,7 @@ function rAnaliz() {
       ${t.res.slice().reverse().map(x => `<span class="dn">Direnç</span><span>${esc(fp(x.v))} <span class="xs mut">${fpct(x.v / t.last - 1)}</span></span>`).join('')}
       ${t.sup.map(x => `<span class="up">Destek</span><span>${esc(fp(x.v))} <span class="xs mut">${fpct(x.v / t.last - 1)}</span></span>`).join('')}
     </div><p class="xs mut" style="margin:10px 0 0">${(a.px || []).length} günlük veri, ${dtr(a.px[0][0])} – ${dtr(t.date)}. ${S.settings.rf ? `Risksiz faiz %${esc(S.settings.rf)}.` : 'Sharpe için risksiz faizi Ayarlar\'dan gir.'}</p></div>
-  </div>${btCard(a, t, hist)}${macroCardHtml(a)}${valCard(a)}${insightGrid(a)}${newsCardHtml(a)}`;
+  </div>${alarmCard(a)}${btCard(a, t, hist)}${macroCardHtml(a)}${valCard(a)}${insightGrid(a)}${newsCardHtml(a)}`;
   if (a.type === 'fon') fundLiveFill(a);
   if (a.type === 'hisse') pressFill(a);
   if (a.type === 'emtia' || a.type === 'coin') macroFill(a);
@@ -1235,6 +1235,49 @@ function liveSym(a) {
   if (a.type === 'emtia') { if (a.src) return { y: a.src, fx: !/\.IS$|TRY/.test(a.src) }; const s = (a.sym + ' ' + (a.name || '')).toUpperCase(); return /GÜMÜŞ|GUMUS|XAG|SILVER/.test(s) ? { y: 'SI=F', fx: true } : GOLD_SET.has(trKey(a.sym)) || /ALTIN|XAU|GOLD/.test(s) ? { y: 'GC=F', fx: true } : null; }
   return null;
 }
+// Fiyat alarmı: üst/alt eşik ve günlük % hareket. Telefonda uygulama kapalıyken de arka planda (~15 dk) kontrol edilir.
+function alarmCard(a) {
+  if (!DESK) return ''; const A = (S.settings.alarms || {})[a.sym] || {}, ls = liveSym(a), on = A.hi > 0 || A.lo > 0 || A.pct > 0, last = lastOf(a).v;
+  return `<div class="card" style="margin-top:18px" data-alarm="${esc(a.sym)}"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">🔔 Fiyat alarmı</h3>${on ? '<span class="sm up"><b>Açık</b></span>' : '<span class="sm mut">Kapalı</span>'}</div>
+    <div class="row" style="gap:10px;flex-wrap:wrap;margin-top:10px">
+      <label class="sm" style="display:grid;gap:4px">Üstüne çıkarsa<input type="number" step="any" inputmode="decimal" data-al="hi" value="${A.hi || ''}" placeholder="${last ? fmt(last * 1.1, 2) : ''}" style="max-width:150px"></label>
+      <label class="sm" style="display:grid;gap:4px">Altına inerse<input type="number" step="any" inputmode="decimal" data-al="lo" value="${A.lo || ''}" placeholder="${last ? fmt(last * .9, 2) : ''}" style="max-width:150px"></label>
+      <label class="sm" style="display:grid;gap:4px">Günlük hareket ≥ %<input type="number" step="any" inputmode="decimal" data-al="pct" value="${A.pct || ''}" placeholder="5" style="max-width:110px"></label>
+    </div>
+    <div class="row" style="gap:8px;margin-top:10px"><button type="button" class="sm" data-alsave>Kaydet</button>${on ? '<button type="button" class="ghost sm" data-aldel>Alarmı kaldır</button>' : ''}</div>
+    <p class="xs mut" style="margin:8px 0 0">Son fiyat ${last ? fp(last) : '—'}. ${ls ? (ANDROID ? 'Uygulama kapalıyken de yaklaşık 15 dakikada bir canlı fiyatla kontrol edilir; her alarm günde bir kez bildirilir.' : 'Program açıkken 5 dakikada bir canlı fiyatla kontrol edilir; her alarm günde bir kez bildirilir.') : 'Bu varlığın canlı fiyatı yok; alarm günlük fiyat güncellemesinde kontrol edilir.'}</p></div>`;
+}
+document.addEventListener('click', async e => {
+  const c = e.target.closest('[data-alarm]'); if (!c) return; const sym = c.dataset.alarm;
+  if (e.target.closest('[data-alsave]') || e.target.closest('[data-aldel]')) {
+    const al = S.settings.alarms = { ...(S.settings.alarms || {}) };
+    if (e.target.closest('[data-aldel]')) delete al[sym];
+    else { const v = k => { const x = parseFloat(String(c.querySelector(`[data-al="${k}"]`).value).replace(',', '.')); return x > 0 ? x : 0; }; const o = { hi: v('hi'), lo: v('lo'), pct: v('pct') }; if (!(o.hi || o.lo || o.pct)) return toast('En az bir eşik gir.'); if (o.hi && o.lo && o.lo >= o.hi) return toast('Alt eşik üst eşikten küçük olmalı.'); al[sym] = o; if (ANDROID) window.pusula.bgPerm(); }
+    await putSettings(); toast(al[sym] ? 'Alarm kaydedildi.' : 'Alarm kaldırıldı.'); bgSync(true); if (selA) renderNow();
+  }
+});
+// Ön planda alarm kontrolü (masaüstü ve telefon açıkken): anlık değer satırlarından
+function alarmFg(rows) {
+  const al = S.settings.alarms || {}; if (!Object.keys(al).length) return; let F = {}; try { F = JSON.parse(localStorage.getItem('alarmGun') || '{}'); } catch (e) { } const td = today();
+  for (const r of rows || []) { const A = al[r.sym], a = S.assets[r.sym]; if (!A || !a || r.r == null) continue; const v = lastOf(a).v * (1 + r.r);
+    for (const [k, ok, msg] of [['hi', A.hi > 0 && v >= A.hi, `${fp(A.hi)} üstüne çıktı`], ['lo', A.lo > 0 && v <= A.lo, `${fp(A.lo)} altına indi`]]) if (ok && F[r.sym + ':' + k] !== td) { F[r.sym + ':' + k] = td; window.pusula.notify(`Fiyat alarmı: ${r.sym}`, `${r.sym} ${msg}. Tahmini fiyat ${fp(v)}.`); }
+  }
+  try { localStorage.setItem('alarmGun', JSON.stringify(F)); } catch (e) { }
+}
+// Telefonda arka plan görevine portföy özeti, alarmlar ve takip edilen BIST hisseleri gönderilir
+var bgAt = 0;
+async function bgSync(force) {
+  if (!ANDROID || !window.pusula.bgConfig) return; if (!force && Date.now() - bgAt < 10 * 60e3) return; bgAt = Date.now();
+  try {
+    const P = portfolio(), al = S.settings.alarms || {}, syms = new Set([...P.pos.filter(p => p.qty > 0).map(p => p.sym), ...Object.keys(al)]), ys = new Set(['USDTRY=X']), L = [];
+    for (const sym of syms) { const a = S.assets[sym]; if (!a) continue; const ls = liveSym(a); if (ls) ys.add(ls.y); L.push({ a, ls }); }
+    const H = await window.pusula.histCloses([...ys]).catch(() => ({})) || {}, at = (ser, d) => { let v = null; for (const r of ser || []) { if (r[0] > d) break; v = r[1]; } return v; };
+    const items = L.map(({ a, ls }) => { const lo = lastOf(a), p = P.pos.find(x => x.sym === a.sym); return { sym: a.sym, name: (a.name || a.sym).slice(0, 40), type: a.type, qty: p ? p.qty : 0, val: p ? p.value : 0, last: lo.v || null, y: ls ? ls.y : null, fx: !!(ls && ls.fx), ref: ls ? at(H[ls.y], lo.d) : null, fxRef: ls && ls.fx ? at(H['USDTRY=X'], lo.d) : null, alarm: al[a.sym] || null, cur: a.mkt === 'US' ? ' ' + (a.cur || 'USD') : ' TL' }; });
+    const kap = Object.values(S.assets).filter(a => a.type === 'hisse' && a.mkt !== 'US').map(a => a.sym);
+    const cfg = { v: 1, at: Date.now(), tz: -new Date().getTimezoneOffset(), items, kap, kapOn: S.settings.newsNotif !== 0, imp: NEWS_RULES.map(r => r[0].source).join('|'), risk: 'konkordato|iflas|yakın izleme|tedbir|brüt takas|tek fiyat|işlem yasağı|soruşturma|gözaltı|tutukla|suç duyurusu|kayyum|kayyım|haciz|temerrüt|borca batık|manipülasyon|aklama|masak|el konul|dolandırıcılık|vurgun', daily: S.settings.dailySum !== false, dailyAt: S.settings.dailyAt || '19:30' };
+    await window.pusula.bgConfig(cfg);
+  } catch (e) { console.log('bgSync hatası ' + e.message); }
+}
 var liveV = null, liveT = null;
 async function liveValue() {
   if (!DESK) return null; const P = portfolio(), open = P.pos.filter(p => p.qty > 0 && p.value > 0);
@@ -1257,7 +1300,7 @@ async function liveValue() {
 }
 async function rLive() {
   const box = $('#liveBox'); if (!box || !DESK) return;
-  if (!liveV || Date.now() - liveV.at > 5 * 60e3) { box.innerHTML = liveV ? box.innerHTML : '<p class="sm mut" style="margin:0">Anlık fiyatlar alınıyor…</p>'; const v = await liveValue().catch(() => null); if (v) liveV = v; }
+  if (!liveV || Date.now() - liveV.at > 5 * 60e3) { box.innerHTML = liveV ? box.innerHTML : '<p class="sm mut" style="margin:0">Anlık fiyatlar alınıyor…</p>'; const v = await liveValue().catch(() => null); if (v) { liveV = v; try { alarmFg(v.rows); } catch (e) { } } }
   if (!liveV) { box.innerHTML = '<p class="sm mut" style="margin:0">Anlık fiyat alınamadı.</p>'; return; }
   const V = liveV, byT = {}; V.rows.forEach(x => { const o = byT[x.type] = byT[x.type] || { b: 0, n: 0 }; o.b += x.base; o.n += x.now; });
   const mv = V.rows.filter(x => x.r != null && Math.abs(x.now - x.base) > 1).sort((p, q) => Math.abs(q.now - q.base) - Math.abs(p.now - p.base)).slice(0, 6);
@@ -3041,7 +3084,12 @@ $('#wipe').addEventListener('click', async e => {
 /* ---------------- Masaüstü ---------------- */
 if (DESK) {
   const btn = $('#refBtn'), msg = $('#refMsg'); btn.hidden = false; $('#deskCard').hidden = false;
-  if (ANDROID && !$('#liteMob')) { const l = document.createElement('label'); l.className = 'row'; l.style.cssText = 'font-weight:600;gap:10px;margin-top:10px'; l.innerHTML = '<input type="checkbox" id="liteMob" style="width:20px;min-height:20px"> Mobil veride ağır verileri (mali tablolar, fon raporları, fırsat radarı) Wi-Fi\'a ertele'; $('#deskCard h3').after(l); const cb = $('#liteMob'); cb.checked = S.settings.liteMobile !== false; cb.addEventListener('change', () => { S.settings.liteMobile = cb.checked; putSettings(); toast(cb.checked ? 'Mobil veride yalnız fiyat, haber ve makro güncellenecek.' : 'Mobil veride de tam güncelleme yapılacak.'); }); }
+  if (ANDROID && !$('#liteMob')) { const l = document.createElement('label'); l.className = 'row'; l.style.cssText = 'font-weight:600;gap:10px;margin-top:10px'; l.innerHTML = '<input type="checkbox" id="liteMob" style="width:20px;min-height:20px"> Mobil veride ağır verileri (mali tablolar, fon raporları, fırsat radarı) Wi-Fi\'a ertele'; $('#deskCard h3').after(l); const l2 = document.createElement('div'); l2.innerHTML = '<label class="row" style="font-weight:600;gap:10px;margin-top:8px"><input type="checkbox" id="dailyOn" style="width:20px;min-height:20px"> Akşam 19:30 günlük özet bildirimi</label><label class="row" style="font-weight:600;gap:10px;margin-top:8px"><input type="checkbox" id="kapOn" style="width:20px;min-height:20px"> Portföy ve takip listemdeki hisselerin önemli KAP bildirimleri</label><div class="row" style="gap:8px;margin-top:8px"><button type="button" class="ghost sm" id="bgTry">Bildirimleri dene</button><span class="xs mut">Bildirimler uygulama kapalıyken de yaklaşık 15 dakikada bir kontrol edilir. Fiyat alarmlarını varlıkların analiz sayfasından kurarsın.</span></div>'; l.after(l2);
+    const d1 = $('#dailyOn'), k1 = $('#kapOn'); d1.checked = S.settings.dailySum !== false; k1.checked = S.settings.newsNotif !== 0;
+    d1.addEventListener('change', async () => { S.settings.dailySum = d1.checked; await putSettings(); if (d1.checked) window.pusula.bgPerm(); bgSync(true); });
+    k1.addEventListener('change', async () => { S.settings.newsNotif = k1.checked ? 1 : 0; await putSettings(); if (k1.checked) window.pusula.bgPerm(); bgSync(true); });
+    $('#bgTry').addEventListener('click', async () => { await window.pusula.bgPerm(); await bgSync(true); const r = await window.pusula.bgTest(); toast(r === true ? 'Deneme gönderildi: birkaç saniye içinde bildirim gelmeli.' : 'Arka plan görevi çalışmadı: ' + r); });
+    const cb = $('#liteMob'); cb.checked = S.settings.liteMobile !== false; cb.addEventListener('change', () => { S.settings.liteMobile = cb.checked; putSettings(); toast(cb.checked ? 'Mobil veride yalnız fiyat, haber ve makro güncellenecek.' : 'Mobil veride de tam güncelleme yapılacak.'); }); }
   if (ANDROID) { const c = $('#deskCard'); c.querySelector('h3').textContent = 'Telefon uygulaması'; const p = c.querySelector('h3 + p'); if (p) p.textContent = 'Portföy verilerin yalnızca bu telefonda saklanır ve her gün telefonda yedeklenir. Fiyatlar, fon içerikleri, haberler ve mali tablolar doğrudan kaynaklardan çekilir. Bilgisayardaki yedeğini aşağıdan içe aktarabilirsin.'; }
   const fmtT = iso => { const d = new Date(iso); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   window.deskStatus = () => { const lr = S.settings.lastRefresh; if (!lr) return [`${HERE} · henüz güncellenmedi`, 'warn']; const n = (lr.errors || []).length; return [`${HERE} · güncelleme ${fmtT(lr.at)}${lr.lite ? ' · mobil veri: ağır veriler Wi-Fi\'da' : ''}${n ? ` · ${n} uyarı` : ''}`, n ? 'warn' : 'ok']; };

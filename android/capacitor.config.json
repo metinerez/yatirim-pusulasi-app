@@ -12,6 +12,14 @@
     },
     "CapacitorCookies": {
       "enabled": true
+    },
+    "BackgroundRunner": {
+      "label": "com.metinerez.yatirimpusulasi.arkaplan",
+      "src": "runners/arkaplan.js",
+      "event": "check",
+      "repeat": true,
+      "interval": 15,
+      "autoStart": true
     }
   },
   "loggingBehavior": "production"

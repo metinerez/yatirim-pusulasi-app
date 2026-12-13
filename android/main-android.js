@@ -9,6 +9,8 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { App } from '@capacitor/app';
 import { Network } from '@capacitor/network';
 import { FileOpener } from '@capawesome-team/capacitor-file-opener';
+import { BackgroundRunner } from '@capacitor/background-runner';
+const BG = 'com.metinerez.yatirimpusulasi.arkaplan';
 // pdf.js: KAP portföy raporları için; uygulamanın içinden yüklenir
 globalThis.__pdfjs = async () => { const m = await import('/pdfjs/pdf.min.mjs'); m.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs'; return m; };
 const sources = require('../sources');
@@ -166,6 +168,10 @@ window.pusula = {
   attachment: async o => { if (o && o.url) window.open(o.url, '_blank'); return null; },
   updateStatus: async () => updateInfo, updateCheck: () => updateCheck(true), updateInstall, onUpdate: cb => cbUpdate.push(cb),
   notify: async (title, body) => { try { const p = await LocalNotifications.checkPermissions(); if (p.display !== 'granted') await LocalNotifications.requestPermissions(); await LocalNotifications.schedule({ notifications: [{ id: Math.floor(Math.random() * 2e9), title: String(title).slice(0, 80), body: String(body).slice(0, 400) }] }); } catch (e) { } return true; },
+  // Arka plan bildirimleri: ekran portföy özetini ve alarmları arka plan görevine iletir
+  bgConfig: async cfg => { try { await BackgroundRunner.dispatchEvent({ label: BG, event: 'config', details: cfg }); return true; } catch (e) { console.log('ARKAPLAN config hatası ' + e); return false; } },
+  bgPerm: async () => { try { const p = await BackgroundRunner.checkPermissions(); if (p.notifications !== 'granted') await BackgroundRunner.requestPermissions({ apis: ['notifications'] }); } catch (e) { } try { const q = await LocalNotifications.checkPermissions(); if (q.display !== 'granted') await LocalNotifications.requestPermissions(); } catch (e) { } return true; },
+  bgTest: async () => { try { await BackgroundRunner.dispatchEvent({ label: BG, event: 'check', details: { test: true } }); return true; } catch (e) { return String(e.message || e); } },
   version: async () => VERSION,
   onData: cb => cbData.push(cb), onRefresh: cb => cbRefresh.push(cb)
 };
@@ -183,5 +189,6 @@ window.pusula = {
     const m = u.match(/\/\/git\/([a-z0-9-]+)/i); if (m) location.hash = m[1];
     const an = u.match(/\/\/analiz\/([A-Za-z0-9.-]+)/); if (an && window.pusulaGo) window.pusulaGo(an[1].toUpperCase());
     if (/\/\/guncelle/.test(u)) refresh('test');
+    if (/\/\/bgtest/.test(u)) { const r = await window.pusula.bgTest(); console.log('ARKAPLAN test tetiklendi ' + r); }
   });
 })();
