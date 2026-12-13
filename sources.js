@@ -588,6 +588,15 @@ async function yahooInsights(sym) {
     cur: (d.summaryDetail && d.summaryDetail.currency) || null
   };
 }
+// Gün içi 30 dakikalık çubuklardan her gün 15:00 UTC (TSİ 18:00) itibarıyla fiyat ve son fiyat (son 60 gün)
+async function intraday18(sym) {
+  const j = await getJSON(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=30m&range=60d`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+  const x = j && j.chart && j.chart.result && j.chart.result[0]; if (!x) throw new Error('gün içi veri yok');
+  const T = x.timestamp || [], C = (x.indicators && x.indicators.quote && x.indicators.quote[0] && x.indicators.quote[0].close) || [], d18 = {};
+  T.forEach((t, i) => { const c = C[i]; if (c == null) return; const dt = new Date(t * 1000), mins = dt.getUTCHours() * 60 + dt.getUTCMinutes(); if (mins + 30 <= 15 * 60) d18[dt.toISOString().slice(0, 10)] = c; });
+  const m = x.meta || {}, now = m.regularMarketPrice > 0 ? [new Date((m.regularMarketTime || Date.now() / 1000) * 1000).toISOString(), m.regularMarketPrice] : null;
+  return { t18: Object.entries(d18).sort((a, b) => a[0].localeCompare(b[0])), now };
+}
 // Aracı kurum hedefleri — BIST: hedeffiyat.com.tr (robots.txt erişime açık; kurum, hedef, tavsiye, tarih), ABD: Yahoo not/hedef değişiklik geçmişi
 const HF_UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36' };
 let hfMap = null, hfAt = 0;
@@ -1135,4 +1144,4 @@ async function refreshAll(data, progress, only) {
   return { lite, patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap, subHold, etfHold, risk, mk, logos, health: healthSnap(), full: !want };
 }
 
-module.exports = { brokerTargets, etfHoldings, recNorm, healthReset, healthSnap, evds, evdsTest, evdsMacro, marketView, MK_KIND, coinBase, headlineTargets, refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };
+module.exports = { intraday18, brokerTargets, etfHoldings, recNorm, healthReset, healthSnap, evds, evdsTest, evdsMacro, marketView, MK_KIND, coinBase, headlineTargets, refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };

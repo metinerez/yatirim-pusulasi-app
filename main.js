@@ -225,6 +225,7 @@ ipcMain.handle('quick-chart', (e, sym) => api.quickChart(sym));
 ipcMain.handle('press-news', (e, sym, name) => api.pressNews(sym, name));
 ipcMain.handle('hist-closes', (e, syms) => api.histCloses(syms));
 ipcMain.handle('live-moves', (e, syms) => api.liveMoves(syms));
+ipcMain.handle('intraday', (e, syms) => api.intraday(syms));
 // Genel güvenlik: hiçbir pencere uzak sayfaya gitmesin, yeni pencere açmasın, izin (kamera, konum…) istemesin
 app.on('web-contents-created', (e, wc) => {
   wc.on('will-attach-webview', ev => ev.preventDefault());
@@ -413,7 +414,7 @@ async function selftest() {
       const h=evdsPanel(E); document.querySelector('#evBox2').innerHTML=h; return document.querySelector('#evBox2').innerText.slice(0,900); } catch(e) { return 'HATA '+e.message; } })()`);
     await win.webContents.executeJavaScript("document.querySelector('#evBox2')?.scrollIntoView()"); await wait(500); await shot('58-evds-ornek');
     result.makro = await win.webContents.executeJavaScript("document.querySelector('#mkPanel')?.innerText.slice(0,2000)||null");
-    for (const f of ['KUT', 'YAY', 'AFT']) { await win.webContents.executeJavaScript(`scrollTo(0,0); window.pusulaGo('${f}')`); for (let k = 0; k < 15; k++) { await wait(2000); const t = await win.webContents.executeJavaScript("document.querySelector('#fLive')?.innerText||''"); if (!/alınıyor|hesaplanıyor|^$/.test(t)) break; } result['fonTahmin' + f] = await win.webContents.executeJavaScript("document.querySelector('#fLive')?.innerText.slice(0,900)||null"); }
+    for (const f of ['KUT', 'YAY', 'AFT', 'YJK']) { await win.webContents.executeJavaScript(`scrollTo(0,0); window.pusulaGo('${f}')`); for (let k = 0; k < 15; k++) { await wait(2000); const t = await win.webContents.executeJavaScript("document.querySelector('#fLive')?.innerText||''"); if (!/alınıyor|hesaplanıyor|^$/.test(t)) break; } result['fonTahmin' + f] = await win.webContents.executeJavaScript("document.querySelector('#fLive')?.innerText.slice(0,900)||null"); }
     await win.webContents.executeJavaScript("document.querySelector('#fLive')?.scrollIntoView()"); await wait(400); await shot('59-fon-tahmin');
     await win.webContents.executeJavaScript("scrollTo(0,0); location.hash='ana'"); for (let k = 0; k < 15; k++) { await wait(2000); const t = await win.webContents.executeJavaScript("document.querySelector('#liveBox')?.innerText||''"); if (/Anlık tahmini/.test(t)) break; }
     await shot('60-ana-canli'); result.anaCanli = await win.webContents.executeJavaScript("document.querySelector('#liveBox')?.innerText||null");
