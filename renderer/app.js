@@ -557,7 +557,7 @@ document.addEventListener('submit', async e => {
 async function checkAlarms() {
   for (const a of Object.values(S.assets)) {
     const v = lastOf(a).v; if (!v || !(a.alarms || []).some(x => x.on)) continue; let ch = false;
-    for (const x of a.alarms) if (x.on && ((x.dir === 'ust' && v >= x.px) || (x.dir === 'alt' && v <= x.px))) { x.on = false; x.fired = today(); ch = true; if (DESK) window.pusula.notify(`${a.sym} alarmı`, `${a.sym} ${fp(v)} — ${x.dir === 'ust' ? 'üstüne çıktı' : 'altına düştü'}: ${fp(x.px)}`); }
+    for (const x of a.alarms) if (x.on && ((x.dir === 'ust' && v >= x.px) || (x.dir === 'alt' && v <= x.px))) { x.on = false; x.fired = today(); ch = true; if (DESK) pushNotif(`${a.sym} alarmı`, `${a.sym} ${fp(v)} — ${x.dir === 'ust' ? 'üstüne çıktı' : 'altına düştü'}: ${fp(x.px)}`); }
     if (ch) await putAsset(a);
   }
 }
@@ -1260,7 +1260,7 @@ document.addEventListener('click', async e => {
 function alarmFg(rows) {
   const al = S.settings.alarms || {}; if (!Object.keys(al).length) return; let F = {}; try { F = JSON.parse(localStorage.getItem('alarmGun') || '{}'); } catch (e) { } const td = today();
   for (const r of rows || []) { const A = al[r.sym], a = S.assets[r.sym]; if (!A || !a || r.r == null) continue; const v = lastOf(a).v * (1 + r.r);
-    for (const [k, ok, msg] of [['hi', A.hi > 0 && v >= A.hi, `${fp(A.hi)} üstüne çıktı`], ['lo', A.lo > 0 && v <= A.lo, `${fp(A.lo)} altına indi`]]) if (ok && F[r.sym + ':' + k] !== td) { F[r.sym + ':' + k] = td; window.pusula.notify(`Fiyat alarmı: ${r.sym}`, `${r.sym} ${msg}. Tahmini fiyat ${fp(v)}.`); }
+    for (const [k, ok, msg] of [['hi', A.hi > 0 && v >= A.hi, `${fp(A.hi)} üstüne çıktı`], ['lo', A.lo > 0 && v <= A.lo, `${fp(A.lo)} altına indi`]]) if (ok && F[r.sym + ':' + k] !== td) { F[r.sym + ':' + k] = td; pushNotif(`Fiyat alarmı: ${r.sym}`, `${r.sym} ${msg}. Tahmini fiyat ${fp(v)}.`); }
   }
   try { localStorage.setItem('alarmGun', JSON.stringify(F)); } catch (e) { }
 }
@@ -1278,6 +1278,30 @@ async function bgSync(force) {
     await window.pusula.bgConfig(cfg);
   } catch (e) { console.log('bgSync hatası ' + e.message); }
 }
+
+// Bildirim merkezi: sol üstteki zil; tüm bildirimler (alarm, önemli gelişme, sinyal, eşitleme, arka plan) yeniden eskiye
+var NB = null;
+function nbLoad() { if (NB) return NB; try { NB = JSON.parse(localStorage.getItem('bildirimMerkezi') || '[]'); } catch (e) { NB = []; } return NB; }
+function nbSave() { try { localStorage.setItem('bildirimMerkezi', JSON.stringify(NB.slice(0, 150))); } catch (e) { } nbBadge(); }
+function nbAdd(o) { nbLoad(); const id = o.id || (o.title + '|' + o.body).slice(0, 160); if (NB.some(x => x.id === id)) return false; NB.unshift({ id, at: o.at || Date.now(), title: o.title, body: o.body || '', sym: o.sym || null, read: false }); NB.sort((a, b) => b.at - a.at); nbSave(); return true; }
+function pushNotif(title, body, sym, silent) { const fresh = nbAdd({ title, body, sym }); if (fresh && !silent && DESK) window.pusula.notify(title, body); if ($('#bellPanel') && !$('#bellPanel').hidden) nbRender(); }
+function nbBadge() { const n = nbLoad().filter(x => !x.read).length, b = $('#bellN'); if (!b) return; b.hidden = !n; b.textContent = n > 99 ? '99+' : n; }
+function nbRender() {
+  const p = $('#bellPanel'); if (!p) return; const L = nbLoad().slice(0, 60);
+  p.innerHTML = (L.length ? L.map((x, i) => `<a class="bi${x.read ? '' : ' new'}" data-nbi="${i}"><b>${esc(x.title)}</b>${x.body ? `<span>${esc(String(x.body).slice(0, 220))}</span>` : ''}<i>${new Date(x.at).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}${x.sym ? ' · ' + esc(x.sym) : ''}</i></a>`).join('') : '<p class="sm mut" style="margin:10px 14px">Henüz bildirim yok. Fiyat alarmları, önemli gelişmeler, sinyal değişiklikleri ve eşitleme haberleri burada listelenir.</p>')
+    + (L.length ? '<div class="row" style="justify-content:space-between;padding:8px 14px 4px"><button type="button" class="ghost sm" data-nbclr>Tümünü temizle</button><button type="button" class="ghost sm" data-nbx>Kapat</button></div>' : '');
+}
+document.addEventListener('click', e => {
+  const bell = e.target.closest('#bell'), p = $('#bellPanel'); if (!p) return;
+  if (bell) { const open = p.hidden; p.hidden = !open; bell.setAttribute('aria-expanded', open); if (open) { nbRender(); setTimeout(() => { nbLoad().forEach(x => x.read = true); nbSave(); }, 1500); if (ANDROID && window.pusula.bgLog) bgPull().then(() => !p.hidden && nbRender()); } return; }
+  if (e.target.closest('[data-nbx]')) { p.hidden = true; return; }
+  if (e.target.closest('[data-nbclr]')) { NB = []; nbSave(); nbRender(); return; }
+  const it = e.target.closest('[data-nbi]'); if (it) { const x = nbLoad()[+it.dataset.nbi]; p.hidden = true; if (x && x.sym && S.assets[x.sym] && window.pusulaGo) window.pusulaGo(x.sym); return; }
+  if (!p.hidden && !e.target.closest('#bellPanel')) p.hidden = true;
+});
+// Telefonda arka plan görevinin gönderdiği bildirimleri listeye al
+async function bgPull() { try { const r = await window.pusula.bgLog(); for (const x of (r && r.log) || []) nbAdd({ id: 'bg' + x.id, at: x.at, title: x.title, body: x.body, sym: x.sym }); } catch (e) { } }
+setTimeout(() => { nbBadge(); if (ANDROID && window.pusula && window.pusula.bgLog) bgPull(); }, 1500);
 var liveV = null, liveT = null;
 async function liveValue() {
   if (!DESK) return null; const P = portfolio(), open = P.pos.filter(p => p.qty > 0 && p.value > 0);
@@ -1407,7 +1431,7 @@ function checkNews() {
   let seen; try { seen = JSON.parse(localStorage.getItem('gorulenGelisme') || 'null'); } catch (e) { seen = null; }
   const ids = L.map(x => x.id); if (!seen) { try { localStorage.setItem('gorulenGelisme', JSON.stringify(ids)); } catch (e) { } return; }
   const set = new Set(seen), fresh = L.filter(x => !set.has(x.id) && (x.dir !== 0 || x.w > .02 || x.sym === 'TCMB'));
-  fresh.slice(0, 3).forEach(x => window.pusula.notify(`${x.sym} · ${x.cat}${x.dir < 0 ? ' (olumsuz)' : x.dir > 0 ? ' (olumlu)' : ''}`, `${String(x.t).slice(0, 120)}${x.w > 0 && x.w < 1 ? ` — portföyünün %${fmt(x.w * 100, 1)}'i` : ''}`));
+  fresh.slice(3).forEach(x => nbAdd({ title: `${x.sym} · ${x.cat}`, body: String(x.t).slice(0, 200), sym: x.sym })); fresh.slice(0, 3).forEach(x => pushNotif(`${x.sym} · ${x.cat}${x.dir < 0 ? ' (olumsuz)' : x.dir > 0 ? ' (olumlu)' : ''}`, `${String(x.t).slice(0, 120)}${x.w > 0 && x.w < 1 ? ` — portföyünün %${fmt(x.w * 100, 1)}'i` : ''}`));
   try { localStorage.setItem('gorulenGelisme', JSON.stringify([...new Set([...ids, ...seen])].slice(0, 500))); } catch (e) { }
 }
 
@@ -3064,7 +3088,7 @@ document.addEventListener('click', async e => {
   if (t.closest('#syNow')) { const b = t.closest('#syNow'); b.disabled = true; b.textContent = 'Eşitleniyor…'; const r = await window.pusula.syncNow(); toast(r && r.err ? 'Eşitlenemedi: ' + r.err : r && (r.down || r.up) ? `Eşitlendi: ${r.down ? 'bu cihaz güncellendi' : ''}${r.down && r.up ? ', ' : ''}${r.up ? 'değişiklikler gönderildi' : ''}${r.conflicts ? ` · ${r.conflicts} kayıtta son değişiklik seçildi` : ''}.` : 'Her şey güncel.'); rSync(); return; }
   if (t.closest('#syOff')) { if (!confirm('Dropbox bağlantısı kesilsin mi? Verilerin bu cihazda kalır; Dropbox\'taki eşitleme dosyası silinmez.')) return; await window.pusula.syncDisconnect(); toast('Bağlantı kesildi.'); rSync(); }
 });
-if (window.pusula && window.pusula.onSync) window.pusula.onSync(r => { if (r && (r.down || r.added)) toast(`${ANDROID ? 'Bilgisayardan' : 'Telefondan'} gelen değişiklikler eşitlendi${r.added ? ` · ${r.added} yeni varlık` : ''}.`); if (view === 'veri') rSync(); });
+if (window.pusula && window.pusula.onSync) window.pusula.onSync(r => { if (r && (r.down || r.added)) nbAdd({ title: 'Eşitleme', body: `${ANDROID ? 'Bilgisayardan' : 'Telefondan'} gelen değişiklikler alındı${r.added ? ` · ${r.added} yeni varlık` : ''}.` }); if (r && (r.down || r.added)) toast(`${ANDROID ? 'Bilgisayardan' : 'Telefondan'} gelen değişiklikler eşitlendi${r.added ? ` · ${r.added} yeni varlık` : ''}.`); if (view === 'veri') rSync(); });
 function rVeri() {
   rSync();
   try { rHealth(); } catch (e) { console.error(e); } rEvds();
@@ -3131,7 +3155,7 @@ if (DESK) {
     try {
       const held = C.positions(TX()).filter(p => p.qty > 0).map(p => p.sym), cur = {};
       for (const s of held) { const a = S.assets[s], c = a && sig(a).comb; if (c) cur[s] = c.label; }
-      if (prev) for (const [s, l] of Object.entries(cur)) if (prev[s] && prev[s] !== l) window.pusula.notify(`${s}: ${l}`, `Sinyal ${prev[s]} → ${l} olarak değişti.`);
+      if (prev) for (const [s, l] of Object.entries(cur)) if (prev[s] && prev[s] !== l) pushNotif(`${s}: ${l}`, `Sinyal ${prev[s]} → ${l} olarak değişti.`);
       prev = cur;
       checkAlarms(); checkNews(); queueMobile(); clearTimeout(estT); estT = setTimeout(() => fundEstAll(), 15000);
     } catch (e) { console.error(e); }

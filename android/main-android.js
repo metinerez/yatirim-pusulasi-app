@@ -112,12 +112,12 @@ async function updDownload() {
   } catch (e) { updateInfo = { ...updateInfo, state: 'error', message: String(e.message || e).slice(0, 160) }; }
   dling = false; emitUpd();
 }
-async function updateCheck(manual) {
+async function updateCheck(manual, asIf) {
   try {
     updAt = Date.now();
     const r = await fetch(REL, { headers: { Accept: 'application/vnd.github+json' } }); const j = await r.json();
     const v = ((j.name || '').match(/(\d+\.\d+\.\d+)/) || [])[1], asset = (j.assets || []).find(a => /\.apk$/.test(a.name));
-    if (!(v && asset && vnum(v) > vnum(VERSION))) return { state: 'none', version: VERSION, current: VERSION };
+    if (!(v && asset && vnum(v) > vnum(asIf || VERSION))) return { state: 'none', version: VERSION, current: VERSION };
     if (updateInfo && updateInfo.version === v && /ready|downloading/.test(updateInfo.state)) return { ...updateInfo, current: VERSION };
     const net = await netType();
     updateInfo = { state: net === 'wifi' ? 'available' : 'ask', version: v, url: asset.browser_download_url, mb: Math.round(asset.size / 1e5) / 10, net };
@@ -179,6 +179,7 @@ window.pusula = {
   // Arka plan bildirimleri: ekran portföy özetini ve alarmları arka plan görevine iletir
   bgConfig: async cfg => { try { await BackgroundRunner.dispatchEvent({ label: BG, event: 'config', details: cfg }); return true; } catch (e) { console.log('ARKAPLAN config hatası ' + e); return false; } },
   bgPerm: async () => { try { const p = await BackgroundRunner.checkPermissions(); if (p.notifications !== 'granted') await BackgroundRunner.requestPermissions({ apis: ['notifications'] }); } catch (e) { } try { const q = await LocalNotifications.checkPermissions(); if (q.display !== 'granted') await LocalNotifications.requestPermissions(); } catch (e) { } return true; },
+  bgLog: async () => { try { return await BackgroundRunner.dispatchEvent({ label: BG, event: 'log', details: {} }); } catch (e) { return { log: [] }; } },
   bgTest: async () => { try { await BackgroundRunner.dispatchEvent({ label: BG, event: 'check', details: { test: true } }); return true; } catch (e) { return String(e.message || e); } },
   version: async () => VERSION,
   onData: cb => cbData.push(cb), onRefresh: cb => cbRefresh.push(cb)
@@ -201,6 +202,8 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
     const m = u.match(/\/\/git\/([a-z0-9-]+)/i); if (m) location.hash = m[1];
     const an = u.match(/\/\/analiz\/([A-Za-z0-9.-]+)/); if (an && window.pusulaGo) window.pusulaGo(an[1].toUpperCase());
     if (/\/\/guncelle/.test(u)) refresh('test');
+    // Test: uygulama kendini eski sürüm sanıp yayındaki APK'yı indirir ve kurulum ekranını açar
+    if (/\/\/guncellemetest/.test(u)) { await updateCheck(true, '0.0.1'); for (let k = 0; k < 60 && updateInfo && updateInfo.state !== 'ready'; k++) { if (updateInfo.state === 'ask' || updateInfo.state === 'available') updDownload(); await new Promise(r => setTimeout(r, 2000)); } console.log('GUNCELLEME_TEST ' + JSON.stringify(updateInfo)); if (updateInfo && updateInfo.state === 'ready') { const ok = await updateInstall(); console.log('GUNCELLEME_TEST kurulum açıldı ' + ok); } }
     if (/\/\/bgtest/.test(u)) { const r = await window.pusula.bgTest(); console.log('ARKAPLAN test tetiklendi ' + r); }
   });
 })();

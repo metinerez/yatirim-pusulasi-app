@@ -5,8 +5,8 @@
 const KV = { get: k => { try { const r = CapacitorKV.get(k); const v = r && (r.value !== undefined ? r.value : r); return v ? JSON.parse(v) : null; } catch (e) { return null; } }, set: (k, v) => { try { CapacitorKV.set(k, JSON.stringify(v)); } catch (e) { } } };
 const pad = n => String(n).padStart(2, '0');
 function local(cfg) { const d = new Date(Date.now() + ((cfg && cfg.tz) || 180) * 60000); return { day: `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`, hm: d.getUTCHours() * 60 + d.getUTCMinutes(), wd: d.getUTCDay(), d }; }
-let nid = Math.floor(Date.now() / 1000) % 100000;
-function notify(title, body, extra) { try { CapacitorNotifications.schedule([{ id: nid++, title: String(title).slice(0, 80), body: String(body).slice(0, 400), ...(extra || {}) }]); } catch (e) { console.log('bildirim hatası ' + e); } }
+let nid = Math.floor(Date.now() / 1000) % 100000, LOG = [];
+function notify(title, body, extra) { LOG.push({ id: Date.now() + '-' + nid, at: Date.now(), title: String(title).slice(0, 80), body: String(body).slice(0, 400), sym: extra && extra.sym || null }); extra = extra && extra.sym ? {} : extra; try { CapacitorNotifications.schedule([{ id: nid++, title: String(title).slice(0, 80), body: String(body).slice(0, 400), ...(extra || {}) }]); } catch (e) { console.log('bildirim hatası ' + e); } }
 const fmt = (v, d) => { const s = Math.abs(v).toFixed(d == null ? 2 : d).split('.'); s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.'); return (v < 0 ? '−' : '') + s.join(','); };
 const pct = r => (r >= 0 ? '+%' : '−%') + fmt(Math.abs(r) * 100, 1);
 async function yq(sym) {
@@ -26,7 +26,7 @@ async function alarms(cfg, Q, st) {
     if (a.hi > 0 && e.v >= a.hi) hit.push(['hi', `${fmt(a.hi)} üstüne çıktı`]);
     if (a.lo > 0 && e.v <= a.lo) hit.push(['lo', `${fmt(a.lo)} altına indi`]);
     if (a.pct > 0 && e.day != null && Math.abs(e.day) * 100 >= a.pct) hit.push(['pct' + (e.day > 0 ? '+' : '-'), `bugün ${pct(e.day)} hareket etti`]);
-    for (const [k, msg] of hit) { const key = it.sym + ':' + k; if (st.fired[key] === L.day) continue; st.fired[key] = L.day; notify(`Fiyat alarmı: ${it.name || it.sym}`, `${it.sym} ${msg}. Tahmini fiyat ${fmt(e.v)}${it.cur || ' TL'}${e.day != null ? ` (gün ${pct(e.day)})` : ''}.`); }
+    for (const [k, msg] of hit) { const key = it.sym + ':' + k; if (st.fired[key] === L.day) continue; st.fired[key] = L.day; notify(`Fiyat alarmı: ${it.name || it.sym}`, `${it.sym} ${msg}. Tahmini fiyat ${fmt(e.v)}${it.cur || ' TL'}${e.day != null ? ` (gün ${pct(e.day)})` : ''}.`, { sym: it.sym }); }
   }
 }
 async function kap(cfg, st) {
@@ -41,7 +41,7 @@ async function kap(cfg, st) {
     const codes = String(d.stockCode || '').split(/[,\s]+/).map(x => x.trim().toUpperCase()).filter(c => want.has(c)); if (!codes.length) continue;
     const text = d.summary ? `${d.title}: ${String(d.summary).slice(0, 160)}` : String(d.title || ''); seen.add(idx);
     const isR = risk.test(text), isI = imp.test(text); if (!isR && !isI) continue;
-    if (st.kapInit) { notify(`${isR ? '⚠ ' : ''}KAP · ${codes.join(', ')}`, text.slice(0, 300)); n++; }
+    if (st.kapInit) { notify(`${isR ? '⚠ ' : ''}KAP · ${codes.join(', ')}`, text.slice(0, 300), { sym: codes[0] }); n++; }
   }
   st.seen = [...seen].slice(-400); st.kapInit = true; return n;
 }
@@ -59,6 +59,8 @@ async function daily(cfg, Q, st, test) {
   notify('Günlük özet', `Portföy ≈ ₺${fmt(tot, 0)} · bugün ${chg >= 0 ? '+' : '−'}₺${fmt(Math.abs(chg), 0)} (${pct(r)})${best && best.r > 0 ? ` · en iyi ${best.s} ${pct(best.r)}` : ''}${worst && worst.r < 0 ? ` · en zayıf ${worst.s} ${pct(worst.r)}` : ''}. Fonlar son TEFAS fiyatıyla sayıldı.`);
 }
 
+// Uygulama açılınca arka plandaki bildirimleri bildirim merkezine almak için
+addEventListener('log', (resolve) => { const st = KV.get('st') || {}; resolve({ log: st.log || [] }); });
 addEventListener('config', (resolve, reject, args) => { try { if (args && args.items) KV.set('cfg', args); resolve(); } catch (e) { reject(String(e)); } });
 addEventListener('check', async (resolve, reject, args) => {
   try {
@@ -70,7 +72,7 @@ addEventListener('check', async (resolve, reject, args) => {
     await alarms(cfg, Q, st);
     const n = await kap(cfg, st);
     await daily(cfg, Q, st, test);
-    st.lastRun = Date.now(); st.lastQ = Object.keys(Q).length; KV.set('st', st);
+    st.log = [...LOG, ...(st.log || [])].slice(0, 60); LOG = []; st.lastRun = Date.now(); st.lastQ = Object.keys(Q).length; KV.set('st', st);
     console.log('ARKAPLAN tamam: ' + Object.keys(Q).length + ' fiyat, ' + n + ' KAP bildirimi');
     resolve();
   } catch (e) { console.log('ARKAPLAN hata ' + e); reject(String(e)); }

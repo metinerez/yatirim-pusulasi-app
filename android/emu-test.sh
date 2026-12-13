@@ -26,6 +26,14 @@ adb shell dumpsys notification --noredact | grep -E "android.title=|android.text
 adb shell cmd statusbar expand-notifications; sleep 3; adb exec-out screencap -p > emu/40-bildirimler.png; adb shell cmd statusbar collapse
 adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/veri" $P; sleep 6; adb exec-out screencap -p > emu/41-ayarlar.png
 adb logcat -d | grep -E "ARKAPLAN|BackgroundRunner|bgSync" | head -40 > emu/arkaplan.txt
+# Uygulama içi güncelleme: indir ve Android kurulum ekranını aç
+adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://guncellemetest" $P; sleep 60
+adb exec-out screencap -p > emu/50-guncelleme.png
+adb shell dumpsys activity activities | grep -E "ResumedActivity|topResumedActivity" | head -3 > emu/guncelleme.txt
+adb logcat -d | grep -E "GUNCELLEME_TEST|FileOpener|kurulum ekranı" | head -20 >> emu/guncelleme.txt
+# Bildirim merkezi
+adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/ana" $P; sleep 5
+adb shell input tap 60 260; sleep 3; adb exec-out screencap -p > emu/51-bildirim-merkezi.png
 adb logcat -d -s Capacitor/Console:* Capacitor:* chromium:* AndroidRuntime:E > emu/logcat.txt
 adb logcat -d | grep -iE "FATAL|crash|Uncaught|TypeError|ReferenceError" | head -80 > emu/hatalar.txt
 adb logcat -d | grep -o 'PUSULA_[A-Z_]* .*' > emu/ozet.txt; adb logcat -d | grep -iE 'Console.*(error|hata|uncaught|exception)' | head -40 > emu/js-hatalar.txt
