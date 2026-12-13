@@ -3252,7 +3252,11 @@ if (DESK && window.pusula.onUpdate) {
       else if (d.state === 'downloading') { $('#updMsg').innerHTML = `<b>Yeni sürüm indiriliyor: ${esc(d.version)}</b><br><span class="xs mut">%${d.percent || 0}</span>`; go.disabled = true; go.textContent = 'İndiriliyor…'; }
       else if (d.state === 'error') { $('#updMsg').innerHTML = `<b>Güncelleme indirilemedi</b><br><span class="xs mut">${esc(d.message || '')}</span>`; go.textContent = 'Tekrar dene'; }
       else return;
-      $('#upd').hidden = false; return;
+      $('#upd').hidden = false;
+      // Ayarlar'daki sürüm satırında da kalıcı düğme
+      const dv = $('#deskVer'); if (dv && !$('#updInl')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'updInl'; b.className = 'sm'; b.style.marginLeft = '8px'; b.addEventListener('click', () => { b.disabled = true; window.pusula.updateInstall(); }); dv.after(b); }
+      const bi = $('#updInl'); if (bi) { bi.disabled = d.state === 'downloading'; bi.textContent = d.state === 'ready' ? `${d.version} sürümünü kur` : d.state === 'downloading' ? `İndiriliyor %${d.percent || 0}` : d.state === 'ask' ? `${d.version} sürümünü indir ve kur` : 'Güncellemeyi tekrar dene'; }
+      return;
     }
     if (d.state !== 'ready') return; $('#updMsg').innerHTML = `<b>Yeni sürüm hazır: ${esc(d.version)}</b><br><span class="xs mut">İndirildi. Şimdi kurabilir ya da programı kapattığında otomatik kurulmasını bekleyebilirsin.</span>`; $('#upd').hidden = false;
   };
