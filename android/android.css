@@ -50,4 +50,4 @@ html.android #clsMini .card{padding:12px}
 html.android #clsMini .card h3,html.android #clsMini .card .big{font-size:18px}
 html.android .fig{min-height:260px}
 /* Güncelleme kutusu alt menünün üstünde, tam genişlikte */
-html.android #upd{left:10px;right:10px;bottom:calc(74px + env(safe-area-inset-bottom));max-width:none;z-index:40}
+html.android #upd{left:10px;right:10px;bottom:calc(92px + env(safe-area-inset-bottom));max-width:none;z-index:40}
