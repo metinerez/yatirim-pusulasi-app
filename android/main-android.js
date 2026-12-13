@@ -17,6 +17,12 @@ globalThis.__pdfjs = async () => { const m = await import('/pdfjs/pdf.min.mjs');
 const sources = require('../sources');
 const core = require('../core');
 const api = core.makeApi(sources);
+// PC ↔ telefon eşitlemesi (Dropbox); anahtar uygulamanın kendi deposunda
+const syncStore = { get: async n => { const v = (await Preferences.get({ key: 'es-' + n })).value; return v ? JSON.parse(v) : null; }, set: async (n, v) => Preferences.set({ key: 'es-' + n, value: JSON.stringify(v) }), del: async n => Preferences.remove({ key: 'es-' + n }) };
+const cbSync = [];
+const syncer = require('../sync').makeSync({ store: syncStore, dev: 'telefon', getData: () => data, openUrl: u => Browser.open({ url: u }),
+  applied: async (added, info) => { await write(); emitData(); cbSync.forEach(f => f(info)); if (added.length) setTimeout(() => refresh('eşitleme', added), 1500); } });
+let syncT = null; const syncSoon = ms => { clearTimeout(syncT); syncT = setTimeout(() => syncer.sync('değişiklik').then(r => cbSync.forEach(f => f(r))), ms); };
 const VERSION = __APP_VERSION__;
 const FILE = 'pusula-veri.json';
 
@@ -138,7 +144,8 @@ const notSup = async () => null;
 window.pusula = {
   platform: 'android',
   load: async () => { if (!data) await load(); return data; },
-  save: async d => { console.log('PUSULA_SAVE ' + cnt(d) + (d === data ? ' (aynı nesne)' : ' (yeni nesne)')); if (d && typeof d === 'object') { data = d; await write(); } return true; },
+  save: async d => { if (d && typeof d === 'object') { data = d; await write(); syncSoon(15000); } return true; },
+  syncStatus: () => syncer.status(), syncAuth: () => syncer.authUrl(), syncConnect: async c => { try { return await syncer.connect(c); } catch (e) { return { err: String(e.message || e) }; } }, syncNow: () => syncer.sync('elle'), syncDisconnect: () => syncer.disconnect(), onSync: cb => cbSync.push(cb),
   refresh: only => refresh(Array.isArray(only) && only.length ? (only[0] === '__RADAR' ? 'fırsat radarı' : 'yeni varlık') : 'elle', Array.isArray(only) && only.length ? only : undefined),
   detail: i => api.detail(i), histCloses: s => api.histCloses(s), intraday: s => api.intraday(s), liveMoves: s => api.liveMoves(s), pressNews: (s, n) => api.pressNews(s, n), quickChart: s => api.quickChart(s), marketView: (k, c) => api.marketView(k, c),
   bulkPrices: async syms => { let cache = {}; try { cache = JSON.parse((await Filesystem.readFile({ path: 'toplu-fiyat.json', directory: Directory.Cache, encoding: Encoding.UTF8 })).data); } catch (e) { } const out = await api.bulkPrices(syms, cache); if (out) try { await Filesystem.writeFile({ path: 'toplu-fiyat.json', directory: Directory.Cache, data: JSON.stringify(cache), encoding: Encoding.UTF8 }); } catch (e) { } return out; },
@@ -185,7 +192,8 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
   await load();
   setTimeout(() => { if (data && data.assets && Object.keys(data.assets).length && due()) refresh('açılış'); }, 4000);
   setTimeout(updateCheck, 15000);
-  App.addListener('resume', () => { if (Date.now() - updAt > 6 * 3600e3) updateCheck(); if (data && data.assets && Object.keys(data.assets).length && due()) refresh('uygulama açıldı'); });
+  setTimeout(() => syncer.sync('açılış').then(r => cbSync.forEach(f => f(r))), 6000); setInterval(() => { if (!document.hidden) syncer.sync('düzenli'); }, 10 * 60e3);
+  App.addListener('resume', () => { syncer.sync('uygulama açıldı').then(r => cbSync.forEach(f => f(r))); if (Date.now() - updAt > 6 * 3600e3) updateCheck(); if (data && data.assets && Object.keys(data.assets).length && due()) refresh('uygulama açıldı'); });
   // Test ve kısayol bağlantıları: yatirimpusulasi://ornek (yalnız boş uygulamada örnek veri), yatirimpusulasi://git/<sayfa>
   App.addListener('appUrlOpen', async ev => {
     const u = String(ev.url || '');

@@ -3045,7 +3045,28 @@ $('#qBtn').addEventListener('click', async () => {
   }
   $('#qMsg').textContent = `${n} fiyat güncellendi.` + (bad.length ? ` Okunamayan: ${bad.slice(0, 3).join(', ')}` : ''); if (n) $('#qTxt').value = ''; render();
 });
+// PC ↔ telefon eşitlemesi (Dropbox) kartı
+async function rSync() {
+  if (!DESK || !window.pusula.syncStatus) return; let box = $('#syncBox');
+  if (!box) { const dc = $('#deskCard'); if (!dc) return; box = document.createElement('div'); box.className = 'card'; box.id = 'syncBox'; box.style.marginBottom = '18px'; dc.before(box); }
+  const st = await window.pusula.syncStatus(), other = ANDROID ? 'bilgisayardaki' : 'telefondaki';
+  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">PC ↔ telefon eşitlemesi</h3>${st.connected ? '<span class="sm up"><b>Bağlı · Dropbox</b></span>' : '<span class="sm mut">Bağlı değil</span>'}</div>
+    <p class="sm mut" style="margin:6px 0 10px">İşlemlerin, takip listen, temettüler, alarmlar, notların ve ayarların Dropbox'taki uygulama klasörün (Uygulamalar › YatirimPusulasi-ME) üzerinden ${other} uygulamayla eşitlenir. Fiyat ve mali tablo gibi piyasa verilerini her cihaz kendisi çeker. Aynı kaydı iki cihazda değiştirirsen en son değiştirilen geçerli olur.</p>
+    ${st.connected ? `<div class="lv" style="margin-bottom:10px"><span>Son eşitleme</span><span>${st.last ? new Date(st.last).toLocaleString('tr-TR') : 'henüz yok'}</span>${st.err ? `<span>Son hata</span><span class="dn sm">${esc(st.err)}</span>` : ''}</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="sm" id="syNow">Şimdi eşitle</button><button type="button" class="ghost sm" id="syOff">Bağlantıyı kes</button></div>`
+    : `<ol class="sm" style="margin:0 0 10px;padding-left:20px"><li><b>Dropbox ile bağlan</b>a dokun; açılan sayfada Gmail hesabınla gir ve <b>İzin ver</b> de.</li><li>Dropbox'un gösterdiği kodu kopyala, aşağıya yapıştırıp <b>Bağla</b> de.</li></ol>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="sm" id="syAuth">Dropbox ile bağlan</button><input id="syCode" placeholder="Dropbox kodu" style="max-width:260px" autocomplete="off"><button type="button" class="ghost sm" id="syGo">Bağla</button></div>`}`;
+}
+document.addEventListener('click', async e => {
+  if (!DESK || !window.pusula.syncStatus) return; const t = e.target;
+  if (t.closest('#syAuth')) { await window.pusula.syncAuth(); toast('Dropbox sayfası açıldı. İzin verdikten sonra kodu buraya yapıştır.'); return; }
+  if (t.closest('#syGo')) { const c = ($('#syCode').value || '').trim(); if (c.length < 10) return toast('Dropbox kodunu yapıştır.'); const b = t.closest('#syGo'); b.disabled = true; b.textContent = 'Bağlanıyor…'; const r = await window.pusula.syncConnect(c); if (r && r.err) { toast('Bağlanamadı: ' + r.err); } else toast(r && (r.down || r.up) ? `Bağlandı ve eşitlendi${r.added ? ` · ${r.added} yeni varlık` : ''}.` : 'Bağlandı.'); rSync(); return; }
+  if (t.closest('#syNow')) { const b = t.closest('#syNow'); b.disabled = true; b.textContent = 'Eşitleniyor…'; const r = await window.pusula.syncNow(); toast(r && r.err ? 'Eşitlenemedi: ' + r.err : r && (r.down || r.up) ? `Eşitlendi: ${r.down ? 'bu cihaz güncellendi' : ''}${r.down && r.up ? ', ' : ''}${r.up ? 'değişiklikler gönderildi' : ''}${r.conflicts ? ` · ${r.conflicts} kayıtta son değişiklik seçildi` : ''}.` : 'Her şey güncel.'); rSync(); return; }
+  if (t.closest('#syOff')) { if (!confirm('Dropbox bağlantısı kesilsin mi? Verilerin bu cihazda kalır; Dropbox\'taki eşitleme dosyası silinmez.')) return; await window.pusula.syncDisconnect(); toast('Bağlantı kesildi.'); rSync(); }
+});
+if (window.pusula && window.pusula.onSync) window.pusula.onSync(r => { if (r && (r.down || r.added)) toast(`${ANDROID ? 'Bilgisayardan' : 'Telefondan'} gelen değişiklikler eşitlendi${r.added ? ` · ${r.added} yeni varlık` : ''}.`); if (view === 'veri') rSync(); });
 function rVeri() {
+  rSync();
   try { rHealth(); } catch (e) { console.error(e); } rEvds();
   if (DESK && window.pusula.mobileStatus) window.pusula.mobileStatus().then(st => { if (st && (st.at || st.err)) mobLast = st; rMob(); }).catch(() => { });
   if (DESK) try { rBk(); } catch (e) { }

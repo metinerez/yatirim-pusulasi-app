@@ -4,6 +4,16 @@ const path = require('path');
 const fs = require('fs');
 const sources = require('./sources');
 const core = require('./core'), api = core.makeApi(sources);
+// PC ↔ telefon eşitlemesi (Dropbox). Dropbox anahtarı işletim sisteminin şifreli deposunda (safeStorage) durur.
+const SYNC_DIR = () => path.join(app.getPath('userData'), 'esitleme');
+const syncStore = {
+  async get(n) { try { const { safeStorage } = require('electron'), b = fs.readFileSync(path.join(SYNC_DIR(), n + '.json')); return JSON.parse(n === 'dropbox' && b[0] !== 0x7b ? safeStorage.decryptString(b) : b.toString()); } catch (e) { return null; } },
+  async set(n, v) { fs.mkdirSync(SYNC_DIR(), { recursive: true }); const { safeStorage } = require('electron'), s = JSON.stringify(v); fs.writeFileSync(path.join(SYNC_DIR(), n + '.json'), n === 'dropbox' && safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(s) : s); },
+  async del(n) { try { fs.unlinkSync(path.join(SYNC_DIR(), n + '.json')); } catch (e) { } }
+};
+const syncer = require('./sync').makeSync({ store: syncStore, dev: 'pc', getData: () => data, openUrl: u => shell.openExternal(u),
+  applied: async (added, info) => { write(); send('data', data); send('sync', info); if (added.length) setTimeout(() => refresh('eşitleme', added), 1500); } });
+let syncT = null; const syncSoon = ms => { clearTimeout(syncT); syncT = setTimeout(() => syncer.sync('değişiklik').then(r => send('sync', r)), ms); };
 let autoUpdater = null; try { ({ autoUpdater } = require('electron-updater')); } catch (e) { }
 
 const SELFTEST = process.argv.includes('--selftest');
@@ -176,7 +186,12 @@ async function refresh(why, only) {
 
 /* ---------- IPC ---------- */
 ipcMain.handle('load', () => data);
-ipcMain.handle('save', (e, d) => { if (d && typeof d === 'object') { data = d; write(); } return true; });
+ipcMain.handle('save', (e, d) => { if (d && typeof d === 'object') { data = d; write(); syncSoon(20000); } return true; });
+ipcMain.handle('sync-status', () => syncer.status());
+ipcMain.handle('sync-auth', () => syncer.authUrl());
+ipcMain.handle('sync-connect', async (e, code) => { try { return await syncer.connect(code); } catch (err) { return { err: String(err.message || err) }; } });
+ipcMain.handle('sync-now', () => syncer.sync('elle'));
+ipcMain.handle('sync-disconnect', () => syncer.disconnect());
 ipcMain.handle('refresh', (e, only) => refresh(Array.isArray(only) && only.length ? (only[0] === '__RADAR' ? 'fırsat radarı' : 'yeni varlık') : 'elle', Array.isArray(only) ? only.map(String).slice(0, 50) : null));
 ipcMain.handle('open-folder', () => shell.openPath(app.getPath('userData')));
 ipcMain.handle('version', () => app.getVersion());
@@ -289,6 +304,7 @@ app.whenReady().then(async () => {
   setupUpdater();
   setTimeout(() => { if (due()) refresh('açılış'); }, 6000);
   setInterval(() => { if (due()) refresh('akşam'); }, 20 * 60e3);
+  setTimeout(() => syncer.sync('açılış').then(r => send('sync', r)), 8000); setInterval(() => syncer.sync('düzenli').then(r => send('sync', r)), 10 * 60e3);
 });
 app.on('window-all-closed', () => app.quit());
 

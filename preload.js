@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('pusula', {
   evdsMacro: force => ipcRenderer.invoke('evds-macro', force),
   backupVerify: () => ipcRenderer.invoke('backup-verify'),
   intraday: s => ipcRenderer.invoke('intraday', s),
+  syncStatus: () => ipcRenderer.invoke('sync-status'), syncAuth: () => ipcRenderer.invoke('sync-auth'), syncConnect: c => ipcRenderer.invoke('sync-connect', c), syncNow: () => ipcRenderer.invoke('sync-now'), syncDisconnect: () => ipcRenderer.invoke('sync-disconnect'), onSync: cb => ipcRenderer.on('sync', (e, v) => cb(v)),
   bkPassStatus: () => ipcRenderer.invoke('bk-pass-status'), bkPassSet: p => ipcRenderer.invoke('bk-pass-set', p), bkPassDel: () => ipcRenderer.invoke('bk-pass-del'), bkPlainClean: () => ipcRenderer.invoke('bk-plain-clean'),
   bkRestorePick: t => ipcRenderer.invoke('bk-restore-pick', t), bkRestoreUnlock: p => ipcRenderer.invoke('bk-restore-unlock', p), bkRestoreDo: () => ipcRenderer.invoke('bk-restore-do'),
   bulkPrices: syms => ipcRenderer.invoke('bulk-prices', syms),
