@@ -10,6 +10,7 @@ import { App } from '@capacitor/app';
 import { Network } from '@capacitor/network';
 import { FileOpener } from '@capawesome-team/capacitor-file-opener';
 import { BackgroundRunner } from '@capacitor/background-runner';
+import { Browser } from '@capacitor/browser';
 const BG = 'com.metinerez.yatirimpusulasi.arkaplan';
 // pdf.js: KAP portföy raporları için; uygulamanın içinden yüklenir
 globalThis.__pdfjs = async () => { const m = await import('/pdfjs/pdf.min.mjs'); m.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs'; return m; };
@@ -122,7 +123,7 @@ async function updateInstall() {
   if (!updateInfo) return false;
   if (updateInfo.state !== 'ready') { await updDownload(); if (!updateInfo || updateInfo.state !== 'ready') return false; }
   try { await FileOpener.openFile({ path: updateInfo.path, mimeType: 'application/vnd.android.package-archive' }); }
-  catch (e) { window.open(updateInfo.url, '_system'); }
+  catch (e) { console.log('kurulum ekranı açılamadı, tarayıcıya geçiliyor ' + e); try { await Browser.open({ url: updateInfo.url }); } catch (x) { window.open(updateInfo.url, '_blank'); } }
   return true;
 }
 // Mobil veride bekleyen güncelleme, Wi-Fi'a geçince kendiliğinden iner
@@ -165,7 +166,7 @@ window.pusula = {
   bkPassStatus: async () => ({ on: false, plain: 0, dir: false, android: true }), bkPassSet: notSup, bkPassDel: notSup, bkPlainClean: notSup,
   backupVerify: notSup, writeMobile: async () => true, mobileStatus: async () => ({ android: true }),
   pickBackupDir: notSup, backupNow: notSup, loginItem: notSup, openFolder: notSup,
-  attachment: async o => { if (o && o.url) window.open(o.url, '_blank'); return null; },
+  attachment: async o => { if (o && o.url) { try { await Browser.open({ url: o.url }); } catch (e) { window.open(o.url, '_blank'); } } return null; },
   updateStatus: async () => updateInfo, updateCheck: () => updateCheck(true), updateInstall, onUpdate: cb => cbUpdate.push(cb),
   notify: async (title, body) => { try { const p = await LocalNotifications.checkPermissions(); if (p.display !== 'granted') await LocalNotifications.requestPermissions(); await LocalNotifications.schedule({ notifications: [{ id: Math.floor(Math.random() * 2e9), title: String(title).slice(0, 80), body: String(body).slice(0, 400) }] }); } catch (e) { } return true; },
   // Arka plan bildirimleri: ekran portföy özetini ve alarmları arka plan görevine iletir
@@ -175,6 +176,9 @@ window.pusula = {
   version: async () => VERSION,
   onData: cb => cbData.push(cb), onRefresh: cb => cbRefresh.push(cb)
 };
+
+// Dış bağlantılar (KAP, haber, rapor) uygulama içi tarayıcı sekmesinde açılsın
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="http"]'); if (!a) return; e.preventDefault(); Browser.open({ url: a.href }).catch(() => window.open(a.href, '_blank')); }, true);
 
 // Açılış: veri yükle, gerekiyorsa güncelle; uygulama öne gelince yeniden kontrol et
 (async () => {
