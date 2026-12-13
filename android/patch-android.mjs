@@ -8,6 +8,9 @@ if (process.env.KS_FILE && !g.includes('signingConfigs {')) {
   g = g.replace(/android \{/, `android {\n    signingConfigs { release { storeFile file(System.getenv("KS_FILE")); storePassword System.getenv("KS_STOREPW"); keyAlias "pusula"; keyPassword System.getenv("KS_STOREPW"); storeType "pkcs12" } }`);
   g = g.replace(/buildTypes \{\s*release \{/, 'buildTypes {\n        release {\n            signingConfig signingConfigs.release');
 }
+// Arka plan görevi eklentisinin JS motoru (yerel .aar) için arama yolu
+if (!g.includes('background-runner/android/src/main/libs')) g = g.replace(/repositories \{/, `repositories {\n    flatDir { dirs '../../node_modules/@capacitor/background-runner/android/src/main/libs', 'libs' }`);
+if (!g.includes('background-runner/android/src/main/libs')) g += `\nrepositories { flatDir { dirs '../../node_modules/@capacitor/background-runner/android/src/main/libs', 'libs' } }\n`;
 fs.writeFileSync(G, g);
 const M = R('android/app/src/main/AndroidManifest.xml'); let m = fs.readFileSync(M, 'utf8');
 for (const p of ['android.permission.POST_NOTIFICATIONS', 'android.permission.RECEIVE_BOOT_COMPLETED', 'android.permission.SCHEDULE_EXACT_ALARM', 'android.permission.REQUEST_INSTALL_PACKAGES'])
