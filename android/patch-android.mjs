@@ -16,5 +16,10 @@ const M = R('android/app/src/main/AndroidManifest.xml'); let m = fs.readFileSync
 for (const p of ['android.permission.POST_NOTIFICATIONS', 'android.permission.RECEIVE_BOOT_COMPLETED', 'android.permission.SCHEDULE_EXACT_ALARM', 'android.permission.REQUEST_INSTALL_PACKAGES'])
   if (!m.includes(p)) m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', `<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="${p}" />`);
 if (!m.includes('yatirimpusulasi')) m = m.replace(/(<intent-filter>\s*<action android:name="android.intent.action.MAIN" \/>[\s\S]*?<\/intent-filter>)/, `$1\n            <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                <data android:scheme="yatirimpusulasi" />\n            </intent-filter>`);
+// Uygulama verisi (portföy, Dropbox anahtarı) Google yedeğine ya da adb yedeğine gitmesin
+m = m.replace(/android:allowBackup="true"/, 'android:allowBackup="false"');
+if (!m.includes('android:allowBackup')) m = m.replace('<application', '<application android:allowBackup="false"');
+if (!m.includes('android:fullBackupContent')) m = m.replace('<application', '<application android:fullBackupContent="false"');
+if (!m.includes('usesCleartextTraffic')) m = m.replace('<application', '<application android:usesCleartextTraffic="false"');
 fs.writeFileSync(M, m);
 console.log('Android projesi uyarlandı:', ver, code, process.env.KS_FILE ? 'imzalı' : 'imzasız');

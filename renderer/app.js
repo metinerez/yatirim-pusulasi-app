@@ -190,7 +190,7 @@ function route() {
   render();
 }
 let raf = 0;
-function renderNow() { try { if (DESK && window.deskStatus) setSt(...window.deskStatus()); renderLists(); ({ varliklar: rVarlik, ana: rAna, sinif: () => rSinif(curType), analiz: rAnaliz, mali: rMali, dolayli: rDolayli, radar: rRadar, fonsec: rFonsec, incele: rIncele, vergi: rVergi, rapor: rRapor, makro: rMakro, sintest: rSintest, plan: rPlan, veri: rVeri })[view](); } catch (e) { console.error(e); } }
+function renderNow() { try { if (DESK && window.deskStatus) setSt(...window.deskStatus()); renderLists(); try { rHlChip(); } catch (x) { } ({ varliklar: rVarlik, ana: rAna, sinif: () => rSinif(curType), analiz: rAnaliz, mali: rMali, dolayli: rDolayli, radar: rRadar, fonsec: rFonsec, incele: rIncele, vergi: rVergi, rapor: rRapor, makro: rMakro, sintest: rSintest, plan: rPlan, veri: rVeri })[view](); } catch (e) { console.error(e); } }
 function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
 function renderLists() {
   const syms = Object.keys(S.assets).sort();
@@ -1623,6 +1623,40 @@ function healthRows() {
   const H = S.health && S.health.src; if (!H) return [];
   return Object.entries(H).map(([k, v]) => { const age = hAge(v.lastOk), bad = v.run && v.run.fail && !v.run.ok; return { k, v, age, st: bad || age > 7 ? 'dn' : age > 2 || (v.run && v.run.fail) ? 'warn' : 'up' }; }).sort((a, b) => ({ dn: 0, warn: 1, up: 2 })[a.st] - ({ dn: 0, warn: 1, up: 2 })[b.st] || a.k.localeCompare(b.k));
 }
+// Üst çubuktaki kaynak göstergesi + sorun varsa her sayfanın üstünde şerit
+const HL_MINOR = /Logo|GitHub|Korku|OKX|CoinGecko|CFTC|Google Haberler/;
+function hlState() {
+  const all = healthRows(), imp = all.filter(r => !HL_MINOR.test(r.k)), H = S.health || {};
+  const dn = imp.filter(r => r.st === 'dn'), warn = imp.filter(r => r.st === 'warn'), lastFull = hAge(H.fullAt);
+  const st = !all.length ? 'mut' : dn.length ? 'dn' : (warn.length || lastFull > 3) ? 'warn' : 'up';
+  return { all, imp, dn, warn, st, lastFull, okN: imp.filter(r => r.st === 'up').length };
+}
+function rHlChip() {
+  const c = $('#hlChip'); if (!c) return; const h = hlState();
+  c.className = 'hlchip ' + h.st;
+  c.querySelector('.hlt').textContent = !h.all.length ? 'Kaynaklar' : h.dn.length ? `${h.dn.length} kaynak çalışmıyor` : h.warn.length ? `Kaynaklar · ${h.warn.length} uyarı` : `Kaynaklar ${h.okN}/${h.imp.length}`;
+  c.title = 'Veri kaynaklarının durumu: tıkla';
+  const b = $('#hlBan'); if (!b) return; const key = h.dn.map(r => r.k).join('|'); let hid = ''; try { hid = localStorage.getItem('hlGizle') || ''; } catch (e) { }
+  const showBan = h.dn.length && hid !== today() + ':' + key;
+  b.hidden = !showBan; b.className = '';
+  if (showBan) b.innerHTML = `<span><b>Veri kaynağı çalışmıyor:</b> ${h.dn.map(r => esc(r.k)).join(', ')}. Bu kaynağa dayanan fiyat, sinyal ve analizler eski kalabilir.</span><span class="row" style="gap:8px"><button type="button" class="ghost sm" data-hlopen>Ayrıntı</button><button type="button" class="ghost sm" data-hlhide>Bugün gizle</button></span>`;
+}
+function hlPanel() {
+  const p = $('#hlPanel'), h = hlState(), H = S.health || {}, when = iso => iso ? new Date(iso).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : 'hiç';
+  const ago = d => d === Infinity ? 'hiç' : d < 1 / 24 ? 'az önce' : d < 1 ? Math.round(d * 24) + ' sa önce' : Math.round(d) + ' gün önce';
+  const row = r => `<div class="hr"><span class="hdot ${r.st}" aria-hidden="true"></span><span><b>${esc(r.k)}</b>${r.st !== 'up' && (r.v.run?.err || r.v.lastErr) ? `<small>Son hata: ${esc(r.v.run?.err || r.v.lastErr)}</small>` : ''}</span><span class="ag">${ago(r.age)}</span></div>`;
+  const minor = h.all.filter(r => HL_MINOR.test(r.k));
+  p.innerHTML = `<div class="hh">${!h.all.length ? 'Kaynak durumu ilk tam güncellemeden sonra görünür.' : `<b>${h.okN}/${h.imp.length}</b> ana kaynak son 2 günde sorunsuz çalıştı.${h.dn.length ? ` <span class="dn"><b>${h.dn.length} kaynak çalışmıyor.</b></span>` : ''}${h.warn.length ? ` <span>${h.warn.length} kaynakta uyarı.</span>` : ''}`}<br><span class="mut">Son tam güncelleme: ${when(H.fullAt)}. Sağdaki süre, kaynaktan en son başarıyla veri alınan zaman.</span></div>
+    ${h.imp.map(row).join('')}${minor.length ? `<div class="hh mut" style="border-top:1px solid var(--line)">Yardımcı kaynaklar (logo, haber, duyarlılık)</div>${minor.map(row).join('')}` : ''}
+    <div class="hf"><span class="mut">Yeşil: son 2 günde çalıştı · Sarı: arada hata ya da 2–7 gün · Kırmızı: çalışmadı ya da 7 günü geçti</span><a href="#veri" data-hlx>Tüm ayrıntı</a></div>`;
+}
+document.addEventListener('click', e => {
+  const p = $('#hlPanel'); if (!p) return;
+  if (e.target.closest('#hlChip') || e.target.closest('[data-hlopen]')) { const open = p.hidden; if (open) hlPanel(); p.hidden = !open; $('#hlChip').setAttribute('aria-expanded', String(open)); const bp = $('#bellPanel'); if (bp) bp.hidden = true; if (open && e.target.closest('[data-hlopen]')) scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (e.target.closest('[data-hlhide]')) { try { localStorage.setItem('hlGizle', today() + ':' + hlState().dn.map(r => r.k).join('|')); } catch (x) { } rHlChip(); return; }
+  if (e.target.closest('[data-hlx]')) { p.hidden = true; return; }
+  if (!p.hidden && !e.target.closest('#hlPanel')) p.hidden = true;
+});
 function dataChecks() {
   const out = [], tx = Object.values(S.txns), P = portfolio(), td = today();
   const add = (lvl, txt, sym) => out.push({ lvl, txt, sym });
@@ -3275,7 +3309,7 @@ window.addEventListener('hashchange', () => { const d = $('#dahaSheet'); if (d) 
   db.collection('assets').onSnapshot(s => { const o = {}, ids = {}; s.docs.forEach(d => { const v = d.data(); if (!v || !v.sym) return; (ids[v.sym] = ids[v.sym] || []).push(d.id); if (o[v.sym] && d.id !== sid(v.sym)) return; o[v.sym] = JSON.parse(JSON.stringify(v)); }); S.assets = o; AIDS = ids; done('a', s); render(); if (window.checkSignals) setTimeout(window.checkSignals, 60); }, fail);
   db.collection('txns').onSnapshot(s => { const o = {}; s.docs.forEach(d => { const v = d.data(); if (v && v.id) o[v.id] = { ...v }; }); S.txns = o; done('t', s); render(); }, fail);
   db.collection('bench').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.bench = d ? d.data() : null; if (view === 'plan') render(); }, () => { });
-  db.collection('health').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.health = d ? d.data() : null; if (view === 'veri') rHealth(); }, () => { });
+  db.collection('health').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.health = d ? d.data() : null; if (view === 'veri') rHealth(); try { rHlChip(); } catch (x) { } }, () => { });
   db.collection('divs').onSnapshot(s => { const o = {}; s.docs.forEach(d => { const v = d.data(); if (v && v.id) o[v.id] = { ...v }; }); S.divs = o; render(); }, () => { });
   db.collection('logos').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.logos = d ? d.data() : {}; render(); }, () => { });
   db.collection('mk').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.mk = d ? d.data() : null; mkTmp = {}; if (view === 'analiz') render(); }, () => { });
@@ -3309,6 +3343,16 @@ window.addEventListener('hashchange', () => { const d = $('#dahaSheet'); if (d) 
 
 
 /* ---------- Bildirim detayı: sağdan açılan panel ---------- */
+// Dışarıdan gelen HTML'i (KAP metni) güvenli hale getir: yalnızca metin biçimi etiketleri, hiçbir öznitelik yok
+const SAFE_TAGS = new Set(['P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'UL', 'OL', 'LI', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH', 'DIV', 'SPAN']);
+function safeHtml(h) {
+  const doc = new DOMParser().parseFromString('<body>' + String(h || '') + '</body>', 'text/html'), out = document.createElement('div');
+  const walk = (src, dst) => { for (const n of src.childNodes) {
+    if (n.nodeType === 3) dst.appendChild(document.createTextNode(n.nodeValue));
+    else if (n.nodeType === 1) { if (SAFE_TAGS.has(n.tagName)) { const e = document.createElement(n.tagName); const cs = n.getAttribute('colspan'), rs = n.getAttribute('rowspan'); if (cs && /^\d{1,2}$/.test(cs)) e.setAttribute('colspan', cs); if (rs && /^\d{1,2}$/.test(rs)) e.setAttribute('rowspan', rs); walk(n, e); dst.appendChild(e); } else if (!/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|TEMPLATE|SVG|MATH|NOSCRIPT)$/.test(n.tagName)) walk(n, dst); }
+  } };
+  walk(doc.body, out); return out.innerHTML;
+}
 (function detay() {
   const box = $('#det'); if (!box) return;
   const close = () => { box.classList.remove('on'); box.setAttribute('aria-hidden', 'true'); };
@@ -3326,8 +3370,8 @@ window.addEventListener('hashchange', () => { const d = $('#dahaSheet'); if (d) 
       if (!n.t && d.summary) $('#detT').textContent = d.summary;
       const parts = [];
       if (d.summary) parts.push(`<p><b>${esc(d.summary)}</b></p>`);
-      for (const b of d.blocks || []) parts.push(`<div>${b}</div>`);
-      if (d.html) parts.push(`<div class="kapx">${d.html}</div>`);
+      for (const b of d.blocks || []) parts.push(`<div>${safeHtml(b)}</div>`);
+      if (d.html) parts.push(`<div class="kapx">${safeHtml(d.html)}</div>`);
       if (d.fields && d.fields.length) parts.push(`<table><tbody>${d.fields.map(([k, v]) => `<tr><th style="white-space:normal;width:45%">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`);
       if (d.files && d.files.length) parts.push(`<h3 style="margin-top:18px">Ekler</h3><div class="att">${d.files.map(f => `<button class="ghost sm" data-att="${esc(f.id)}" data-name="${esc(f.name)}">${esc(f.name)}</button>`).join(' ')}</div>`);
       if (!d.blocks?.length && !d.fields?.length && !d.html) parts.push(`<p class="mut">${d.files && d.files.length ? 'Bu bildirimin içeriği ek dosyada; yukarıdaki eke tıklayınca program içinde açılır.' : 'Bu bildirimin metni yok; tamamını aşağıdan PDF olarak açabilirsin.'}</p>`);

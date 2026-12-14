@@ -22,11 +22,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 20
+          node-version: 22
       - name: Bağımlılıklar
         run: |
           set -o pipefail
-          npm install --no-audit --no-fund 2>&1 | tee build.log
+          npm ci --no-audit --no-fund 2>&1 | tee build.log
       - name: Otomatik test (programı açar, veriyi günceller, ekran görüntüsü alır)
         run: |
           set -o pipefail
@@ -43,6 +43,18 @@ jobs:
           rm -rf selftest-data
           SELFTEST_OUT=selftest-paket timeout 600 "dist/win-unpacked/Yatirim Pusulasi.exe" --selftest 2>&1 | tail -20 | tee -a build.log || echo "paket testi çıkış kodu $?" | tee -a build.log
           mkdir -p selftest && cp selftest-paket/sonuc.json selftest/sonuc-paket.json 2>/dev/null || true
+      - name: Test kapısı (program açılmadıysa ya da ekranlar çizilmediyse sürüm yayımlanmaz)
+        run: |
+          set -o pipefail
+          node -e "
+          const fs=require('fs');
+          for (const f of ['selftest/sonuc.json','selftest/sonuc-paket.json']) { if (!fs.existsSync(f)) { console.error('eksik: '+f); process.exit(1); } }
+          const r=JSON.parse(fs.readFileSync('selftest/sonuc.json','utf8'));
+          const bad=(r.logs||[]).filter(l=>l.level>=3&&/Uncaught|is not defined|is not a function|Cannot read|SyntaxError|Content Security Policy|Refused to/.test(l.message||''));
+          if (!r.tema||!r.tema.side||!(r.tema.vl>0)) { console.error('arayüz çizilmedi', JSON.stringify(r.tema)); process.exit(1); }
+          if (bad.length) { console.error('JS hatası:', JSON.stringify(bad.slice(0,5))); process.exit(1); }
+          console.log('test kapısı geçti');
+          " 2>&1 | tee -a build.log
       - name: Sürüm etiketi
         id: v
         run: echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"

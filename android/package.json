@@ -7,20 +7,20 @@
     "build": "node build.mjs"
   },
   "dependencies": {
-    "@capacitor/android": "^7.0.0",
-    "@capacitor/app": "^7.0.0",
-    "@capacitor/cli": "^7.0.0",
-    "@capacitor/core": "^7.0.0",
-    "@capacitor/filesystem": "^7.0.0",
-    "@capacitor/local-notifications": "^7.0.0",
-    "@capacitor/preferences": "^7.0.0",
-    "buffer": "^6.0.3",
-    "esbuild": "^0.24.0",
+    "@capacitor/android": "7.6.11",
+    "@capacitor/app": "7.1.2",
+    "@capacitor/cli": "7.6.11",
+    "@capacitor/core": "7.6.11",
+    "@capacitor/filesystem": "7.1.9",
+    "@capacitor/local-notifications": "7.0.7",
+    "@capacitor/preferences": "7.0.4",
+    "buffer": "6.0.3",
+    "esbuild": "0.24.2",
     "pdfjs-dist": "4.10.38",
-    "xlsx": "0.18.5",
-    "@capacitor/network": "^7.0.0",
-    "@capawesome-team/capacitor-file-opener": "^7.0.0",
-    "@capacitor/background-runner": "^2.0.0",
-    "@capacitor/browser": "^7.0.0"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "@capacitor/network": "7.0.4",
+    "@capawesome-team/capacitor-file-opener": "7.0.1",
+    "@capacitor/background-runner": "2.3.1",
+    "@capacitor/browser": "7.0.5"
   }
 }

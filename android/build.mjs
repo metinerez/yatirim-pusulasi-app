@@ -9,9 +9,10 @@ fs.copyFileSync(R('node_modules/xlsx/dist/xlsx.full.min.js'), W + '/vendor/xlsx.
 for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) fs.copyFileSync(R('node_modules/pdfjs-dist/legacy/build/' + f), W + '/pdfjs/' + f);
 fs.copyFileSync(R('android.css'), W + '/android.css');
 fs.mkdirSync(W + '/runners'); fs.copyFileSync(R('runners/arkaplan.js'), W + '/runners/arkaplan.js');
-await build({ entryPoints: [R('main-android.js')], bundle: true, format: 'iife', platform: 'browser', target: 'chrome100', outfile: W + '/pusula-android.js', define: { __APP_VERSION__: JSON.stringify(ver), global: 'globalThis' }, external: ['/pdfjs/*', 'pdfjs-dist/*'], nodePaths: [R('node_modules')], logLevel: 'info' });
+await build({ entryPoints: [R('main-android.js')], bundle: true, format: 'iife', platform: 'browser', target: 'chrome100', outfile: W + '/pusula-android.js', define: { __APP_VERSION__: JSON.stringify(ver), __TEST_TOKEN__: JSON.stringify(/^[0-9a-f]{32}$/.test(process.env.TEST_TOKEN || '') ? process.env.TEST_TOKEN : ''), global: 'globalThis' }, external: ['/pdfjs/*', 'pdfjs-dist/*'], nodePaths: [R('node_modules')], logLevel: 'info' });
 let h = fs.readFileSync(W + '/index.html', 'utf8');
 h = h.replace('../node_modules/xlsx/dist/xlsx.full.min.js', 'vendor/xlsx.full.min.js')
+  .replace("script-src 'self';", "script-src 'self' 'unsafe-inline';")
   .replace("connect-src 'self'", "connect-src 'self' https: capacitor: http://localhost")
   .replace("img-src 'self' data: blob:", "img-src 'self' data: blob: https:")
   .replace('<script src="shim.js"></script>', '<script src="pusula-android.js"></script>\n<script src="shim.js"></script>')

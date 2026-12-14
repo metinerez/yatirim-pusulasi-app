@@ -196,16 +196,18 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
   setTimeout(updateCheck, 15000);
   setTimeout(() => syncer.sync('açılış').then(r => cbSync.forEach(f => f(r))), 6000); setInterval(() => { if (!document.hidden) syncer.sync('düzenli'); }, 10 * 60e3);
   App.addListener('resume', () => { syncer.sync('uygulama açıldı').then(r => cbSync.forEach(f => f(r))); if (Date.now() - updAt > 6 * 3600e3) updateCheck(); if (data && data.assets && Object.keys(data.assets).length && due()) refresh('uygulama açıldı'); });
+  // Test bağlantıları yalnızca derlemeye özel rastgele anahtarla çalışır (başka uygulama ya da web sayfası tetikleyemesin)
+  const TT = typeof __TEST_TOKEN__ !== 'undefined' ? __TEST_TOKEN__ : '', testOk = u => TT.length >= 16 && new RegExp('[?&]k=' + TT + '(&|$)').test(u);
   // Test ve kısayol bağlantıları: yatirimpusulasi://ornek (yalnız boş uygulamada örnek veri), yatirimpusulasi://git/<sayfa>
   App.addListener('appUrlOpen', async ev => {
     const u = String(ev.url || '');
-    if (/\/\/ornek/.test(u) && !(data && data.txns && Object.keys(data.txns).length)) { const r = await (window.CapacitorWebFetch || fetch)('/data/ornek-test.json'), demo = await r.json(); data = { ...(data || {}), assets: { ...((data && data.assets) || {}), ...demo.assets }, txns: demo.txns }; await write(); emitData(); setTimeout(() => refresh('örnek veri'), 1500); return; }
+    if (/\/\/ornek/.test(u) && testOk(u) && !(data && data.txns && Object.keys(data.txns).length)) { const r = await (window.CapacitorWebFetch || fetch)('/data/ornek-test.json'), demo = await r.json(); data = { ...(data || {}), assets: { ...((data && data.assets) || {}), ...demo.assets }, txns: demo.txns }; await write(); emitData(); setTimeout(() => refresh('örnek veri'), 1500); return; }
     const m = u.match(/\/\/git\/([a-z0-9-]+)/i); if (m) { location.hash = m[1]; setTimeout(() => scrollTo(0, 0), 300); }
     const an = u.match(/\/\/analiz\/([A-Za-z0-9.-]+)/); if (an && window.pusulaGo) window.pusulaGo(an[1].toUpperCase());
     if (/\/\/guncelle/.test(u)) refresh('test');
     // Test: uygulama kendini eski sürüm sanıp yayındaki APK'yı indirir ve kurulum ekranını açar
-    if (/\/\/guncellemetest/.test(u)) { await updateCheck(true, '0.0.1'); for (let k = 0; k < 60 && updateInfo && updateInfo.state !== 'ready'; k++) { if (updateInfo.state === 'ask' || updateInfo.state === 'available') updDownload(); await new Promise(r => setTimeout(r, 2000)); } console.log('GUNCELLEME_TEST ' + JSON.stringify(updateInfo)); if (updateInfo && updateInfo.state === 'ready') { const ok = await updateInstall(); console.log('GUNCELLEME_TEST kurulum açıldı ' + ok); } }
-    if (/\/\/dropboxtest/.test(u)) { try { await syncStore.set('dropbox-pkce', { v: 'testdogrulayici0123456789abcdefghijklmnopqrstuvwxyz', at: Date.now() }); const r = await syncer.connect('gecersizkod1234567890'); console.log('PUSULA_DBX ' + JSON.stringify(r)); } catch (e) { console.log('PUSULA_DBX hata ' + (e.message || e)); } }
-    if (/\/\/bgtest/.test(u)) { const r = await window.pusula.bgTest(); console.log('ARKAPLAN test tetiklendi ' + r); }
+    if (/\/\/guncellemetest/.test(u) && testOk(u)) { await updateCheck(true, '0.0.1'); for (let k = 0; k < 60 && updateInfo && updateInfo.state !== 'ready'; k++) { if (updateInfo.state === 'ask' || updateInfo.state === 'available') updDownload(); await new Promise(r => setTimeout(r, 2000)); } console.log('GUNCELLEME_TEST ' + JSON.stringify(updateInfo)); if (updateInfo && updateInfo.state === 'ready') { const ok = await updateInstall(); console.log('GUNCELLEME_TEST kurulum açıldı ' + ok); } }
+    if (/\/\/dropboxtest/.test(u) && testOk(u)) { try { await syncStore.set('dropbox-pkce', { v: 'testdogrulayici0123456789abcdefghijklmnopqrstuvwxyz', at: Date.now() }); const r = await syncer.connect('gecersizkod1234567890'); console.log('PUSULA_DBX ' + JSON.stringify(r)); } catch (e) { console.log('PUSULA_DBX hata ' + (e.message || e)); } }
+    if (/\/\/bgtest/.test(u) && testOk(u)) { const r = await window.pusula.bgTest(); console.log('ARKAPLAN test tetiklendi ' + r); }
   });
 })();

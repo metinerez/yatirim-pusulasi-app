@@ -241,10 +241,13 @@ ipcMain.handle('press-news', (e, sym, name) => api.pressNews(sym, name));
 ipcMain.handle('hist-closes', (e, syms) => api.histCloses(syms));
 ipcMain.handle('live-moves', (e, syms) => api.liveMoves(syms));
 ipcMain.handle('intraday', (e, syms) => api.intraday(syms));
+// Yalnızca programın kendi dosyalarına (ve indirilen ek klasörüne) gidilebilir
+const appFileUrl = url => { try { const u = new URL(url); if (u.protocol !== 'file:') return false; const f = path.resolve(require('url').fileURLToPath(u)).toLowerCase(); return [__dirname, path.join(app.getPath('userData'), 'ekler')].some(d => f.startsWith(path.resolve(d).toLowerCase() + path.sep)); } catch (e) { return false; } };
 // Genel güvenlik: hiçbir pencere uzak sayfaya gitmesin, yeni pencere açmasın, izin (kamera, konum…) istemesin
 app.on('web-contents-created', (e, wc) => {
   wc.on('will-attach-webview', ev => ev.preventDefault());
-  wc.on('will-navigate', (ev, url) => { if (!url.startsWith('file://')) { ev.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });
+  wc.on('will-navigate', (ev, url) => { if (!appFileUrl(url)) { ev.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });
+  wc.on('will-redirect', (ev, url) => { if (!appFileUrl(url) && !/^https:\/\//.test(url)) ev.preventDefault(); });
   wc.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
 });
 app.whenReady().then(() => { try { require('electron').session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'notifications')); } catch (e) { } });
@@ -289,7 +292,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file://')) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });
+  win.webContents.on('will-navigate', (e, url) => { if (!appFileUrl(url)) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => { if (HIDDEN) { win.showInactive(); win.minimize(); } else win.show(); });
   win.on('closed', () => { win = null; });
@@ -312,7 +315,7 @@ app.on('window-all-closed', () => app.quit());
 async function selftest() {
   const out = path.join(process.cwd(), process.env.SELFTEST_OUT || 'selftest'); fs.mkdirSync(out, { recursive: true });
   const logs = [];
-  win.webContents.on('console-message', (e, level, message, line, src) => logs.push({ level, message, line, src: String(src || '').split('/').pop() }));
+  win.webContents.on('console-message', (e, level, message, line, src) => { const L = { info: 1, warning: 2, error: 3, debug: 0, verbose: 0 }; const lv = typeof e.level === 'string' ? (L[e.level] ?? 1) : (e.level ?? level); logs.push({ level: lv, message: e.message ?? message, line: e.lineNumber ?? line, src: String(e.sourceId ?? src ?? '').split('/').pop() }); });
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const shot = async name => { try { const img = await win.webContents.capturePage(); fs.writeFileSync(path.join(out, name + '.png'), img.toPNG()); } catch (e) { logs.push({ level: 9, message: 'shot ' + e }); } };
   const result = { started: new Date().toISOString() };

@@ -28,7 +28,8 @@ jobs:
       - name: Bağımlılıklar ve web paketi
         working-directory: android
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          export TEST_TOKEN=$(openssl rand -hex 16); echo "::add-mask::$TEST_TOKEN"; echo "TEST_TOKEN=$TEST_TOKEN" >> "$GITHUB_ENV"
           node build.mjs
       - name: İmza anahtarı (parola gizli değişkende; anahtar depoda yalnız şifreli durur)
         run: |

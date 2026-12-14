@@ -7,7 +7,7 @@ adb shell pm grant $P android.permission.POST_NOTIFICATIONS || true
 adb logcat -c
 adb shell am start -n $P/.MainActivity; sleep 25
 adb exec-out screencap -p > emu/01-bos.png
-adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://ornek" $P; sleep 25
+adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://ornek?k=$TEST_TOKEN" $P; sleep 25
 adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://guncelle" $P
 for i in $(seq 1 30); do sleep 20; adb exec-out screencap -p > emu/02-guncelleniyor.png; done
 adb exec-out screencap -p > emu/03-ana.png
@@ -21,15 +21,15 @@ for s in THYAO KUT BTC; do adb shell am start -a android.intent.action.VIEW -d "
   for k in 1 2 3; do adb shell input swipe 540 1700 540 500 400; sleep 2; adb exec-out screencap -p > emu/30-$s-$k.png; done; done
 # Arka plan bildirimleri: özet gönderilsin, görevi elle tetikle, bildirimleri topla
 adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/ana" $P; sleep 15
-adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://bgtest" $P; sleep 45
+adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://bgtest?k=$TEST_TOKEN" $P; sleep 45
 adb shell dumpsys notification --noredact | grep -E "android.title=|android.text=" | head -40 > emu/bildirimler.txt
 adb shell cmd statusbar expand-notifications; sleep 3; adb exec-out screencap -p > emu/40-bildirimler.png; adb shell cmd statusbar collapse
 adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/veri" $P; sleep 6; adb exec-out screencap -p > emu/41-ayarlar.png
 adb logcat -d | grep -E "ARKAPLAN|BackgroundRunner|bgSync" | head -40 > emu/arkaplan.txt
-adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://dropboxtest" $P; sleep 15
+adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://dropboxtest?k=$TEST_TOKEN" $P; sleep 15
 adb logcat -d | grep -E "PUSULA_DBX" | head -5 > emu/dropbox.txt
 # Uygulama içi güncelleme: indir ve Android kurulum ekranını aç
-adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://guncellemetest" $P; sleep 60
+adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://guncellemetest?k=$TEST_TOKEN" $P; sleep 60
 adb exec-out screencap -p > emu/50-guncelleme.png
 adb shell dumpsys activity activities | grep -E "ResumedActivity|topResumedActivity" | head -3 > emu/guncelleme.txt
 adb logcat -d | grep -E "GUNCELLEME_TEST|FileOpener|kurulum ekranı" | head -20 >> emu/guncelleme.txt
