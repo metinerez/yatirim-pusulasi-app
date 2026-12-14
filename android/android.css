@@ -103,3 +103,4 @@ html.android label.chk-l:has(input[data-chl]:checked){background:var(--soft);bor
 html.android label.chk-l input[data-chl]{position:absolute;opacity:0;width:1px;height:1px}
 /* Ana sayfa: anlık değer kartı ana kart gibi */
 html.android #liveBox{margin-top:12px!important}
+html.android #refBtn.spin .rfi{animation:rfs 1s linear infinite}@keyframes rfs{to{transform:rotate(360deg)}}

@@ -38,20 +38,21 @@ async function load() {
   console.log('PUSULA_LOAD ' + cnt(data));
   return data;
 }
-let wT = null, wP = null;
+// Kayıt: 200 ms içinde gelen istekler birleşir, yazmalar sırayla yapılır; bekleyen her çağrı yazma bitince sonuçlanır
+let wT = null, wWait = [], wQ = Promise.resolve(), wN = 0;
+async function doWrite() {
+  const s = JSON.stringify(data), tmp = FILE + '.' + (++wN) + '.tmp';
+  await Filesystem.writeFile({ path: tmp, directory: Directory.Data, data: s, encoding: Encoding.UTF8 });
+  await Filesystem.rename({ from: tmp, to: FILE, directory: Directory.Data, toDirectory: Directory.Data });
+  // Günlük yerel yedek (son 14 gün)
+  const day = 'yedek/pusula-' + new Date().toISOString().slice(0, 10) + '.json';
+  try { await Filesystem.stat({ path: day, directory: Directory.Data }); } catch (e) { await Filesystem.writeFile({ path: day, directory: Directory.Data, data: s, encoding: Encoding.UTF8, recursive: true }); }
+}
 function write() {
-  clearTimeout(wT);
-  return new Promise(res => { wT = setTimeout(async () => {
-    try {
-      const s = JSON.stringify(data);
-      await Filesystem.writeFile({ path: FILE + '.tmp', directory: Directory.Data, data: s, encoding: Encoding.UTF8 });
-      await Filesystem.rename({ from: FILE + '.tmp', to: FILE, directory: Directory.Data, toDirectory: Directory.Data });
-      // Günlük yerel yedek (son 14 gün)
-      const day = 'yedek/pusula-' + new Date().toISOString().slice(0, 10) + '.json';
-      try { await Filesystem.stat({ path: day, directory: Directory.Data }); } catch (e) { await Filesystem.writeFile({ path: day, directory: Directory.Data, data: s, encoding: Encoding.UTF8, recursive: true }); }
-    } catch (e) { console.error('kayıt hatası', e); }
-    res();
-  }, 200); });
+  return new Promise(res => {
+    wWait.push(res); clearTimeout(wT);
+    wT = setTimeout(() => { const ws = wWait; wWait = []; wQ = wQ.then(doWrite).catch(e => console.error('kayıt hatası', e)).then(() => ws.forEach(f => f())); }, 200);
+  });
 }
 
 function lastRefresh() { return data && data.settings && data.settings.main && data.settings.main.lastRefresh; }
