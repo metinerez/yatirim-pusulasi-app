@@ -160,12 +160,12 @@ const badgeSvg = (t, sz = 22) => BADGE[t] ? `<svg class="nb" viewBox="0 0 24 24"
 // Varlık simgesi: gerçek logo varsa o, yoksa türün renkli rozeti
 const ico = (t, sym) => { const L = sym && S.logos && S.logos[sym] && S.logos[sym].u; if (L && /^data:image\//.test(L)) return `<img class="ti-img" src="${esc(L)}" alt="" loading="lazy">`; return BADGE[t] ? `<span class="ti" title="${CLS_AD[t] || ''}">${badgeSvg(t, 22)}</span>` : ''; };
 
-const VIEWS = ['varliklar', 'ana', 'fonlar', 'hisseler', 'emtia', 'coin', 'analiz', 'mali', 'dolayli', 'plan', 'radar', 'sintest', 'fonsec', 'incele', 'vergi', 'rapor', 'makro', 'veri'];
+const VIEWS = ['karne', 'varliklar', 'ana', 'fonlar', 'hisseler', 'emtia', 'coin', 'analiz', 'mali', 'dolayli', 'plan', 'radar', 'sintest', 'fonsec', 'incele', 'vergi', 'rapor', 'makro', 'veri'];
 const ALIAS = { pusula: 'ana', portfoy: 'fonlar' };
 let view = 'ana', hash = 'ana', curType = null, selA = null, selM = null, range = 260, totRange = 99999, newsF = 'tum';
 // Üst menü grupları ve her grubun alt sekmeleri
 let aType = null;   // Analiz sekmesinin hangi varlık sınıfında açıldığı
-const GRP = { varliklar: 'varliklar', ana: 'ana', fonlar: 'fonlar', dolayli: 'fonlar', fonsec: 'fonlar', hisseler: 'hisseler', mali: 'hisseler', radar: 'hisseler', sintest: 'hisseler', emtia: 'emtia', coin: 'coin', plan: 'plan', vergi: 'plan', rapor: 'plan', makro: 'plan', incele: 'incele', veri: 'veri' };
+const GRP = { varliklar: 'varliklar', ana: 'ana', fonlar: 'fonlar', dolayli: 'fonlar', fonsec: 'fonlar', hisseler: 'hisseler', mali: 'hisseler', radar: 'hisseler', sintest: 'hisseler', emtia: 'emtia', coin: 'coin', plan: 'plan', vergi: 'plan', rapor: 'plan', makro: 'plan', incele: 'incele', karne: 'karne', veri: 'veri' };
 const SUB = {
   fonlar: [['fonlar', 'Fonlarım'], ['analiz', 'Fon detayı', 'fon'], ['dolayli', 'Dolaylı portföy'], ['fonsec', 'Fon seçici']],
   hisseler: [['hisseler', 'Hisselerim'], ['analiz', 'Analiz', 'hisse'], ['mali', 'Mali tablolar'], ['radar', 'Fırsat radarı'], ['sintest', 'Sinyal testi']],
@@ -190,7 +190,7 @@ function route() {
   render();
 }
 let raf = 0;
-function renderNow() { try { if (DESK && window.deskStatus) setSt(...window.deskStatus()); renderLists(); try { rHlChip(); } catch (x) { } ({ varliklar: rVarlik, ana: rAna, sinif: () => rSinif(curType), analiz: rAnaliz, mali: rMali, dolayli: rDolayli, radar: rRadar, fonsec: rFonsec, incele: rIncele, vergi: rVergi, rapor: rRapor, makro: rMakro, sintest: rSintest, plan: rPlan, veri: rVeri })[view](); } catch (e) { console.error(e); } }
+function renderNow() { try { if (DESK && window.deskStatus) setSt(...window.deskStatus()); renderLists(); try { rHlChip(); } catch (x) { } ({ varliklar: rVarlik, ana: rAna, sinif: () => rSinif(curType), analiz: rAnaliz, mali: rMali, dolayli: rDolayli, radar: rRadar, fonsec: rFonsec, incele: rIncele, vergi: rVergi, rapor: rRapor, makro: rMakro, sintest: rSintest, plan: rPlan, veri: rVeri, karne: rKarne })[view](); } catch (e) { console.error(e); } }
 function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
 function renderLists() {
   const syms = Object.keys(S.assets).sort();
@@ -305,7 +305,21 @@ function rSinifNews(type) {
   $('#sNews').innerHTML = L.length ? `<div class="card" style="padding-block:6px">${L.map(n => `<div class="gi"><span class="d">${esc(dtr(n.d))}</span><div><span class="k">${esc((n.ilgili || []).filter(s => syms.has(s)).join(', '))} · ${esc(KAP_TIP[n.tip] || 'Bildirim')}</span>${nlink(n)}</div></div>`).join('')}</div>`
     : `<div class="empty">${type === 'hisse' ? 'Hisselerinin KAP bildirimleri (bilanço, anlaşma, temettü) burada listelenecek.' : type === 'fon' ? 'Fonlarının KAP bildirimleri (portföy dağılım raporu, izahname değişikliği, genel açıklamalar) bir sonraki güncellemede burada listelenecek.' : 'Bu sınıf için bildirim yok.'}</div>`;
 }
+// Ana sayfa · Analiz: portföydeki varlıkların sinyalleri, değişenler önde
+function rAnaSig() {
+  const box = $('#anSig'); if (!box) return; const P = portfolio(), L = [];
+  for (const p of P.pos.filter(p => p.qty > 0)) { const a = S.assets[p.sym]; if (!a || a.risky) continue; let x = null; try { x = sig(a); } catch (e) { } if (!x || !x.comb) continue; L.push({ a, p, x }); }
+  const chg = o => o.x.ch && (o.x.ch.chg || o.x.ch.pend) ? 1 : 0;
+  L.sort((u, v) => chg(v) - chg(u) || v.x.comb.score - u.x.comb.score);
+  const nAl = L.filter(o => o.x.comb.score >= 20).length, nSat = L.filter(o => o.x.comb.score <= -20).length;
+  const row = ({ a, p, x }) => { const c = x.ch; const note = c && c.chg ? `<small><b>Sinyal değişti:</b> ${esc(c.b.l)} → ${esc(c.a.l)}</small>` : c && c.pend ? `<small>Puan eşiğe yaklaştı (${c.b.s > 0 ? '+' : ''}${c.b.s} → ${c.a.s > 0 ? '+' : ''}${c.a.s})</small>` : `<small>${fm(p.value)} · %${fmt(p.value / (P.value || 1) * 100, 1)} pay</small>`;
+    return `<a class="sgr" href="#analiz" data-go="${esc(a.sym)}"><span class="vli">${ico(a.type, a.sym)}</span><span><b>${esc(a.sym)}</b>${note}</span><span class="sc ${cls(x.comb.score)}">${x.comb.score > 0 ? '+' : ''}${x.comb.score}</span>${tagH(x.comb.label)}</a>`; };
+  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><h3 style="margin:0">Portföyündeki sinyaller</h3><span class="xs mut">${nAl} AL · ${L.length - nAl - nSat} TUT · ${nSat} SAT</span></div>
+    ${L.length ? `<div style="margin-top:6px">${L.slice(0, 8).map(row).join('')}</div>${L.length > 8 ? `<p class="xs" style="margin:8px 0 0"><a href="#varliklar">Tümünü gör (${L.length})</a></p>` : ''}` : '<p class="sm mut">Sinyal için fiyat geçmişi olan bir pozisyon yok.</p>'}
+    <p class="xs mut" style="margin:10px 0 0">Bu sinyaller geçmişte ne kadar isabetliydi? <a href="#karne">Yöntem karnesine bak</a>.</p>`;
+}
 function rAna() {
+  try { rAnaSig(); } catch (e) { console.error(e); }
   setTimeout(() => { try { rDist(); } catch (e) { console.error(e); } try { rNewsBrief(); } catch (e) { console.error(e); } rLive(); bgSync(); }, 0);
   clearRO();
   const P = portfolio(), open = P.pos.filter(p => p.qty > 0);
@@ -1313,7 +1327,7 @@ function androidNav() {
   if (!ANDROID) return; const n = $('#nav'); if (!n || n.dataset.mob) return; n.dataset.mob = 1;
   const it = (h, t, l) => `<a href="#${h}" data-t="${t}"><svg class="ni" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAVI[t]}</svg>${l}</a>`;
   n.innerHTML = it('ana', 'ana', 'Ana sayfa') + it('varliklar', 'varliklar', 'Varlıklar') + it('emtia', 'piyasa', 'Piyasa') + it('plan', 'plan', 'Plan') + `<a href="#daha" data-t="daha" id="dahaBtn"><svg class="ni" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${NAVI.daha}</svg>Daha</a>`;
-  const sh = document.createElement('div'); sh.id = 'dahaSheet'; sh.hidden = true; sh.innerHTML = `<div class="dsh" role="dialog" aria-label="Diğer sayfalar"><b>Diğer sayfalar</b>${[['fonlar', 'Fonlarım'], ['hisseler', 'Hisselerim'], ['coin', 'Kripto'], ['dolayli', 'Dolaylı portföy'], ['radar', 'Fırsat radarı'], ['makro', 'Türkiye makro'], ['incele', 'İncele'], ['veri', 'Ayarlar ve yedek']].map(([h, l]) => `<a href="#${h}">${l}<span aria-hidden="true">›</span></a>`).join('')}</div>`;
+  const sh = document.createElement('div'); sh.id = 'dahaSheet'; sh.hidden = true; sh.innerHTML = `<div class="dsh" role="dialog" aria-label="Diğer sayfalar"><b>Diğer sayfalar</b>${[['fonlar', 'Fonlarım'], ['hisseler', 'Hisselerim'], ['coin', 'Kripto'], ['dolayli', 'Dolaylı portföy'], ['radar', 'Fırsat radarı'], ['makro', 'Türkiye makro'], ['karne', 'Yöntem karnesi'], ['incele', 'İncele'], ['veri', 'Ayarlar ve yedek']].map(([h, l]) => `<a href="#${h}">${l}<span aria-hidden="true">›</span></a>`).join('')}</div>`;
   document.body.appendChild(sh);
   document.addEventListener('click', e => {
     if (e.target.closest('#dahaBtn')) { e.preventDefault(); sh.hidden = !sh.hidden; return; }
@@ -3309,6 +3323,7 @@ window.addEventListener('hashchange', () => { const d = $('#dahaSheet'); if (d) 
   db.collection('assets').onSnapshot(s => { const o = {}, ids = {}; s.docs.forEach(d => { const v = d.data(); if (!v || !v.sym) return; (ids[v.sym] = ids[v.sym] || []).push(d.id); if (o[v.sym] && d.id !== sid(v.sym)) return; o[v.sym] = JSON.parse(JSON.stringify(v)); }); S.assets = o; AIDS = ids; done('a', s); render(); if (window.checkSignals) setTimeout(window.checkSignals, 60); }, fail);
   db.collection('txns').onSnapshot(s => { const o = {}; s.docs.forEach(d => { const v = d.data(); if (v && v.id) o[v.id] = { ...v }; }); S.txns = o; done('t', s); render(); }, fail);
   db.collection('bench').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.bench = d ? d.data() : null; if (view === 'plan') render(); }, () => { });
+  db.collection('karne').onSnapshot(s => { S.karne = {}; s.docs.forEach(d => S.karne[d.id] = d.data()); if (view === 'karne') rKarne(); }, () => { });
   db.collection('health').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.health = d ? d.data() : null; if (view === 'veri') rHealth(); try { rHlChip(); } catch (x) { } }, () => { });
   db.collection('divs').onSnapshot(s => { const o = {}; s.docs.forEach(d => { const v = d.data(); if (v && v.id) o[v.id] = { ...v }; }); S.divs = o; render(); }, () => { });
   db.collection('logos').onSnapshot(s => { const d = s.docs.find(x => x.id === 'main'); S.logos = d ? d.data() : {}; render(); }, () => { });
@@ -3325,6 +3340,107 @@ window.addEventListener('hashchange', () => { const d = $('#dahaSheet'); if (d) 
   db.doc('settings/cpi').onSnapshot(s => { const d = s.exists ? s.data() : null; S.cpi = d && d.m ? { ...d.m } : {}; render(); }, () => { });
   db.doc('settings/main').onSnapshot(s => { if (s.exists) { S.settings = { ...S.settings, ...s.data() }; if (view === 'veri') rVeri(); render(); } }, () => { });
 })();
+
+/* ================= Yöntem karnesi ================= */
+// 1) İleriye dönük kayıt: her gün (o günün güncellemesinden sonra) her varlığın fiyatı ve puanları saklanır; sonradan gerçekleşen getiriyle karşılaştırılır.
+//    Kayıt yalnızca bu cihazda tutulur (eşitlemeye girmez), ayda bir belge: karne/YYYY-MM → { g: { 'YYYY-MM-DD': { SYM: [fiyat, birleşik, teknik, temel, iskonto, piotroski] } } }
+async function karneKaydet() {
+  if (!db || !DESK || ANDROID) return; const lr = S.settings.lastRefresh, td = today();
+  if (!lr || !lr.at) return; { const x = new Date(lr.at); if (`${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}` !== td) return; }   // bugün güncelleme yapılmadıysa kaydetme
+  const ym = td.slice(0, 7), doc = (S.karne && S.karne[ym]) || { g: {} }, prev = doc.g && doc.g[td];
+  if (prev && prev.__at === lr.at) return;
+  const snap = { __at: lr.at };
+  for (const a of Object.values(S.assets)) {
+    if (a.risky) continue; const L = lastOf(a).v; if (!(L > 0)) continue;
+    let x = null; try { x = sig(a); } catch (e) { }
+    let mos = null; if (a.type === 'hisse') { try { const V = valOf(a); mos = V && !V.few ? +V.mos.toFixed(4) : null; } catch (e) { } }
+    let pio = null; if (a.type === 'hisse') { try { const p = C.piotroski({ ...a }); pio = p ? p.score : null; } catch (e) { } }
+    snap[a.sym] = [+L.toPrecision(8), x?.comb?.score ?? null, x?.comb?.t?.score ?? null, x?.comb?.f?.score ?? null, mos, pio, a.type[0]];
+  }
+  if (Object.keys(snap).length < 2) return;
+  const g = { ...(doc.g || {}), [td]: snap }; await db.doc('karne/' + ym).set({ g });
+  // 3 yıldan eski ayları sil
+  const cut = new Date(Date.now() - 3 * 365 * 864e5).toISOString().slice(0, 7); for (const k of Object.keys(S.karne || {})) if (k < cut) db.doc('karne/' + k).delete().catch(() => { });
+}
+setInterval(() => { karneKaydet().catch(e => console.error('karne', e)); }, 15 * 60e3); setTimeout(() => { karneKaydet().catch(() => { }); }, 20e3);
+const KT = { f: 'fon', h: 'hisse', e: 'emtia', c: 'coin', n: 'nakit' };
+function karneIleri() {
+  const rows = []; const pxAt = (a, d) => { const px = a.px || []; let lo = 0, hi = px.length - 1, r = null; while (lo <= hi) { const m = (lo + hi) >> 1; if (px[m][0] >= d) { r = px[m]; hi = m - 1; } else lo = m + 1; } return r; };
+  const HZ = [[7, '1 hafta'], [30, '1 ay'], [90, '3 ay']];
+  for (const [, doc] of Object.entries(S.karne || {})) for (const [d, snap] of Object.entries(doc.g || {})) for (const [sym, v] of Object.entries(snap)) {
+    if (sym === '__at') continue; const a = S.assets[sym]; if (!a || !Array.isArray(v)) continue;
+    const o = { sym, d, type: KT[v[6]] || a.type, p0: v[0], comb: v[1], tech: v[2], fs: v[3], mos: v[4], pio: v[5], fw: {} };
+    for (const [h] of HZ) { const t = new Date(Date.parse(d) + h * 864e5).toISOString().slice(0, 10); if (t > today()) continue; const r = pxAt(a, t); if (r && r[4] > 0 && o.p0 > 0) o.fw[h] = r[4] / o.p0 - 1; }
+    rows.push(o);
+  }
+  return { rows, HZ, days: new Set(rows.map(r => r.d)).size, from: rows.length ? rows.map(r => r.d).sort()[0] : null };
+}
+// 2) Geçmiş test: ağır hesap, parça parça; sonuç önbellekte
+let KG = null, KGbusy = false, KGh = 63;
+async function karneGecmisHesapla() {
+  if (KGbusy) return; KGbusy = true; const key = Object.values(S.assets).map(a => a.sym + ':' + (a.px || []).length + ':' + (a.fin || []).length).join(',');
+  if (KG && KG.key === key) { KGbusy = false; return; }
+  const obs = [], L = Object.values(S.assets).filter(a => !a.risky && (a.px || []).length >= 260 && a.type !== 'nakit'); let k = 0;
+  for (const a of L) { try { obs.push(...C.factorObs(a, { inf: isBist(a) ? 0 : .03, rReal: (S.settings.val || {}).r ?? 12, gReal: (S.settings.val || {}).g ?? 2 })); } catch (e) { console.error('karne', a.sym, e); } k++; const box = $('#krGecmis'); if (box && view === 'karne') { const pr = box.querySelector('[data-krp]'); if (pr) pr.textContent = `${k}/${L.length} varlık hesaplandı…`; } await new Promise(r => setTimeout(r, 0)); }
+  KG = { key, obs, n: L.length, at: Date.now() }; KGbusy = false; if (view === 'karne') rKarne();
+}
+const KV = { iyi: ['up', 'İşe yarıyor gibi'], ters: ['dn', 'Ters çalışıyor'], belirsiz: ['mut', 'Belirsiz'], az: ['mut', 'Örnek az'] };
+const kvTag = v => `<span class="tag" style="color:var(--${KV[v][0] === 'mut' ? 'mut' : KV[v][0]});box-shadow:inset 0 0 0 1.5px var(--${KV[v][0] === 'mut' ? 'line' : KV[v][0]})">${KV[v][1]}</span>`;
+const FACT = [
+  { k: 'comb', ad: 'Birleşik sinyal (AL / TUT / SAT)', ex: 'xt', only: null, B: [['AL ve GÜÇLÜ AL', v => v >= 20], ['TUT', v => v > -20 && v < 20], ['SAT ve GÜÇLÜ SAT', v => v <= -20]], ne: 'Sinyal AL iken sonraki getiri, aynı varlığın ortalama getirisinden yüksek mi?' },
+  { k: 'tech', ad: 'Teknik puan', ex: 'xt', only: null, B: [['Olumlu (≥ 20)', v => v >= 20], ['Nötr', v => v > -20 && v < 20], ['Olumsuz (≤ −20)', v => v <= -20]], ne: 'Trend, MACD, RSI ve Bollinger birleşimi; zamanlamayı ölçer.' },
+  { k: 'mos', ad: 'Adil değer iskontosu', ex: 'x', only: 'hisse', B: [['Ucuz (> %20)', v => v > .2], ['Makul', v => v >= -.15 && v <= .2], ['Pahalı (< −%15)', v => v < -.15]], ne: 'O gün ucuz görünen hisse, aynı ay diğer hisselerden iyi gitti mi? (Sektör ve analist hedefi geçmişte bilinmediği için dışarıda.)' },
+  { k: 'fs', ad: 'Temel puan (F/K, PD/DD, kârlılık, borç…)', ex: 'x', only: 'hisse', B: [['Güçlü (≥ 30)', v => v >= 30], ['Orta', v => v > -10 && v < 30], ['Zayıf (≤ −10)', v => v <= -10]], ne: 'Rasyolardan çıkan puan yüksek olan hisseler diğerlerinden iyi gitti mi?' },
+  { k: 'pio', ad: 'Piotroski F-skoru', ex: 'x', only: 'hisse', B: [['Yüksek (7–9)', v => v >= 7], ['Orta (4–6)', v => v >= 4 && v <= 6], ['Düşük (0–3)', v => v <= 3]], ne: 'Kârlılık, borç ve verimlilikte iyileşen şirketler diğerlerinden iyi gitti mi?' }
+];
+const HZAD = { 21: '1 ay', 63: '3 ay', 126: '6 ay', 252: '12 ay' };
+function factorTable(obs, F, h, step) {
+  const sub = obs.filter(o => !F.only || o.type === F.only);
+  C.factorExcess(sub, h, o => (o.type === 'hisse' ? (S.assets[o.sym] && isBist(S.assets[o.sym]) ? 'bist' : 'yurtdisi') : o.type));
+  const R = C.bucketStats(sub, o => o[F.k], F.B, F.ex, h, F.ex === 'x' ? 21 : step);
+  return R;
+}
+function factorHtml(R, F, h) {
+  const pc = v => v == null ? '—' : `<span class="${v > 0 ? 'up' : v < 0 ? 'dn' : ''}">${fpct(v)}</span>`;
+  return `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(F.ad)}</b>${kvTag(R.verdict)}</div><p class="xs mut" style="margin:2px 0 8px">${esc(F.ne)} ${F.ex === 'x' ? 'Getiri, aynı ay aynı piyasadaki diğer hisselerin ortalamasına göre.' : 'Getiri, aynı varlığın bütün dönem ortalamasına göre.'}</p>
+  <div class="scroll"><table><thead><tr><th>Grup</th><th class="n">Gözlem</th><th class="n">Varlık</th><th class="n">${HZAD[h]} sonra fark (ort.)</th><th class="n">Pozitif oranı</th></tr></thead><tbody>${R.B.map(b => `<tr><td>${esc(b.lab)}</td><td class="n">${b.n}</td><td class="n">${b.syms || 0}</td><td class="n">${b.n ? pc(b.m) + ` <span class="xs mut">± ${fmt(1.96 * b.se * 100, 1)}</span>` : '—'}</td><td class="n">${b.n ? '%' + fmt(b.hit * 100, 0) : '—'}</td></tr>`).join('')}</tbody></table></div>
+  <p class="xs mut" style="margin:6px 0 0">En iyi grup − en kötü grup: <b>${R.spread == null ? '—' : fpct(R.spread)}</b>${R.se ? ` (± ${fmt(1.96 * R.se * 100, 1)} puan, %95 güven)` : ''} · sıralama uyumu (bilgi katsayısı): <b>${R.ic == null ? '—' : fmt(R.ic, 2)}</b> · ${R.syms} varlık, ${R.n} gözlem</p></div>`;
+}
+function rKarne() {
+  const oz = $('#krOzet'), ge = $('#krGecmis'), il = $('#krIleri'), fo = $('#krFon'); if (!oz) return;
+  if (!DESK) { oz.innerHTML = '<p class="sm mut" style="margin:0">Karne masaüstü uygulamasında hesaplanır.</p>'; return; }
+  // Geçmiş test
+  if (!KG) { ge.innerHTML = `<h3>Geçmiş test</h3><p class="sm mut" data-krp>Hesaplanıyor…</p>`; oz.innerHTML = '<h3>Özet</h3><p class="sm mut" style="margin:0">Geçmiş test hesaplanıyor…</p>'; setTimeout(() => karneGecmisHesapla(), 50); }
+  else {
+    const H = KGh, res = FACT.map(F => ({ F, R: factorTable(KG.obs, F, H, 5) }));
+    const span = KG.obs.length ? [KG.obs.map(o => o.d).sort()[0], KG.obs.map(o => o.d).sort().slice(-1)[0]] : null;
+    ge.innerHTML = `<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Geçmiş test</h3><div class="seg" id="krH">${[21, 63, 126, 252].map(h => `<button type="button" data-krh="${h}" class="${h === H ? 'on' : ''}">${HZAD[h]}</button>`).join('')}</div></div>
+      <p class="sm mut" style="margin:6px 0 0">${KG.n} varlığın fiyat geçmişinde${span ? ` (${dtr(span[0])} – ${dtr(span[1])})` : ''} her hafta teknik, her ay temel puanlar <b>yalnızca o gün bilinen</b> mali tablolarla yeniden hesaplandı (tablolar dönem sonundan ~2,5 ay sonra açıklanmış sayıldı). Ardından ${HZAD[H]} sonraki getiriye bakıldı.</p>
+      ${res.map(x => factorHtml(x.R, x.F, H)).join('')}
+      <p class="xs mut" style="margin:12px 0 0">Nasıl okunur: "İşe yarıyor gibi" = en iyi ve en kötü grup arasındaki fark, rastlantıyla açıklanamayacak kadar büyük (yaklaşık %95 güven). "Belirsiz" = fark var ya da yok, ama örnek bunu ayırt etmeye yetmiyor. Kısıtlar: takip listendeki az sayıda hisseyle test edildi; bugün listede olmayan (batmış ya da çıkarılmış) şirketler yok; 2023 öncesi BIST tabloları enflasyon düzeltmesiz.</p>`;
+    // Özet
+    oz.innerHTML = `<h3>Özet · ${HZAD[H]} vadede</h3><div class="pio" style="gap:8px 20px">${res.map(({ F, R }) => `<div class="row" style="gap:10px;justify-content:space-between;flex-wrap:nowrap"><span class="sm">${esc(F.ad)}</span>${kvTag(R.verdict)}</div>`).join('')}${(() => { const I = karneIleri(); return `<div class="row" style="gap:10px;justify-content:space-between"><span class="sm">İleriye dönük kayıt</span><span class="sm mut">${I.days ? I.days + ' gün kayıt' : 'yeni başladı'}</span></div>`; })()}</div>`;
+  }
+  // İleriye dönük
+  const I = karneIleri(), m30 = I.rows.filter(r => r.fw[30] != null);
+  if (!I.days) il.innerHTML = `<h3>İleriye dönük kayıt</h3><p class="sm" style="margin:0">Bugünden itibaren her gün, güncellemeden sonra her varlığın fiyatı, sinyali, adil değer iskontosu ve puanları kaydedilecek. 1 hafta, 1 ay ve 3 ay sonra gerçekleşen getiriyle karşılaştırılacak. Bu, geçmiş testten daha dürüst bir ölçüdür: hiçbir bilgi sonradan eklenemez.</p><p class="xs mut" style="margin:8px 0 0">Kayıt yalnızca bu bilgisayarda tutulur; günlük yedeğe girer, telefona eşitlenmez. İlk kayıt bugünkü veri güncellemesinden sonra oluşur.</p>`;
+  else {
+    const grp = () => 'tum'; let html = `<h3>İleriye dönük kayıt</h3><p class="sm mut" style="margin:0 0 6px">${dtr(I.from)} tarihinden beri ${I.days} gün, ${new Set(I.rows.map(r => r.sym)).size} varlık kaydedildi.</p>`;
+    for (const [h, ad] of I.HZ) {
+      const R = I.rows.filter(r => r.fw[h] != null); if (!R.length) { html += `<p class="sm mut" style="margin:6px 0 0">${ad} sonrası: henüz ${ad} dolmadı.</p>`; continue; }
+      for (const o of R) o.fw2 = { [h]: o.fw[h] }; const obs = R.map(o => ({ ...o, fw: { [h]: o.fw[h] } }));
+      C.factorExcess(obs, h, grp); const F = FACT[0], st = C.bucketStats(obs, o => o.comb, F.B, 'x', h, 1);
+      html += factorHtml(st, { ...F, ad: `Birleşik sinyal · ${ad} sonra`, ne: 'Kayıt günündeki sinyale göre; getiri, aynı ay kaydedilen bütün varlıkların ortalamasına göre.', ex: 'x' }, h).replace(HZAD[h] + ' sonra fark', ad + ' sonra fark');
+    }
+    il.innerHTML = html;
+  }
+  // Fon tahmini
+  const FL = Object.values(S.assets).filter(a => a.type === 'fon' && (a.lest || []).length), px1 = (a, t) => { const p = a.px || [], i = p.findIndex(r => r[0] === t); return i > 0 ? p[i][4] / p[i - 1][4] - 1 : null; };
+  const fr = []; for (const a of FL) for (const x of a.lest) { const g = px1(a, x.t); if (g != null) fr.push({ sym: a.sym, e: x.e, g }); }
+  const byF = {}; fr.forEach(r => (byF[r.sym] = byF[r.sym] || []).push(r));
+  fo.innerHTML = `<h3>Yabancı fon fiyat tahmini</h3>${fr.length ? `<p class="sm mut" style="margin:0 0 8px">Uygulamanın TEFAS açıklamadan önce tahmin ettiği günlük değişim ile gerçekleşen değişim.</p><div class="scroll"><table><thead><tr><th>Fon</th><th class="n">Gün</th><th class="n">Ortalama sapma</th><th class="n">Yön isabeti</th></tr></thead><tbody>${Object.entries(byF).map(([s, L]) => `<tr><td><b>${esc(s)}</b></td><td class="n">${L.length}</td><td class="n">${fmt(L.reduce((t, r) => t + Math.abs(r.g - r.e), 0) / L.length * 100, 2)} puan</td><td class="n">%${fmt(L.filter(r => Math.sign(r.g) === Math.sign(r.e)).length / L.length * 100, 0)}</td></tr>`).join('')}<tr><td><b>Toplam</b></td><td class="n">${fr.length}</td><td class="n"><b>${fmt(fr.reduce((t, r) => t + Math.abs(r.g - r.e), 0) / fr.length * 100, 2)} puan</b></td><td class="n"><b>%${fmt(fr.filter(r => Math.sign(r.g) === Math.sign(r.e)).length / fr.length * 100, 0)}</b></td></tr></tbody></table></div>` : '<p class="sm mut" style="margin:0">Henüz değerlendirilecek fon tahmini yok. Yabancı hisse içeren bir fon takip edildiğinde her gün tahmin kaydedilir.</p>'}`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-krh]'); if (b) { KGh = +b.dataset.krh; rKarne(); } });
 
 /* ---------- Tema (Açık / Gri / Koyu; seçim yoksa sistem) ---------- */
 (function tema() {

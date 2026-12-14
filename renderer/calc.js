@@ -413,7 +413,7 @@ const C = (() => {
       const sub = s.slice(0, i + 1), tn = ttm(sub, 'ni'), te = ttm(sub, 'ebitda'), end = new Date(Date.UTC(f.y, f.m, 0));
       return { avail: new Date(end.getTime() + (f.m === 12 ? 100 : 72) * 864e5).toISOString().slice(0, 10), ni: tn && tn.how !== 'yıllıklandırıldı' ? tn.v : null, eb: !bank && te && te.how !== 'yıllıklandırıldı' ? te.v : null, eq: f.eq, nd: f.debt != null ? f.debt - (f.cash || 0) : null };
     });
-    const pe = [], pb = [], ev = [], from = new Date(Date.now() - 5 * 365.25 * 864e5).toISOString().slice(0, 10);
+    const pe = [], pb = [], ev = [], from = new Date((asset.asOf ? Date.parse(asset.asOf) : Date.now()) - 5 * 365.25 * 864e5).toISOString().slice(0, 10);
     let j = -1;
     for (let i = 0; i < px.length; i += 3) {
       const [d, , , , c] = px[i]; if (d < from || !(c > 0)) continue;
@@ -503,6 +503,52 @@ const C = (() => {
     if (!t && !f) return null;
     const score = t && f ? Math.round(.6 * t.score + .4 * f.score) : (t ? t.score : f.score);
     return { score, label: label(score), t, f };
+  }
+
+  /* ---------- Yöntem karnesi: geçmişte o gün bilinenle hesaplanan puanlar, sonraki getirilerle ---------- */
+  // Mali tablo, dönem sonundan ~72 gün (yıllıkta ~100 gün) sonra açıklanmış sayılır: gelecekten bilgi sızmasın
+  const finAvail = f => new Date(Date.UTC(f.y, f.m, 0) + (f.m === 12 ? 100 : 72) * 864e5).toISOString().slice(0, 10);
+  const KH = [21, 63, 126, 252];   // ~1, 3, 6, 12 ay (işlem günü)
+  function factorObs(a, o = {}) {
+    const px = (a.px || []).filter(r => r[4] > 0); if (px.length < 260) return [];
+    const c = px.map(r => r[4]), n = c.length, out = [], fin = finSorted(a.fin).map(f => ({ f, av: finAvail(f) }));
+    const stepT = o.stepT || 5, stepF = o.stepF || 21, i0 = Math.max(200, o.from || 0);
+    for (let i = i0; i < n - KH[0]; i += stepT) {
+      const d = px[i][0], sub = px.slice(0, i + 1), t = technical(sub); if (!t) continue;
+      const fw = {}; for (const h of KH) if (i + h < n) fw[h] = c[i + h] / c[i] - 1;
+      const ob = { sym: a.sym, type: a.type, d, tech: t.score, rsi: t.rsi, fw };
+      if (a.type === 'hisse' && fin.length && ((i - i0) / stepT) % Math.max(1, Math.round(stepF / stepT)) === 0) {
+        const F = fin.filter(x => x.av <= d).map(x => x.f);
+        if (F.length) {
+          const v = { ...a, px: sub, fin: F, last: c[i], asOf: d }, r = ratios(v), fs = fundScore(r), pi = F.length >= 5 ? piotroski(v) : null;
+          let fv = null; try { fv = fairValue(v, { inf: o.inf ?? null, rReal: o.rReal ?? 12, gReal: o.gReal ?? 2 }); } catch (e) { }
+          ob.fund = true; ob.fs = fs ? fs.score : null; ob.pio = pi ? pi.score : null; ob.mos = fv && !fv.few ? fv.mos : null;
+          ob.pe = r && r.pe; ob.pb = r && r.pb;
+          ob.comb = fs ? Math.round(.6 * t.score + .4 * fs.score) : t.score;
+        }
+      }
+      if (ob.comb == null) ob.comb = a.type === 'hisse' ? null : t.score;
+      out.push(ob);
+    }
+    return out;
+  }
+  // Gruplara göre sonraki getiri: kesitsel fark (aynı ay, aynı grup ortalamasına göre) ve zamanlama farkı (varlığın kendi ortalamasına göre)
+  function factorExcess(obs, h, grp) {
+    const byM = new Map(), byS = new Map();
+    for (const o of obs) { const r = o.fw[h]; if (r == null) continue; const k = grp(o) + '|' + o.d.slice(0, 7); (byM.get(k) || byM.set(k, []).get(k)).push(r); (byS.get(o.sym) || byS.set(o.sym, []).get(o.sym)).push(r); }
+    const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+    for (const o of obs) { const r = o.fw[h]; if (r == null) { o.x = o.xt = null; continue; } const m = byM.get(grp(o) + '|' + o.d.slice(0, 7)); o.x = m.length >= 3 ? r - mean(m) : null; o.xt = r - mean(byS.get(o.sym)); }
+    return obs;
+  }
+  function bucketStats(obs, val, buckets, ex, h, step) {
+    const ov = Math.max(1, h / (step || 5));   // örtüşen pencereler: etkin gözlem sayısı daha az
+    const st = v => { const n = v.length; if (!n) return { n: 0 }; const m = v.reduce((a, b) => a + b, 0) / n, sd = n > 1 ? Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / (n - 1)) : 0, ne = Math.max(1, n / ov); return { n, ne, m, se: sd / Math.sqrt(ne), hit: v.filter(x => x > 0).length / n, syms: 0 }; };
+    const B = buckets.map(([lab, f]) => { const L = obs.filter(o => { const v = val(o); return v != null && o[ex] != null && f(v); }); const s0 = st(L.map(o => o[ex])); s0.syms = new Set(L.map(o => o.sym)).size; return { lab, ...s0 }; });
+    const P = obs.filter(o => val(o) != null && o[ex] != null), rk = a => { const s = a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]), r = new Array(a.length); s.forEach(([, i], k) => r[i] = k); return r; };
+    let ic = null; if (P.length >= 20) { const x = rk(P.map(val)), y = rk(P.map(o => o[ex])), n = P.length, mx = (n - 1) / 2; let sxy = 0, sxx = 0, syy = 0; for (let i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - mx); sxx += (x[i] - mx) ** 2; syy += (y[i] - mx) ** 2; } ic = sxy / Math.sqrt(sxx * syy); }
+    const top = B[0], bot = B[B.length - 1]; let spread = null, se = null, verdict = 'az';
+    if (top.n && bot.n) { spread = top.m - bot.m; se = Math.sqrt(top.se ** 2 + bot.se ** 2); verdict = top.ne < 8 || bot.ne < 8 ? 'az' : spread > 2 * se ? 'iyi' : spread < -2 * se ? 'ters' : 'belirsiz'; }
+    return { B, ic, spread, se, verdict, n: P.length, syms: new Set(P.map(o => o.sym)).size };
   }
 
   /* ---------- Portföy ---------- */
@@ -710,6 +756,6 @@ const C = (() => {
     for (const [hi, r] of T) { if (m <= lo) break; t += (Math.min(m, hi) - lo) * r; lo = hi; }
     return Math.max(0, t);
   }
-  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, proTest, riskStats, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions };
+  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, proTest, riskStats, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions, finAvail, factorObs, factorExcess, bucketStats, KH };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = C;

@@ -339,6 +339,10 @@ async function selftest() {
       await win.webContents.executeJavaScript("location.hash='varliklar'"); await wait(2000); await shot('20-varliklar');
       await th('gray'); await wait(800); await shot('21-varliklar-gri'); await win.webContents.executeJavaScript("location.hash='ana'"); await wait(2000); await shot('22-ana-gri');
       await th('dark'); await wait(800); await shot('23-ana-koyu'); await win.webContents.executeJavaScript("location.hash='hisseler'"); await wait(2000); await shot('24-hisseler-koyu');
+      await win.webContents.executeJavaScript("location.hash='karne'"); for (let k = 0; k < 90; k++) { await wait(1000); if (await win.webContents.executeJavaScript("!!document.querySelector('#krGecmis table')")) break; } await shot('25-karne');
+      result.yontemKarnesi = await win.webContents.executeJavaScript("(document.querySelector('#krOzet')?.innerText||'')+'\n---\n'+(document.querySelector('#krGecmis')?.innerText||'').slice(0,2500)");
+      await win.webContents.executeJavaScript("location.hash='ana'"); await wait(1500); await win.webContents.executeJavaScript("document.querySelector('#anSig')?.scrollIntoView()"); await wait(600); await shot('26-ana-analiz');
+      result.anaAnaliz = await win.webContents.executeJavaScript("document.querySelector('#anSig')?.innerText.slice(0,600)||null"); result.kaynakGostergesi = await win.webContents.executeJavaScript("document.querySelector('#hlChip')?.innerText||null");
       await th('light'); await wait(500); result.tema = await win.webContents.executeJavaScript("({side:!!document.querySelector('#side nav'),dk:document.body.classList.contains('dk'),w:innerWidth,vl:document.querySelectorAll('#vlList .vlr').length})"); }
     await win.webContents.executeJavaScript("location.hash='fonlar'"); await wait(2500); await shot('3-fonlar');
     await win.webContents.executeJavaScript("location.hash='veri'"); await wait(1500); await shot('4-veri');
