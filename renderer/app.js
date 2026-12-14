@@ -1638,7 +1638,7 @@ function healthRows() {
   return Object.entries(H).map(([k, v]) => { const age = hAge(v.lastOk), bad = v.run && v.run.fail && !v.run.ok; return { k, v, age, st: bad || age > 7 ? 'dn' : age > 2 || (v.run && v.run.fail) ? 'warn' : 'up' }; }).sort((a, b) => ({ dn: 0, warn: 1, up: 2 })[a.st] - ({ dn: 0, warn: 1, up: 2 })[b.st] || a.k.localeCompare(b.k));
 }
 // Üst çubuktaki kaynak göstergesi + sorun varsa her sayfanın üstünde şerit
-const HL_MINOR = /Logo|GitHub|Korku|OKX|CoinGecko|CFTC|Google Haberler/;
+const HL_MINOR = /Logo|GitHub|Korku|OKX|CoinGecko|CFTC|Google Haberler|yedek/i;
 function hlState() {
   const all = healthRows(), imp = all.filter(r => !HL_MINOR.test(r.k)), H = S.health || {};
   const dn = imp.filter(r => r.st === 'dn'), warn = imp.filter(r => r.st === 'warn'), lastFull = hAge(H.fullAt);
