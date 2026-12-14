@@ -315,7 +315,7 @@ app.on('window-all-closed', () => app.quit());
 async function selftest() {
   const out = path.join(process.cwd(), process.env.SELFTEST_OUT || 'selftest'); fs.mkdirSync(out, { recursive: true });
   const logs = [];
-  win.webContents.on('console-message', (e, level, message, line, src) => { const L = { info: 1, warning: 2, error: 3, debug: 0, verbose: 0 }; const lv = typeof e.level === 'string' ? (L[e.level] ?? 1) : (e.level ?? level); logs.push({ level: lv, message: e.message ?? message, line: e.lineNumber ?? line, src: String(e.sourceId ?? src ?? '').split('/').pop() }); });
+  win.webContents.on('console-message', e => { const L = { info: 1, warning: 2, error: 3, debug: 0, verbose: 0 }; const lv = typeof e.level === 'string' ? (L[e.level] ?? 1) : (e.level ?? 1); logs.push({ level: lv, message: e.message, line: e.lineNumber, src: String(e.sourceId || '').split('/').pop() }); });
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const shot = async name => { try { const img = await win.webContents.capturePage(); fs.writeFileSync(path.join(out, name + '.png'), img.toPNG()); } catch (e) { logs.push({ level: 9, message: 'shot ' + e }); } };
   const result = { started: new Date().toISOString() };
@@ -339,7 +339,7 @@ async function selftest() {
       await win.webContents.executeJavaScript("location.hash='varliklar'"); await wait(2000); await shot('20-varliklar');
       await th('gray'); await wait(800); await shot('21-varliklar-gri'); await win.webContents.executeJavaScript("location.hash='ana'"); await wait(2000); await shot('22-ana-gri');
       await th('dark'); await wait(800); await shot('23-ana-koyu'); await win.webContents.executeJavaScript("location.hash='hisseler'"); await wait(2000); await shot('24-hisseler-koyu');
-      await win.webContents.executeJavaScript("location.hash='karne'"); for (let k = 0; k < 90; k++) { await wait(1000); if (await win.webContents.executeJavaScript("!!document.querySelector('#krGecmis table')")) break; } await shot('25-karne');
+      await win.webContents.executeJavaScript("location.hash='karne'"); for (let k = 0; k < 60; k++) { await wait(1000); if (await win.webContents.executeJavaScript("!!document.querySelector('#krGecmis table')")) break; } await shot('25-karne');
       result.yontemKarnesi = await win.webContents.executeJavaScript("(document.querySelector('#krOzet')?.innerText||'')+' ||| '+(document.querySelector('#krGecmis')?.innerText||'').slice(0,2500)");
       await win.webContents.executeJavaScript("location.hash='ana'"); await wait(1500); await win.webContents.executeJavaScript("document.querySelector('#anSig')?.scrollIntoView()"); await wait(600); await shot('26-ana-analiz');
       result.anaAnaliz = await win.webContents.executeJavaScript("document.querySelector('#anSig')?.innerText.slice(0,600)||null"); result.kaynakGostergesi = await win.webContents.executeJavaScript("document.querySelector('#hlChip')?.innerText||null");
