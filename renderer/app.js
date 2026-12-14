@@ -160,17 +160,18 @@ const badgeSvg = (t, sz = 22) => BADGE[t] ? `<svg class="nb" viewBox="0 0 24 24"
 // Varlık simgesi: gerçek logo varsa o, yoksa türün renkli rozeti
 const ico = (t, sym) => { const L = sym && S.logos && S.logos[sym] && S.logos[sym].u; if (L && /^data:image\//.test(L)) return `<img class="ti-img" src="${esc(L)}" alt="" loading="lazy">`; return BADGE[t] ? `<span class="ti" title="${CLS_AD[t] || ''}">${badgeSvg(t, 22)}</span>` : ''; };
 
-const VIEWS = ['ana', 'fonlar', 'hisseler', 'emtia', 'coin', 'analiz', 'mali', 'dolayli', 'plan', 'radar', 'sintest', 'fonsec', 'incele', 'vergi', 'rapor', 'makro', 'veri'];
+const VIEWS = ['varliklar', 'ana', 'fonlar', 'hisseler', 'emtia', 'coin', 'analiz', 'mali', 'dolayli', 'plan', 'radar', 'sintest', 'fonsec', 'incele', 'vergi', 'rapor', 'makro', 'veri'];
 const ALIAS = { pusula: 'ana', portfoy: 'fonlar' };
 let view = 'ana', hash = 'ana', curType = null, selA = null, selM = null, range = 260, totRange = 99999, newsF = 'tum';
 // Üst menü grupları ve her grubun alt sekmeleri
 let aType = null;   // Analiz sekmesinin hangi varlık sınıfında açıldığı
-const GRP = { ana: 'ana', fonlar: 'fonlar', dolayli: 'fonlar', fonsec: 'fonlar', hisseler: 'hisseler', mali: 'hisseler', radar: 'hisseler', sintest: 'hisseler', emtia: 'emtia', coin: 'coin', plan: 'plan', vergi: 'plan', rapor: 'plan', makro: 'plan', incele: 'incele', veri: 'veri' };
+const GRP = { varliklar: 'varliklar', ana: 'ana', fonlar: 'fonlar', dolayli: 'fonlar', fonsec: 'fonlar', hisseler: 'hisseler', mali: 'hisseler', radar: 'hisseler', sintest: 'hisseler', emtia: 'emtia', coin: 'coin', plan: 'plan', vergi: 'plan', rapor: 'plan', makro: 'plan', incele: 'incele', veri: 'veri' };
 const SUB = {
   fonlar: [['fonlar', 'Fonlarım'], ['analiz', 'Fon detayı', 'fon'], ['dolayli', 'Dolaylı portföy'], ['fonsec', 'Fon seçici']],
   hisseler: [['hisseler', 'Hisselerim'], ['analiz', 'Analiz', 'hisse'], ['mali', 'Mali tablolar'], ['radar', 'Fırsat radarı'], ['sintest', 'Sinyal testi']],
   emtia: [['emtia', 'Emtialarım'], ['analiz', 'Analiz', 'emtia']],
   coin: [['coin', 'Kriptolarım'], ['analiz', 'Analiz', 'coin']],
+  ...(window.pusula && window.pusula.platform === 'android' ? { piyasa: [['emtia', 'Emtia'], ['coin', 'Kripto'], ['analiz', 'Analiz', 'emtia']] } : {}),
   plan: [['plan', 'Plan ve risk'], ['makro', 'Türkiye makro'], ['vergi', 'Vergi'], ['rapor', 'Aylık rapor']]
 };
 function goAnaliz(sym) { if (!S.assets[sym]) return; selA = sym; aType = S.assets[sym].type; if (location.hash === '#analiz') route(); else location.hash = 'analiz'; }
@@ -179,8 +180,9 @@ function route() {
   let h = location.hash.slice(1); h = ALIAS[h] || h; hash = VIEWS.includes(h) ? h : 'ana';
   curType = CLS[hash] || null; view = curType ? 'sinif' : hash;
   if (view === 'analiz' && !aType) aType = S.assets[selA]?.type || 'fon';
-  document.querySelectorAll('section[data-v]').forEach(s => s.classList.toggle('on', s.dataset.v === view));
-  const navOn = view === 'analiz' ? CLS_HASH[aType] : GRP[hash] || hash;
+  document.querySelectorAll('section[data-v]').forEach(s => s.classList.toggle('on', s.dataset.v === view)); document.body.dataset.view = view; scrollTo(0, 0);
+  let navOn = view === 'analiz' ? CLS_HASH[aType] : GRP[hash] || hash;
+  if (ANDROID) { const mN = { emtia: 'piyasa', coin: 'piyasa', fonlar: 'varliklar', hisseler: 'varliklar' }; const sb = navOn; navOn = mN[navOn] || navOn; document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === navOn)); const subK = sb === 'emtia' || sb === 'coin' ? 'piyasa' : sb; const sub = SUB[subK], sn = $('#subnav'); sn.hidden = !sub; if (sub) sn.innerHTML = sub.map(([v, l, t]) => `<a href="#${v}"${t ? ` data-at="${t}"` : ''} class="${(v === view || (v === hash && !t)) && (!t || t === aType) ? 'on' : ''}">${l}</a>`).join(''); if (curType && !$('#txSym').value) $('#txType').value = curType; render(); return; }
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.t === navOn));
   const sub = SUB[navOn], sn = $('#subnav');
   sn.hidden = !sub; if (sub) sn.innerHTML = sub.map(([v, l, t]) => `<a href="#${v}"${t ? ` data-at="${t}"` : ''} class="${(v === view || (v === hash && !t)) && (!t || t === aType) ? 'on' : ''}">${l}</a>`).join('');
@@ -188,7 +190,7 @@ function route() {
   render();
 }
 let raf = 0;
-function renderNow() { try { if (DESK && window.deskStatus) setSt(...window.deskStatus()); renderLists(); ({ ana: rAna, sinif: () => rSinif(curType), analiz: rAnaliz, mali: rMali, dolayli: rDolayli, radar: rRadar, fonsec: rFonsec, incele: rIncele, vergi: rVergi, rapor: rRapor, makro: rMakro, sintest: rSintest, plan: rPlan, veri: rVeri })[view](); } catch (e) { console.error(e); } }
+function renderNow() { try { if (DESK && window.deskStatus) setSt(...window.deskStatus()); renderLists(); ({ varliklar: rVarlik, ana: rAna, sinif: () => rSinif(curType), analiz: rAnaliz, mali: rMali, dolayli: rDolayli, radar: rRadar, fonsec: rFonsec, incele: rIncele, vergi: rVergi, rapor: rRapor, makro: rMakro, sintest: rSintest, plan: rPlan, veri: rVeri })[view](); } catch (e) { console.error(e); } }
 function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
 function renderLists() {
   const syms = Object.keys(S.assets).sort();
@@ -1280,7 +1282,7 @@ async function bgSync(force) {
 }
 
 // Bildirim merkezi: sol üstteki zil; tüm bildirimler (alarm, önemli gelişme, sinyal, eşitleme, arka plan) yeniden eskiye
-var NB = null;
+var NB = null, APPV = ''; if (window.pusula && window.pusula.version) window.pusula.version().then(v => { APPV = v || ''; }).catch(() => { });
 function nbLoad() { if (NB) return NB; try { NB = JSON.parse(localStorage.getItem('bildirimMerkezi') || '[]'); } catch (e) { NB = []; } return NB; }
 function nbSave() { try { localStorage.setItem('bildirimMerkezi', JSON.stringify(NB.slice(0, 150))); } catch (e) { } nbBadge(); }
 function nbAdd(o) { nbLoad(); const id = o.id || (o.title + '|' + o.body).slice(0, 160); if (NB.some(x => x.id === id)) return false; NB.unshift({ id, at: o.at || Date.now(), title: o.title, body: o.body || '', sym: o.sym || null, read: false }); NB.sort((a, b) => b.at - a.at); nbSave(); return true; }
@@ -1289,12 +1291,14 @@ function nbBadge() { const n = nbLoad().filter(x => !x.read).length, b = $('#bel
 function nbRender() {
   const p = $('#bellPanel'); if (!p) return; const L = nbLoad().slice(0, 60);
   p.innerHTML = (L.length ? L.map((x, i) => `<a class="bi${x.read ? '' : ' new'}" data-nbi="${i}"><b>${esc(x.title)}</b>${x.body ? `<span>${esc(String(x.body).slice(0, 220))}</span>` : ''}<i>${new Date(x.at).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}${x.sym ? ' · ' + esc(x.sym) : ''}</i></a>`).join('') : '<p class="sm mut" style="margin:10px 14px">Henüz bildirim yok. Fiyat alarmları, önemli gelişmeler, sinyal değişiklikleri ve eşitleme haberleri burada listelenir.</p>')
-    + (L.length ? '<div class="row" style="justify-content:space-between;padding:8px 14px 4px"><button type="button" class="ghost sm" data-nbclr>Tümünü temizle</button><button type="button" class="ghost sm" data-nbx>Kapat</button></div>' : '');
+    + (L.length ? '<div class="row" style="justify-content:space-between;padding:8px 14px 4px"><button type="button" class="ghost sm" data-nbclr>Tümünü temizle</button><button type="button" class="ghost sm" data-nbx>Kapat</button></div>' : '')
+    + (DESK ? `<div class="nbv"><span id="nbVer">Sürüm ${esc(APPV || '')}</span><button type="button" class="ghost sm" data-nbchk>Güncellemeleri denetle</button></div>` : '');
 }
 document.addEventListener('click', e => {
   const bell = e.target.closest('#bell'), p = $('#bellPanel'); if (!p) return;
   if (bell) { const open = p.hidden; p.hidden = !open; bell.setAttribute('aria-expanded', open); if (open) { nbRender(); setTimeout(() => { nbLoad().forEach(x => x.read = true); nbSave(); }, 1500); if (ANDROID && window.pusula.bgLog) bgPull().then(() => !p.hidden && nbRender()); } return; }
   if (e.target.closest('[data-nbx]')) { p.hidden = true; return; }
+  const ck = e.target.closest('[data-nbchk]'); if (ck) { ck.disabled = true; ck.textContent = 'Denetleniyor…'; window.pusula.updateCheck().then(r => { const v = $('#nbVer'); r = r || {}; if (r.state === 'error') { v.innerHTML = `<span class="dn">Denetlenemedi: ${esc(r.message || '')}</span>`; ck.textContent = 'Tekrar dene'; ck.disabled = false; return; } if (r.version && r.current && r.version !== r.current) { v.innerHTML = `<b>Yeni sürüm ${esc(r.version)}</b>${r.state === 'ask' ? ' · mobil veride sorar' : ''}`; ck.textContent = ANDROID ? (r.state === 'ready' ? 'Kur' : 'İndir ve kur') : 'İndiriliyor…'; ck.disabled = !ANDROID; ck.removeAttribute('data-nbchk'); if (ANDROID) ck.onclick = () => { ck.disabled = true; ck.textContent = 'İndiriliyor…'; window.pusula.updateInstall(); }; } else { v.innerHTML = `Sürüm ${esc(r.current || APPV || '')} · <b class="up">güncel</b>`; ck.textContent = 'Güncel'; } }).catch(err => { ck.disabled = false; ck.textContent = 'Tekrar dene'; }); return; }
   if (e.target.closest('[data-nbclr]')) { NB = []; nbSave(); nbRender(); return; }
   const it = e.target.closest('[data-nbi]'); if (it) { const x = nbLoad()[+it.dataset.nbi]; p.hidden = true; if (x && x.sym && S.assets[x.sym] && window.pusulaGo) window.pusulaGo(x.sym); return; }
   if (!p.hidden && !e.target.closest('#bellPanel')) p.hidden = true;
@@ -1302,6 +1306,47 @@ document.addEventListener('click', e => {
 // Telefonda arka plan görevinin gönderdiği bildirimleri listeye al
 async function bgPull() { try { const r = await window.pusula.bgLog(); for (const x of (r && r.log) || []) nbAdd({ id: 'bg' + x.id, at: x.at, title: x.title, body: x.body, sym: x.sym }); } catch (e) { } }
 setTimeout(() => { nbBadge(); if (ANDROID && window.pusula && window.pusula.bgLog) bgPull(); }, 1500);
+
+// ---------- Telefon: 5'li alt menü, "Daha" sayfası, Varlıklar listesi ----------
+const NAVI = { ana: '<path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>', varliklar: '<path d="M4 6h16M4 12h16M4 18h10"/>', piyasa: '<path d="M3 17l5-6 4 3 6-8 3 3"/>', plan: '<circle cx="12" cy="12" r="8"/><path d="M12 4v8l6 3"/>', daha: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>' };
+function androidNav() {
+  if (!ANDROID) return; const n = $('#nav'); if (!n || n.dataset.mob) return; n.dataset.mob = 1;
+  const it = (h, t, l) => `<a href="#${h}" data-t="${t}"><svg class="ni" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAVI[t]}</svg>${l}</a>`;
+  n.innerHTML = it('ana', 'ana', 'Ana sayfa') + it('varliklar', 'varliklar', 'Varlıklar') + it('emtia', 'piyasa', 'Piyasa') + it('plan', 'plan', 'Plan') + `<a href="#daha" data-t="daha" id="dahaBtn"><svg class="ni" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${NAVI.daha}</svg>Daha</a>`;
+  const sh = document.createElement('div'); sh.id = 'dahaSheet'; sh.hidden = true; sh.innerHTML = `<div class="dsh" role="dialog" aria-label="Diğer sayfalar"><b>Diğer sayfalar</b>${[['fonlar', 'Fonlarım'], ['hisseler', 'Hisselerim'], ['coin', 'Kripto'], ['dolayli', 'Dolaylı portföy'], ['radar', 'Fırsat radarı'], ['makro', 'Türkiye makro'], ['incele', 'İncele'], ['veri', 'Ayarlar ve yedek']].map(([h, l]) => `<a href="#${h}">${l}<span aria-hidden="true">›</span></a>`).join('')}</div>`;
+  document.body.appendChild(sh);
+  document.addEventListener('click', e => {
+    if (e.target.closest('#dahaBtn')) { e.preventDefault(); sh.hidden = !sh.hidden; return; }
+    if (!sh.hidden && (e.target.closest('#dahaSheet a') || !e.target.closest('.dsh'))) sh.hidden = true;
+  });
+}
+var vlF = 'all';
+function rVarlik() {
+  const P = portfolio(), held = new Map(P.pos.filter(p => p.qty > 0).map(p => [p.sym, p])), q = ($('#vlQ').value || '').trim().toLocaleUpperCase('tr-TR');
+  const all = Object.values(S.assets).filter(a => !a.risky).map(a => ({ a, p: held.get(a.sym), s: sig(a) }));
+  const cnt = t => all.filter(x => t === 'all' || x.a.type === t).length;
+  $('#vlF').innerHTML = [['all', 'Tümü'], ['fon', 'Fon'], ['hisse', 'Hisse'], ['emtia', 'Emtia'], ['coin', 'Kripto']].map(([t, l]) => `<button type="button" data-vlf="${t}" class="${vlF === t ? 'on' : ''}">${l} ${cnt(t)}</button>`).join('');
+  const L = all.filter(x => (vlF === 'all' || x.a.type === vlF) && (!q || x.a.sym.includes(q) || String(x.a.name || '').toLocaleUpperCase('tr-TR').includes(q)))
+    .sort((x, y) => (!!y.p - !!x.p) || (y.p?.value || 0) - (x.p?.value || 0) || x.a.sym.localeCompare(y.a.sym));
+  const row = ({ a, p, s }) => {
+    const px = (a.px || []).slice(-23), lo = lastOf(a), prev = px.length > 1 ? px[px.length - 2][4] : null, d = lo.v && prev ? lo.v / prev - 1 : null;
+    let sp = ''; if (px.length > 4) { const v = px.map(r => r[4]), mn = Math.min(...v), mx = Math.max(...v), w = 56, h = 20; sp = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${v.map((y, i) => `${i ? 'L' : 'M'}${(i / (v.length - 1) * w).toFixed(1)} ${(h - 2 - (mx > mn ? (y - mn) / (mx - mn) : .5) * (h - 4)).toFixed(1)}`).join('')}" fill="none" stroke="${v[v.length - 1] >= v[0] ? COL.up : COL.dn}" stroke-width="1.8" stroke-linecap="round"/></svg>`; }
+    const lb = s.comb ? s.comb.label : null;
+    return `<a class="vlr" data-go="${esc(a.sym)}" href="#analiz"><span class="vli">${ico(a.type, a.sym)}</span><span class="vln"><b>${esc(a.sym)}</b><small>${p ? `${fm(p.value)} · portföyde` : esc(a.name || CLS_AD[a.type] || '')}</small></span><span class="vls">${sp}</span><span class="vlp"><b>${lo.v ? fp(lo.v) : '—'}</b><small class="${cls(d)}">${d != null ? fpct(d) : ''}</small></span><span class="vlg">${lb ? tagH(lb) : ''}</span></a>`;
+  };
+  $('#vlList').innerHTML = L.length ? `<div class="vlh"><span></span><span>Varlık</span><span>1 ay</span><span>Fiyat · gün</span><span>Sinyal</span></div>` + L.map(row).join('') : '<div class="empty">Eşleşen varlık yok.</div>';
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-vlf]'); if (b) { vlF = b.dataset.vlf; rVarlik(); } });
+document.addEventListener('input', e => { if (e.target.id === 'vlQ') rVarlik(); });
+setTimeout(androidNav, 0);
+// Telefon: varlık sayfasında başparmak hizasında sabit düğmeler
+if (ANDROID) setTimeout(() => {
+  const b = document.createElement('div'); b.id = 'aAct'; b.innerHTML = '<button type="button" class="ghost" id="aActAl"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0v4l2 3H4l2-3z"/></svg>Alarm kur</button><button type="button" id="aActTx">İşlem ekle</button>'; document.body.appendChild(b);
+  b.addEventListener('click', e => {
+    if (e.target.closest('#aActAl')) { const c = document.querySelector('[data-alarm]'); if (c) { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); const i = c.querySelector('input'); setTimeout(() => i && i.focus(), 400); } else toast('Bu varlık için alarm kurulamıyor.'); }
+    if (e.target.closest('#aActTx')) { const a = S.assets[selA]; if (!a) return; location.hash = CLS_HASH[a.type]; setTimeout(() => { $('#txSym').value = a.sym; $('#txType').value = a.type; const f = $('#txSym').closest('.card') || $('#txSym'); f.scrollIntoView({ behavior: 'smooth', block: 'start' }); $('#txQty') && $('#txQty').focus(); }, 300); }
+  });
+}, 0);
 var liveV = null, liveT = null;
 async function liveValue() {
   if (!DESK) return null; const P = portfolio(), open = P.pos.filter(p => p.qty > 0 && p.value > 0);
@@ -1330,7 +1375,7 @@ async function rLive() {
   const mv = V.rows.filter(x => x.r != null && Math.abs(x.now - x.base) > 1).sort((p, q) => Math.abs(q.now - q.base) - Math.abs(p.now - p.base)).slice(0, 6);
   box.innerHTML = `<div class="row" style="gap:28px;flex-wrap:wrap;align-items:baseline"><div><span class="sm mut">Anlık tahmini değer</span><br><b style="font-size:24px">${fm(V.now)}</b></div><div><span class="sm mut">Kayıtlı son fiyatlara göre</span><br><b style="font-size:20px" class="${cls(V.d)}">${V.d >= 0 ? '+' : '−'}${fm(Math.abs(V.d))} (${fpct(V.base ? V.d / V.base : 0)})</b></div>
     <div class="sm">${Object.entries(byT).map(([k, o]) => `${badgeSvg(k, 14)} ${CLS_AD[k] || k} <span class="${cls(o.n - o.b)}">${fpct(o.b ? o.n / o.b - 1 : 0)}</span>`).join(' &nbsp; ')}</div></div>
-    ${mv.length ? `<p class="xs" style="margin:8px 0 0">En çok etkileyen: ${mv.map(x => `<b>${esc(x.sym)}</b> <span class="${cls(x.r)}">${fpct(x.r)}</span>`).join(' · ')}</p>` : ''}
+    ${mv.length ? (ANDROID ? `<div class="mvh">Bugün en çok hareket edenler</div>${mv.slice(0, 4).map(x => { const a = S.assets[x.sym]; return `<a class="vlr mv" data-go="${esc(x.sym)}" href="#analiz"><span class="vli">${ico(x.type, x.sym)}</span><span class="vln"><b>${esc(x.sym)}</b><small>${fm(x.now)}${a && a.name ? ' · ' + esc(a.name) : ''}</small></span><span class="vlp"><b class="${cls(x.r)}">${fpct(x.r)}</b><small class="${cls(x.now - x.base)}">${x.now - x.base >= 0 ? '+' : '−'}${fm(Math.abs(x.now - x.base))}</small></span></a>`; }).join('')}` : `<p class="xs" style="margin:8px 0 0">En çok etkileyen: ${mv.map(x => `<b>${esc(x.sym)}</b> <span class="${cls(x.r)}">${fpct(x.r)}</span>`).join(' · ')}</p>`) : ''}
     <p class="xs mut" style="margin:6px 0 0">${V.at.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} itibarıyla Yahoo anlık fiyatları; fonlarda içeriklerine göre tahmin. Kayıtlı değer günlük güncellemede netleşir. 5 dakikada bir yenilenir.</p>`;
   clearTimeout(liveT); liveT = setTimeout(() => { if (view === 'ana' && !document.hidden) rLive(); }, 5 * 60e3 + 1000);
 }

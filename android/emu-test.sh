@@ -11,7 +11,7 @@ adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://ornek" $P
 adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://guncelle" $P
 for i in $(seq 1 30); do sleep 20; adb exec-out screencap -p > emu/02-guncelleniyor.png; done
 adb exec-out screencap -p > emu/03-ana.png
-for v in fonlar hisseler emtia kripto plan makro dolayli; do adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/$v" $P; sleep 8; adb exec-out screencap -p > emu/10-$v.png; done
+for v in varliklar fonlar hisseler emtia coin plan makro dolayli; do adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/$v" $P; sleep 8; adb exec-out screencap -p > emu/10-$v.png; done
 adb shell input swipe 500 1500 500 400 300; sleep 2; adb exec-out screencap -p > emu/11-dolayli-asagi.png
 adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/ana" $P; sleep 6
 for k in 1 2 3 4 5; do adb shell input swipe 540 1700 540 500 400; sleep 2; adb exec-out screencap -p > emu/20-ana-$k.png; done
@@ -33,7 +33,9 @@ adb shell dumpsys activity activities | grep -E "ResumedActivity|topResumedActiv
 adb logcat -d | grep -E "GUNCELLEME_TEST|FileOpener|kurulum ekranı" | head -20 >> emu/guncelleme.txt
 # Bildirim merkezi
 adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/ana" $P; sleep 5
-adb shell input tap 60 260; sleep 3; adb exec-out screencap -p > emu/51-bildirim-merkezi.png
+adb shell input tap 1010 200; sleep 3; adb exec-out screencap -p > emu/51-bildirim-merkezi.png
+adb shell input keyevent 4; sleep 1; adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/ana" $P; sleep 4; adb shell input tap 972 2290; sleep 3; adb exec-out screencap -p > emu/52-daha.png
+adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://analiz/KUT" $P; sleep 8; adb exec-out screencap -p > emu/53-analiz-alt.png
 adb logcat -d -s Capacitor/Console:* Capacitor:* chromium:* AndroidRuntime:E > emu/logcat.txt
 adb logcat -d | grep -iE "FATAL|crash|Uncaught|TypeError|ReferenceError" | head -80 > emu/hatalar.txt
 adb logcat -d | grep -o 'PUSULA_[A-Z_]* .*' > emu/ozet.txt; adb logcat -d | grep -iE 'Console.*(error|hata|uncaught|exception)' | head -40 > emu/js-hatalar.txt

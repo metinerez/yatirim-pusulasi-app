@@ -51,3 +51,55 @@ html.android #clsMini .card h3,html.android #clsMini .card .big{font-size:18px}
 html.android .fig{min-height:260px}
 /* Güncelleme kutusu alt menünün üstünde, tam genişlikte */
 html.android #upd{left:10px;right:10px;bottom:calc(92px + env(safe-area-inset-bottom));max-width:none;z-index:40}
+/* ===== Yeni telefon tasarımı (1.25) ===== */
+/* Üst çubuk: solda ad ve son güncelleme, sağda yenile ve zil */
+html.android .top{flex-wrap:nowrap;align-items:center;justify-content:space-between}
+html.android .top .ttl h1{font-size:20px;font-weight:800;letter-spacing:-.3px;margin:0}
+html.android #refMsg{max-width:none;font-size:12px}
+html.android .top .tools{flex-wrap:nowrap;gap:8px}
+html.android #st{display:none}
+html.android #refBtn{width:44px;height:44px;min-height:44px;padding:0;border-radius:14px;display:grid;place-items:center;background:var(--card);border:1px solid var(--line)}
+html.android #refBtn .rfi{display:block}html.android #refBtn .rft{display:none}
+html.android .bell{border-radius:14px;width:44px;height:44px}
+html.android #bellPanel{position:fixed;left:auto;right:10px;top:calc(70px + env(safe-area-inset-top));width:calc(100vw - 20px);max-height:72vh}
+#bellPanel .nbv{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-top:1px solid var(--line);background:var(--soft);font-size:12.5px}
+/* Alt menü: 5 sekme */
+html.android nav#nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible}
+html.android nav#nav a{min-width:0;font-size:11px}
+html.android nav#nav a .ni{width:24px;height:24px}
+html.android nav#nav a.on{color:var(--ink);border-top-color:transparent}
+html.android nav#nav a.on::after{content:"";width:18px;height:3px;border-radius:2px;background:var(--gold)}
+html.android nav#nav a:not(.on){color:var(--mut)}
+#dahaSheet{position:fixed;inset:0;z-index:45;background:rgba(20,18,14,.35)}
+#dahaSheet .dsh{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:20px 20px 0 0;padding:16px 8px calc(84px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.15)}
+#dahaSheet .dsh b{display:block;padding:0 12px 8px;font-size:15px}
+#dahaSheet a{display:flex;justify-content:space-between;align-items:center;min-height:48px;padding:0 14px;border-top:1px solid var(--line);text-decoration:none;color:var(--ink);font-weight:700;font-size:15px}
+/* Kısa uyarılar alt menünün üstünde */
+html.android .toast{bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;max-width:calc(100vw - 32px);text-align:center}
+/* Varlık satırları: her şey yan yana */
+.vlf{display:flex;gap:6px;margin:10px 0;overflow-x:auto;scrollbar-width:none}
+.vlf button{flex:none;height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;font-size:13px}
+.vlf button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.vlc{padding:0!important;overflow:hidden}
+.vlh,.vlr{display:grid;grid-template-columns:38px minmax(0,1fr) 58px 84px 50px;gap:8px;align-items:center;padding:9px 12px}
+.vlh{font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.4px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.vlh span:nth-child(4),.vlh span:nth-child(5){text-align:right}
+.vlr{border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);min-height:44px}
+.vlr:last-child{border-bottom:0}
+.vli{width:38px;height:38px;display:grid;place-items:center;border-radius:11px;background:var(--soft);overflow:hidden}
+.vli img,.vli svg{width:26px;height:26px}
+.vln{min-width:0}.vln b{display:block;font-size:14px}.vln small{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vlp{text-align:right}.vlp b{display:block;font-size:14px;font-variant-numeric:tabular-nums}.vlp small{display:block;font-size:12px;font-weight:700}
+.vlg{justify-self:end}.vlg .tag{font-size:11px;padding:3px 6px}
+.vlr.mv{grid-template-columns:38px minmax(0,1fr) 92px;padding:9px 0}
+.mvh{font-size:14px;font-weight:800;margin:14px 0 2px}
+/* Varlık sayfası: sabit alt düğmeler ve grafik katman çipleri */
+#aAct{display:none}
+html.android body[data-view="analiz"] #aAct{display:flex;gap:10px;position:fixed;left:0;right:0;bottom:calc(74px + env(safe-area-inset-bottom));z-index:29;padding:10px 12px;background:var(--card);border-top:1px solid var(--line)}
+#aAct button{flex:1;height:48px;border-radius:14px;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px}
+html.android body[data-view="analiz"]{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+html.android label.chk-l:has(input[data-chl]){display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 11px;border-radius:17px;border:1px solid var(--line);background:var(--card);font-size:12.5px;font-weight:700;margin:3px 2px}
+html.android label.chk-l:has(input[data-chl]:checked){background:var(--soft);border-color:var(--ink)}
+html.android label.chk-l input[data-chl]{position:absolute;opacity:0;width:1px;height:1px}
+/* Ana sayfa: anlık değer kartı ana kart gibi */
+html.android #liveBox{margin-top:12px!important}
