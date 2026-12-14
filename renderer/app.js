@@ -1341,7 +1341,7 @@ function rVarlik() {
   const box = $('#vlList'); box.classList.toggle('w', !ANDROID);
   const hd = (k, l) => `<span class="vn${vlS === k ? ' on' : ''}" data-vls="${k}" title="Bu sütuna göre sırala">${l}${vlS === k ? ' ↓' : ''}</span>`;
   const head = ANDROID ? `<div class="vlh"><span></span><span>Varlık</span><span>1 ay</span><span>Fiyat · gün</span><span>Sinyal</span></div>`
-    : `<div class="vlh"><span></span><span>Varlık</span>${hd('val', 'Portföyde')}<span class="vn">Son fiyat</span>${hd('gun', 'Gün')}<span>1 ay grafik</span>${hd('ay', '1 ay')}${hd('rsi', 'RSI')}${hd('skor', 'Skor')}<span style="text-align:right">Sinyal</span></div>`;
+    : `<div class="vlh"><span></span><span>Varlık</span>${hd('val', 'Portföyde')}<span class="vn">Son fiyat</span>${hd('gun', 'Gün')}<span class="vls">1 ay grafik</span>${hd('ay', '1 ay')}${hd('rsi', 'RSI')}${hd('skor', 'Skor')}<span style="text-align:right">Sinyal</span></div>`;
   box.innerHTML = L.length ? head + L.map(row).join('') : '<div class="empty">Eşleşen varlık yok.</div>';
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-vlf]'); if (b) { vlF = b.dataset.vlf; rVarlik(); } const h = e.target.closest('[data-vls]'); if (h) { vlS = h.dataset.vls; rVarlik(); } });

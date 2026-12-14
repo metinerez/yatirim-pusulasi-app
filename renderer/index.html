@@ -157,7 +157,10 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 .vlc.w .vlr:hover{background:var(--soft)}
 .vlc.w .vn{text-align:right;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}.vlc.w .vn small{display:block;font-size:12px;color:var(--mut)}
 .vlc.w .vlh span{white-space:nowrap}.vlc.w .vlh .vn{font-size:11px}.vlc.w .vlh [data-vls]{cursor:pointer}.vlc.w .vlh [data-vls]:hover,.vlc.w .vlh .on{color:var(--ink)}
-@media(max-width:1180px){.vlc.w .vlh,.vlc.w .vlr{grid-template-columns:40px minmax(130px,2fr) 118px 104px 66px 70px 64px 44px 50px 96px;gap:8px;padding:10px 12px}}
+.vlc.w{container-type:inline-size;overflow-x:auto!important}
+@container (max-width:1000px){.vlc.w .vlh,.vlc.w .vlr{grid-template-columns:38px minmax(120px,2fr) 112px 100px 64px 66px 62px 42px 50px 90px;gap:8px;padding:10px 12px}}
+@container (max-width:820px){.vlc.w .vls{display:none}.vlc.w .vlh,.vlc.w .vlr{grid-template-columns:36px minmax(96px,2fr) 96px 88px 58px 58px 36px 44px 78px;gap:8px;padding:9px 10px}}
+@container (max-width:680px){.vlc.w .vlh,.vlc.w .vlr{min-width:680px}}
 #side{display:none}
 @media(min-width:1000px){
 body.dk{display:grid;grid-template-columns:232px minmax(0,1fr);grid-template-rows:auto 1fr auto;min-height:100vh}
