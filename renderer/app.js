@@ -1320,25 +1320,48 @@ function androidNav() {
     if (!sh.hidden && (e.target.closest('#dahaSheet a') || !e.target.closest('.dsh'))) sh.hidden = true;
   });
 }
-var vlF = 'all';
+var vlF = 'all', vlS = 'val';
 function rVarlik() {
   const P = portfolio(), held = new Map(P.pos.filter(p => p.qty > 0).map(p => [p.sym, p])), q = ($('#vlQ').value || '').trim().toLocaleUpperCase('tr-TR');
   const all = Object.values(S.assets).filter(a => !a.risky).map(a => ({ a, p: held.get(a.sym), s: sig(a) }));
   const cnt = t => all.filter(x => t === 'all' || x.a.type === t).length;
   $('#vlF').innerHTML = [['all', 'Tümü'], ['fon', 'Fon'], ['hisse', 'Hisse'], ['emtia', 'Emtia'], ['coin', 'Kripto']].map(([t, l]) => `<button type="button" data-vlf="${t}" class="${vlF === t ? 'on' : ''}">${l} ${cnt(t)}</button>`).join('');
+  const dayCh = a => { const px = a.px || [], lo = lastOf(a), pv = px.length > 1 ? px[px.length - 2][4] : null; return lo.v && pv ? lo.v / pv - 1 : -1e9; };
+  const SK = { val: x => x.p?.value || 0, gun: x => dayCh(x.a), ay: x => x.s.st?.r1m ?? -1e9, rsi: x => x.s.comb?.t?.rsi ?? -1e9, skor: x => x.s.comb?.score ?? -1e9 };
   const L = all.filter(x => (vlF === 'all' || x.a.type === vlF) && (!q || x.a.sym.includes(q) || String(x.a.name || '').toLocaleUpperCase('tr-TR').includes(q)))
-    .sort((x, y) => (!!y.p - !!x.p) || (y.p?.value || 0) - (x.p?.value || 0) || x.a.sym.localeCompare(y.a.sym));
+    .sort((x, y) => (vlS !== 'val' && !ANDROID ? SK[vlS](y) - SK[vlS](x) : 0) || (!!y.p - !!x.p) || (y.p?.value || 0) - (x.p?.value || 0) || x.a.sym.localeCompare(y.a.sym));
   const row = ({ a, p, s }) => {
     const px = (a.px || []).slice(-23), lo = lastOf(a), prev = px.length > 1 ? px[px.length - 2][4] : null, d = lo.v && prev ? lo.v / prev - 1 : null;
     let sp = ''; if (px.length > 4) { const v = px.map(r => r[4]), mn = Math.min(...v), mx = Math.max(...v), w = 56, h = 20; sp = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${v.map((y, i) => `${i ? 'L' : 'M'}${(i / (v.length - 1) * w).toFixed(1)} ${(h - 2 - (mx > mn ? (y - mn) / (mx - mn) : .5) * (h - 4)).toFixed(1)}`).join('')}" fill="none" stroke="${v[v.length - 1] >= v[0] ? COL.up : COL.dn}" stroke-width="1.8" stroke-linecap="round"/></svg>`; }
     const lb = s.comb ? s.comb.label : null;
+    if (!ANDROID) { const rs = s.comb?.t?.rsi, sc = s.comb?.score;
+      return `<a class="vlr" data-go="${esc(a.sym)}" href="#analiz"><span class="vli">${ico(a.type, a.sym)}</span><span class="vln"><b>${esc(a.sym)}</b><small>${esc(a.name || CLS_AD[a.type] || '')}</small></span><span class="vn">${p ? `${fm(p.value)}<small>%${fmt(p.value / (P.value || 1) * 100, 1)} pay</small>` : '<span class="mut">—</span>'}</span><span class="vn"><b>${lo.v ? fp(lo.v) : '—'}</b></span><span class="vn ${cls(d)}">${d != null ? fpct(d) : ''}</span><span class="vls">${sp}</span><span class="vn ${cls(s.st?.r1m)}">${s.st?.r1m != null ? fpct(s.st.r1m) : '—'}</span><span class="vn">${rs != null ? fmt(rs, 0) : '—'}</span><span class="vn">${sc != null ? `<b>${sc > 0 ? '+' : ''}${sc}</b>` : '—'}</span><span class="vlg">${lb ? tagH(lb) : ''}</span></a>`; }
     return `<a class="vlr" data-go="${esc(a.sym)}" href="#analiz"><span class="vli">${ico(a.type, a.sym)}</span><span class="vln"><b>${esc(a.sym)}</b><small>${p ? `${fm(p.value)} · portföyde` : esc(a.name || CLS_AD[a.type] || '')}</small></span><span class="vls">${sp}</span><span class="vlp"><b>${lo.v ? fp(lo.v) : '—'}</b><small class="${cls(d)}">${d != null ? fpct(d) : ''}</small></span><span class="vlg">${lb ? tagH(lb) : ''}</span></a>`;
   };
-  $('#vlList').innerHTML = L.length ? `<div class="vlh"><span></span><span>Varlık</span><span>1 ay</span><span>Fiyat · gün</span><span>Sinyal</span></div>` + L.map(row).join('') : '<div class="empty">Eşleşen varlık yok.</div>';
+  const box = $('#vlList'); box.classList.toggle('w', !ANDROID);
+  const hd = (k, l) => `<span class="vn${vlS === k ? ' on' : ''}" data-vls="${k}" title="Bu sütuna göre sırala">${l}${vlS === k ? ' ↓' : ''}</span>`;
+  const head = ANDROID ? `<div class="vlh"><span></span><span>Varlık</span><span>1 ay</span><span>Fiyat · gün</span><span>Sinyal</span></div>`
+    : `<div class="vlh"><span></span><span>Varlık</span>${hd('val', 'Portföyde')}<span class="vn">Son fiyat</span>${hd('gun', 'Gün')}<span>1 ay grafik</span>${hd('ay', '1 ay')}${hd('rsi', 'RSI')}${hd('skor', 'Skor')}<span style="text-align:right">Sinyal</span></div>`;
+  box.innerHTML = L.length ? head + L.map(row).join('') : '<div class="empty">Eşleşen varlık yok.</div>';
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-vlf]'); if (b) { vlF = b.dataset.vlf; rVarlik(); } });
+document.addEventListener('click', e => { const b = e.target.closest('[data-vlf]'); if (b) { vlF = b.dataset.vlf; rVarlik(); } const h = e.target.closest('[data-vls]'); if (h) { vlS = h.dataset.vls; rVarlik(); } });
 document.addEventListener('input', e => { if (e.target.id === 'vlQ') rVarlik(); });
 setTimeout(androidNav, 0);
+// Masaüstü: geniş ekranda sol menü (başlık, menü ve tema solda; yenile ve zil sağ üstte)
+function deskLayout() {
+  if (ANDROID || $('#side')) return;
+  const side = document.createElement('aside'); side.id = 'side'; side.setAttribute('aria-label', 'Ana menü');
+  const h1 = document.querySelector('header .ttl h1'), nav = $('#nav'), thm = $('#thm'), ttl = h1.parentNode, wrap = nav.parentNode, tools = thm.parentNode;
+  const foot = document.createElement('div'); foot.className = 'sfoot'; foot.innerHTML = '<span class="xs mut">Görünüm</span>';
+  document.body.prepend(side); document.body.classList.add('dk');
+  const mq = matchMedia('(min-width: 1000px)');
+  const place = () => {
+    if (mq.matches) { side.append(h1, nav, foot); foot.append(thm); }
+    else { ttl.prepend(h1); wrap.insertBefore(nav, $('#subnav')); tools.prepend(thm); }
+  };
+  place(); mq.addEventListener ? mq.addEventListener('change', place) : mq.addListener(place);
+}
+setTimeout(deskLayout, 0);
 // Telefon: varlık sayfasında başparmak hizasında sabit düğmeler
 if (ANDROID) setTimeout(() => {
   const b = document.createElement('div'); b.id = 'aAct'; b.innerHTML = '<button type="button" class="ghost" id="aActAl"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0v4l2 3H4l2-3z"/></svg>Alarm kur</button><button type="button" id="aActTx">İşlem ekle</button>'; document.body.appendChild(b);
@@ -3269,16 +3292,19 @@ window.addEventListener('hashchange', () => { const d = $('#dahaSheet'); if (d) 
   db.doc('settings/main').onSnapshot(s => { if (s.exists) { S.settings = { ...S.settings, ...s.data() }; if (view === 'veri') rVeri(); render(); } }, () => { });
 })();
 
-/* ---------- Tema (Açık / Koyu / Sistem) ---------- */
+/* ---------- Tema (Açık / Gri / Koyu; seçim yoksa sistem) ---------- */
 (function tema() {
-  const set = t => {
-    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
-    try { localStorage.setItem('tema', t); } catch (e) { }
-    document.querySelectorAll('#thm button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const set = (t, save) => {
+    const ok = t === 'light' || t === 'dark' || t === 'gray';
+    if (ok) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+    if (save) try { localStorage.setItem('tema', t); } catch (e) { }
+    const eff = ok ? t : (mq.matches ? 'dark' : 'light');
+    document.querySelectorAll('#thm button').forEach(b => b.classList.toggle('on', b.dataset.t === eff));
   };
   let cur = 'auto'; try { cur = localStorage.getItem('tema') || 'auto'; } catch (e) { }
-  set(cur);
-  document.querySelectorAll('#thm button').forEach(b => b.addEventListener('click', () => { set(b.dataset.t); render(); }));
+  set(cur); mq.addEventListener && mq.addEventListener('change', () => { let c = 'auto'; try { c = localStorage.getItem('tema') || 'auto'; } catch (e) { } set(c); });
+  document.querySelectorAll('#thm button').forEach(b => b.addEventListener('click', () => { set(b.dataset.t, true); render(); }));
 })();
 
 

@@ -332,6 +332,11 @@ async function selftest() {
     result.news = Object.entries(data.news || {}).filter(([k]) => k.startsWith('k')).slice(0, 10);
     try { result.kapLink = (await fetch('https://www.kap.org.tr/tr/Bildirim/1702071', { signal: AbortSignal.timeout(20000) })).status; } catch (e) { result.kapLink = String(e); }
     await wait(3000); await shot('2-ana-guncel');
+    { const th = t => win.webContents.executeJavaScript(`document.querySelector('#thm [data-t="${t}"]').click()`);
+      await win.webContents.executeJavaScript("location.hash='varliklar'"); await wait(2000); await shot('20-varliklar');
+      await th('gray'); await wait(800); await shot('21-varliklar-gri'); await win.webContents.executeJavaScript("location.hash='ana'"); await wait(2000); await shot('22-ana-gri');
+      await th('dark'); await wait(800); await shot('23-ana-koyu'); await win.webContents.executeJavaScript("location.hash='hisseler'"); await wait(2000); await shot('24-hisseler-koyu');
+      await th('light'); await wait(500); result.tema = await win.webContents.executeJavaScript("({side:!!document.querySelector('#side nav'),dk:document.body.classList.contains('dk'),w:innerWidth,vl:document.querySelectorAll('#vlList .vlr').length})"); }
     await win.webContents.executeJavaScript("location.hash='fonlar'"); await wait(2500); await shot('3-fonlar');
     await win.webContents.executeJavaScript("location.hash='veri'"); await wait(1500); await shot('4-veri');
     await win.webContents.executeJavaScript("location.hash='emtia'"); await wait(2000); await shot('7-emtia');

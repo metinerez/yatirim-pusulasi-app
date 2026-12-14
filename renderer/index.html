@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="../node_modules/xlsx/dist/xlsx.full.min.js"></script>
-<script>try{const t=localStorage.getItem('tema');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{const t=localStorage.getItem('tema');if(t==='light'||t==='dark'||t==='gray')document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 /* VOICE: sakin, net bir masa aracı; bir gazetenin ekonomi grafik masası gibi
    IDEA: denetim raporu sayfası — önce rakam, sonra bulgu, sonra tablo
@@ -17,12 +17,14 @@
    LAYOUT: sekmeli tek sayfa; rakam önde, grafik ortada, tablo altta; 600px altında tek sütun */
 :root{color-scheme:light dark;
 /* Göz yormayan palet: saf beyaz/siyah yok, düşük doygunluk; koyu temada metin kırık beyaz */
---bg:light-dark(#f4f2ed,#14181d);--card:light-dark(#fbfaf7,#1a1f25);--ink:light-dark(#2b3036,#d5dbe1);--mut:light-dark(#69727c,#8b96a1);
---line:light-dark(#e2ded5,#29313a);--soft:light-dark(#ebe8e1,#20262d);--y:light-dark(#efe2b8,#3a3424);--yi:light-dark(#2b3036,#efe0b0);--ymut:light-dark(#5e5844,#b9ab84);
+--bg:light-dark(#f4f2ed,#1c2127);--card:light-dark(#fbfaf7,#232930);--ink:light-dark(#2b3036,#dde2e7);--mut:light-dark(#69727c,#9aa5b0);
+--line:light-dark(#e2ded5,#333b45);--soft:light-dark(#ebe8e1,#2a313a);--y:light-dark(#efe2b8,#3e3829);--yi:light-dark(#2b3036,#efe0b0);--ymut:light-dark(#5e5844,#b9ab84);
 --up:light-dark(#2e7a58,#62bd8f);--dn:light-dark(#b3513f,#df8270);--blue:light-dark(#3a6aa3,#86aedb);
---btn:light-dark(#3b4550,#c9d1d9);--btni:light-dark(#f7f5f0,#14181d);
+--btn:light-dark(#3b4550,#c9d1d9);--btni:light-dark(#f7f5f0,#1c2127);
 --gold:light-dark(#a8842f,#d3b062);--teal:light-dark(#3d7a80,#74b4ba);--orange:light-dark(#b9763f,#d99a68);--cpi:light-dark(#c07a3a,#d99a68);--shadow:light-dark(rgba(40,35,25,.10),rgba(0,0,0,.35))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Orta gri tema: ne parlak ne karanlık; metin kırık beyaz, renkler yumuşak */
+:root[data-theme=gray]{color-scheme:dark;--bg:#3d434a;--card:#474d55;--ink:#eef1f4;--mut:#bfc6cd;--line:#5a616b;--soft:#51585f;--y:#5d5641;--yi:#f4e9c6;--ymut:#d8cca6;--up:#88d8ad;--dn:#f4a596;--blue:#a8c8ee;--btn:#e3e8ec;--btni:#3d434a;--gold:#e6c67c;--teal:#95cdd2;--orange:#efb487;--cpi:#efb487;--shadow:rgba(0,0,0,.22)}
 *{box-sizing:border-box;min-width:0}
 a{color:var(--ink);text-underline-offset:3px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,'Segoe UI',system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;transition:background .2s,color .2s}
@@ -137,14 +139,59 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 #bellPanel .bi{display:block;padding:10px 14px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit;cursor:pointer}
 #bellPanel .bi:last-child{border-bottom:0}#bellPanel .bi.new{background:var(--soft)}#bellPanel .bi b{display:block;font-size:14px}#bellPanel .bi span{display:block;font-size:13px;color:var(--mut);margin-top:2px}#bellPanel .bi i{font-style:normal;font-size:11px;color:var(--mut)}
 .top .ttl{display:flex;flex-direction:column;gap:2px}.top .tools{gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}#refBtn .rfi{display:none}
+
+/* ===== Masaüstü tasarımı (1.26): sol menü, sade üst çubuk ===== */
+#refBtn.spin .rfi{animation:rfs 1s linear infinite}@keyframes rfs{to{transform:rotate(360deg)}}
+.vlf{display:flex;gap:6px;margin:10px 0;overflow-x:auto;scrollbar-width:none}
+.vlf button{flex:none;height:36px;min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;font-size:13px}
+.vlf button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.vlc{padding:0!important;overflow:hidden}
+.vlh,.vlr{display:grid;grid-template-columns:38px minmax(0,1fr) 58px 84px 50px;gap:8px;align-items:center;padding:9px 12px}
+.vlh{font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.4px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.vlr{border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);min-height:44px}.vlr:last-child{border-bottom:0}
+.vli{width:38px;height:38px;display:grid;place-items:center;border-radius:11px;background:var(--soft);overflow:hidden}.vli img,.vli svg{width:26px;height:26px}.vli .ti,.vli .ti-img{margin:0}
+.vln{min-width:0}.vln b{display:block;font-size:14px}.vln small{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vlp{text-align:right}.vlp b{display:block;font-size:14px;font-variant-numeric:tabular-nums}.vlp small{display:block;font-size:12px;font-weight:700}
+.vlg{justify-self:end}.vlg .tag{font-size:11px;padding:3px 6px}
+.vlc.w .vlh,.vlc.w .vlr{grid-template-columns:40px minmax(150px,2fr) 128px 112px 72px 70px 70px 48px 54px 104px;gap:12px;padding:10px 18px}
+.vlc.w .vlr:hover{background:var(--soft)}
+.vlc.w .vn{text-align:right;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}.vlc.w .vn small{display:block;font-size:12px;color:var(--mut)}
+.vlc.w .vlh span{white-space:nowrap}.vlc.w .vlh .vn{font-size:11px}.vlc.w .vlh [data-vls]{cursor:pointer}.vlc.w .vlh [data-vls]:hover,.vlc.w .vlh .on{color:var(--ink)}
+@media(max-width:1180px){.vlc.w .vlh,.vlc.w .vlr{grid-template-columns:40px minmax(130px,2fr) 118px 104px 66px 70px 64px 44px 50px 96px;gap:8px;padding:10px 12px}}
+#side{display:none}
+@media(min-width:1000px){
+body.dk{display:grid;grid-template-columns:232px minmax(0,1fr);grid-template-rows:auto 1fr auto;min-height:100vh}
+body.dk>#side{display:flex;flex-direction:column;gap:20px;grid-column:1;grid-row:1/-1;position:sticky;top:0;height:100vh;overflow:auto;background:var(--card);border-right:1px solid var(--line);padding:22px 12px 16px}
+body.dk>header,body.dk>main,body.dk>footer{grid-column:2}
+body.dk #side h1{font-size:20px;font-weight:800;letter-spacing:-.3px;margin:0;padding:0 10px}
+body.dk #side nav{flex-direction:column;margin:0;border:0;gap:2px;overflow:visible}
+body.dk #side nav a{border:0;border-radius:10px;padding:8px 12px;min-height:40px;font-size:14.5px;gap:11px;color:var(--mut)}
+body.dk #side nav a .ni,body.dk #side nav a .nb{width:20px;height:20px}
+body.dk #side nav a.on{background:var(--soft);color:var(--ink);box-shadow:inset 3px 0 0 var(--gold)}
+body.dk #side nav a:hover{color:var(--ink);background:color-mix(in srgb,var(--soft) 55%,transparent)}
+body.dk #side .sfoot{margin-top:auto;padding:0 6px;display:flex;flex-direction:column;gap:8px}
+body.dk #side .sfoot .xs{padding:0 4px}
+body.dk #side #thm{display:flex;width:100%}body.dk #side #thm button{flex:1;min-height:34px}
+body.dk header.band{position:sticky;top:0;z-index:12;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);padding:12px 32px 0;border-bottom:1px solid var(--line)}
+body.dk header.band .wrap,body.dk main.band .wrap{max-width:1320px}
+body.dk header .top{align-items:center;flex-wrap:nowrap;min-height:46px;padding-bottom:12px}
+body.dk header .ttl #refMsg{font-size:13px}
+body.dk #subnav:not([hidden]){padding:0 0 12px}
+body.dk main.band{padding:24px 32px 56px}
+body.dk #refBtn{display:inline-flex;align-items:center;gap:8px;min-height:42px;border-radius:12px;background:var(--card);border:1px solid var(--line);padding:0 14px}
+body.dk #refBtn .rfi{display:block}
+body.dk .bell{border-radius:12px}
+body.dk .card{border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 3px 12px rgba(0,0,0,.035)}
+body.dk .kpis{border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 3px 12px rgba(0,0,0,.035);background:var(--card)}
+}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header class="band"><div class="wrap">
-  <div class="top"><div class="ttl"><h1>Yatırım Pusulası</h1><span class="xs mut" id="refMsg"></span></div><div class="row tools" style="position:relative"><span class="thm" id="thm" role="group" aria-label="Tema"><button type="button" data-t="light">Açık</button><button type="button" data-t="dark">Koyu</button><button type="button" data-t="auto">Sistem</button></span><button class="ghost sm" id="refBtn" hidden aria-label="Verileri güncelle"><svg class="rfi" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span class="rft">Verileri güncelle</span></button><span class="chip" id="st"><i></i><span>Yükleniyor…</span></span><button type="button" id="bell" class="bell" aria-label="Bildirimler" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v3.6L4.3 15.5A1 1 0 0 0 5.2 17h13.6a1 1 0 0 0 .9-1.5L18 12.6V9a6 6 0 0 0-6-6zm0 19a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3z" fill="currentColor"/></svg><span id="bellN" hidden></span></button><div id="bellPanel" hidden role="dialog" aria-label="Bildirimler"></div></div></div>
+  <div class="top"><div class="ttl"><h1>Yatırım Pusulası</h1><span class="xs mut" id="refMsg"></span></div><div class="row tools" style="position:relative"><span class="thm" id="thm" role="group" aria-label="Tema"><button type="button" data-t="light">Açık</button><button type="button" data-t="gray">Gri</button><button type="button" data-t="dark">Koyu</button></span><button class="ghost sm" id="refBtn" hidden aria-label="Verileri güncelle"><svg class="rfi" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span class="rft">Verileri güncelle</span></button><span class="chip" id="st"><i></i><span>Yükleniyor…</span></span><button type="button" id="bell" class="bell" aria-label="Bildirimler" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v3.6L4.3 15.5A1 1 0 0 0 5.2 17h13.6a1 1 0 0 0 .9-1.5L18 12.6V9a6 6 0 0 0-6-6zm0 19a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3z" fill="currentColor"/></svg><span id="bellN" hidden></span></button><div id="bellPanel" hidden role="dialog" aria-label="Bildirimler"></div></div></div>
   <nav id="nav">
-    <a href="#ana" data-t="ana"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Ana sayfa</a><a href="#fonlar" data-t="fonlar"><svg class="nb" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect width="24" height="24" rx="6.5" fill="#1f8a87"/><circle cx="12" cy="12.6" r="6.4" fill="#fff" opacity=".55"/><path d="M12 12.6V6.2a6.4 6.4 0 0 1 6.4 6.4z" fill="#fff"/><path d="M12.9 11.7V5.3a6.4 6.4 0 0 1 6.4 6.4z" fill="#fff" transform="translate(-.2 .2)" opacity="0"/><path d="M12 12.6l4.5 4.5A6.4 6.4 0 0 1 5.6 12.6z" fill="#fff" opacity=".85"/></svg>Fonlar</a><a href="#hisseler" data-t="hisseler"><svg class="nb" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect width="24" height="24" rx="6.5" fill="#2f6bd8"/><path d="M7 6v12M12 4.5v13M17 8v10" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/><rect x="5.3" y="9" width="3.4" height="6" rx=".8" fill="#fff"/><rect x="10.3" y="7" width="3.4" height="7.5" rx=".8" fill="#fff" opacity=".7"/><rect x="15.3" y="10" width="3.4" height="5.5" rx=".8" fill="#fff"/></svg>Hisseler</a><a href="#emtia" data-t="emtia"><svg class="nb" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect width="24" height="24" rx="6.5" fill="#c99a1e"/><path d="M4 18.5l1.8-4.6h5.6l1.8 4.6z" fill="#fff"/><path d="M10.8 18.5l1.8-4.6h5.6l1.8 4.6z" fill="#fff" opacity=".85"/><path d="M7.4 12.9l1.8-4.6h5.6l1.8 4.6z" fill="#fff"/><path d="M9.7 9.4h2.2" stroke="#c99a1e" stroke-width=".9" stroke-linecap="round"/></svg>Emtia</a><a href="#coin" data-t="coin"><svg class="nb" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect width="24" height="24" rx="6.5" fill="#e8862a"/><circle cx="12" cy="12" r="7" fill="#fff"/><path d="M10 8v8M10 8h3.2a2 2 0 0 1 0 4H10m0 0h3.6a2 2 0 0 1 0 4H10M11.2 6.6V8M11.2 16v1.4M13 6.6V8M13 16v1.4" fill="none" stroke="#e8862a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Kripto</a><a href="#plan" data-t="plan"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Plan</a><a href="#incele" data-t="incele"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>İncele</a><a href="#veri" data-t="veri"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Ayarlar</a>
+    <a href="#ana" data-t="ana"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Ana sayfa</a><a href="#varliklar" data-t="varliklar"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Varlıklar</a><a href="#fonlar" data-t="fonlar"><svg class="nb" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect width="24" height="24" rx="6.5" fill="#1f8a87"/><circle cx="12" cy="12.6" r="6.4" fill="#fff" opacity=".55"/><path d="M12 12.6V6.2a6.4 6.4 0 0 1 6.4 6.4z" fill="#fff"/><path d="M12.9 11.7V5.3a6.4 6.4 0 0 1 6.4 6.4z" fill="#fff" transform="translate(-.2 .2)" opacity="0"/><path d="M12 12.6l4.5 4.5A6.4 6.4 0 0 1 5.6 12.6z" fill="#fff" opacity=".85"/></svg>Fonlar</a><a href="#hisseler" data-t="hisseler"><svg class="nb" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect width="24" height="24" rx="6.5" fill="#2f6bd8"/><path d="M7 6v12M12 4.5v13M17 8v10" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/><rect x="5.3" y="9" width="3.4" height="6" rx=".8" fill="#fff"/><rect x="10.3" y="7" width="3.4" height="7.5" rx=".8" fill="#fff" opacity=".7"/><rect x="15.3" y="10" width="3.4" height="5.5" rx=".8" fill="#fff"/></svg>Hisseler</a><a href="#emtia" data-t="emtia"><svg class="nb" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect width="24" height="24" rx="6.5" fill="#c99a1e"/><path d="M4 18.5l1.8-4.6h5.6l1.8 4.6z" fill="#fff"/><path d="M10.8 18.5l1.8-4.6h5.6l1.8 4.6z" fill="#fff" opacity=".85"/><path d="M7.4 12.9l1.8-4.6h5.6l1.8 4.6z" fill="#fff"/><path d="M9.7 9.4h2.2" stroke="#c99a1e" stroke-width=".9" stroke-linecap="round"/></svg>Emtia</a><a href="#coin" data-t="coin"><svg class="nb" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect width="24" height="24" rx="6.5" fill="#e8862a"/><circle cx="12" cy="12" r="7" fill="#fff"/><path d="M10 8v8M10 8h3.2a2 2 0 0 1 0 4H10m0 0h3.6a2 2 0 0 1 0 4H10M11.2 6.6V8M11.2 16v1.4M13 6.6V8M13 16v1.4" fill="none" stroke="#e8862a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Kripto</a><a href="#plan" data-t="plan"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Plan</a><a href="#incele" data-t="incele"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>İncele</a><a href="#veri" data-t="veri"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Ayarlar</a>
   </nav>
   <div id="subnav" hidden></div>
 </div></header>
