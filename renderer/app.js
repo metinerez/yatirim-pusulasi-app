@@ -27,7 +27,7 @@ const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('
 /* ---------------- Durum ve saklama ---------------- */
 const S = { assets: {}, txns: {}, settings: { rf: '', infl: '' }, cpi: {}, news: [] };
 let db = null; const LS = 'yatirim-pusulasi-v1';
-const setSt = (txt, k) => { const c = $('#st'); c.className = 'chip ' + (k || ''); c.lastElementChild.textContent = txt; };
+const setSt = (txt, k) => { const c = $('#st'); c.className = 'chip ' + (k || ''); c.lastElementChild.textContent = txt; c.title = txt; };
 function loadLocal() { try { const j = JSON.parse(localStorage.getItem(LS) || 'null'); if (j) { S.assets = j.assets || {}; S.txns = j.txns || {}; S.settings = { ...S.settings, ...(j.settings || {}) }; S.cpi = j.cpi || {}; S.news = j.news || []; return true; } } catch (e) { } return false; }
 function saveLocal() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { } }
 const chain = {};
