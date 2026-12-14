@@ -3115,8 +3115,11 @@ $('#qBtn').addEventListener('click', async () => {
   $('#qMsg').textContent = `${n} fiyat güncellendi.` + (bad.length ? ` Okunamayan: ${bad.slice(0, 3).join(', ')}` : ''); if (n) $('#qTxt').value = ''; render();
 });
 // PC ↔ telefon eşitlemesi (Dropbox) kartı
-async function rSync() {
+var syMsg = '', syBusy = false;
+async function rSync(force) {
   if (!DESK || !window.pusula.syncStatus) return; let box = $('#syncBox');
+  // Kod girilirken (kutuda yazı varsa ya da odaktaysa) kartı yeniden çizme: yapıştırılan kod silinmesin
+  const ci = $('#syCode'); if (!force && ci && (ci.value || document.activeElement === ci || syBusy)) return;
   if (!box) { const dc = $('#deskCard'); if (!dc) return; box = document.createElement('div'); box.className = 'card'; box.id = 'syncBox'; box.style.marginBottom = '18px'; dc.before(box); }
   const st = await window.pusula.syncStatus(), other = ANDROID ? 'bilgisayardaki' : 'telefondaki';
   box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">PC ↔ telefon eşitlemesi</h3>${st.connected ? '<span class="sm up"><b>Bağlı · Dropbox</b></span>' : '<span class="sm mut">Bağlı değil</span>'}</div>
@@ -3124,13 +3127,20 @@ async function rSync() {
     ${st.connected ? `<div class="lv" style="margin-bottom:10px"><span>Son eşitleme</span><span>${st.last ? new Date(st.last).toLocaleString('tr-TR') : 'henüz yok'}</span>${st.err ? `<span>Son hata</span><span class="dn sm">${esc(st.err)}</span>` : ''}</div>
       <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="sm" id="syNow">Şimdi eşitle</button><button type="button" class="ghost sm" id="syOff">Bağlantıyı kes</button></div>`
     : `<ol class="sm" style="margin:0 0 10px;padding-left:20px"><li><b>Dropbox ile bağlan</b>a dokun; açılan sayfada Gmail hesabınla gir ve <b>İzin ver</b> de.</li><li>Dropbox'un gösterdiği kodu kopyala, aşağıya yapıştırıp <b>Bağla</b> de.</li></ol>
-      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="sm" id="syAuth">Dropbox ile bağlan</button><input id="syCode" placeholder="Dropbox kodu" style="max-width:260px" autocomplete="off"><button type="button" class="ghost sm" id="syGo">Bağla</button></div>`}`;
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="sm" id="syAuth">Dropbox ile bağlan</button><input id="syCode" placeholder="Dropbox kodunu buraya yapıştır" style="max-width:280px" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="ghost sm" id="syGo">Bağla</button></div>`}<p class="sm" id="syMsg" style="margin:8px 0 0">${syMsg}</p>`;
 }
 document.addEventListener('click', async e => {
   if (!DESK || !window.pusula.syncStatus) return; const t = e.target;
-  if (t.closest('#syAuth')) { await window.pusula.syncAuth(); toast('Dropbox sayfası açıldı. İzin verdikten sonra kodu buraya yapıştır.'); return; }
-  if (t.closest('#syGo')) { const c = ($('#syCode').value || '').trim(); if (c.length < 10) return toast('Dropbox kodunu yapıştır.'); const b = t.closest('#syGo'); b.disabled = true; b.textContent = 'Bağlanıyor…'; const r = await window.pusula.syncConnect(c); if (r && r.err) { toast('Bağlanamadı: ' + r.err); } else toast(r && (r.down || r.up) ? `Bağlandı ve eşitlendi${r.added ? ` · ${r.added} yeni varlık` : ''}.` : 'Bağlandı.'); rSync(); return; }
-  if (t.closest('#syNow')) { const b = t.closest('#syNow'); b.disabled = true; b.textContent = 'Eşitleniyor…'; const r = await window.pusula.syncNow(); toast(r && r.err ? 'Eşitlenemedi: ' + r.err : r && (r.down || r.up) ? `Eşitlendi: ${r.down ? 'bu cihaz güncellendi' : ''}${r.down && r.up ? ', ' : ''}${r.up ? 'değişiklikler gönderildi' : ''}${r.conflicts ? ` · ${r.conflicts} kayıtta son değişiklik seçildi` : ''}.` : 'Her şey güncel.'); rSync(); return; }
+  const setM = (h) => { syMsg = h; const m = $('#syMsg'); if (m) m.innerHTML = h; };
+  if (t.closest('#syAuth')) { await window.pusula.syncAuth(); setM('<span class="mut">Dropbox sayfası açıldı. <b>İzin ver</b> dedikten sonra çıkan kodu kopyala, yukarıdaki kutuya yapıştır ve <b>Bağla</b>\'ya bas. Bu düğmeye yeniden basarsan önceki kod geçersiz olur.</span>'); return; }
+  if (t.closest('#syGo')) {
+    const c = ($('#syCode').value || '').replace(/\s+/g, ''); if (c.length < 10) { setM('<span class="dn">Önce Dropbox\'un verdiği kodu kutuya yapıştır.</span>'); return; }
+    const b = t.closest('#syGo'); b.disabled = true; b.textContent = 'Bağlanıyor…'; syBusy = true; setM('<span class="mut">Dropbox\'a bağlanılıyor ve ilk eşitleme yapılıyor…</span>');
+    let r; try { r = await window.pusula.syncConnect(c); } catch (err) { r = { err: String(err.message || err) }; } syBusy = false;
+    if (r && r.err) { const m = /invalid_grant|code.*(expired|doesn't exist|invalid)|verifier/i.test(r.err) ? 'Kod geçersiz ya da süresi dolmuş. <b>Dropbox ile bağlan</b>\'a bir kez daha bas, yeni kodu yapıştır.' : esc(r.err); setM(`<span class="dn">Bağlanamadı: ${m}</span>`); b.disabled = false; b.textContent = 'Bağla'; return; }
+    setM(`<span class="up">Bağlandı${r && (r.down || r.up) ? ` ve eşitlendi${r.added ? ` · ${r.added} yeni varlık` : ''}` : ''}.</span>`); const ci = $('#syCode'); if (ci) ci.value = ''; rSync(true); return;
+  }
+  if (t.closest('#syNow')) { const b = t.closest('#syNow'); b.disabled = true; b.textContent = 'Eşitleniyor…'; const r = await window.pusula.syncNow(); syMsg = r && r.err ? `<span class="dn">Eşitlenemedi: ${esc(r.err)}</span>` : `<span class="up">Eşitlendi · ${new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>`; toast(r && r.err ? 'Eşitlenemedi: ' + r.err : r && (r.down || r.up) ? `Eşitlendi: ${r.down ? 'bu cihaz güncellendi' : ''}${r.down && r.up ? ', ' : ''}${r.up ? 'değişiklikler gönderildi' : ''}${r.conflicts ? ` · ${r.conflicts} kayıtta son değişiklik seçildi` : ''}.` : 'Her şey güncel.'); rSync(); return; }
   if (t.closest('#syOff')) { if (!confirm('Dropbox bağlantısı kesilsin mi? Verilerin bu cihazda kalır; Dropbox\'taki eşitleme dosyası silinmez.')) return; await window.pusula.syncDisconnect(); toast('Bağlantı kesildi.'); rSync(); }
 });
 if (window.pusula && window.pusula.onSync) window.pusula.onSync(r => { if (r && (r.down || r.added)) nbAdd({ title: 'Eşitleme', body: `${ANDROID ? 'Bilgisayardan' : 'Telefondan'} gelen değişiklikler alındı${r.added ? ` · ${r.added} yeni varlık` : ''}.` }); if (r && (r.down || r.added)) toast(`${ANDROID ? 'Bilgisayardan' : 'Telefondan'} gelen değişiklikler eşitlendi${r.added ? ` · ${r.added} yeni varlık` : ''}.`); if (view === 'veri') rSync(); });

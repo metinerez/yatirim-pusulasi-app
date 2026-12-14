@@ -205,6 +205,7 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
     if (/\/\/guncelle/.test(u)) refresh('test');
     // Test: uygulama kendini eski sürüm sanıp yayındaki APK'yı indirir ve kurulum ekranını açar
     if (/\/\/guncellemetest/.test(u)) { await updateCheck(true, '0.0.1'); for (let k = 0; k < 60 && updateInfo && updateInfo.state !== 'ready'; k++) { if (updateInfo.state === 'ask' || updateInfo.state === 'available') updDownload(); await new Promise(r => setTimeout(r, 2000)); } console.log('GUNCELLEME_TEST ' + JSON.stringify(updateInfo)); if (updateInfo && updateInfo.state === 'ready') { const ok = await updateInstall(); console.log('GUNCELLEME_TEST kurulum açıldı ' + ok); } }
+    if (/\/\/dropboxtest/.test(u)) { try { await syncStore.set('dropbox-pkce', { v: 'testdogrulayici0123456789abcdefghijklmnopqrstuvwxyz', at: Date.now() }); const r = await syncer.connect('gecersizkod1234567890'); console.log('PUSULA_DBX ' + JSON.stringify(r)); } catch (e) { console.log('PUSULA_DBX hata ' + (e.message || e)); } }
     if (/\/\/bgtest/.test(u)) { const r = await window.pusula.bgTest(); console.log('ARKAPLAN test tetiklendi ' + r); }
   });
 })();

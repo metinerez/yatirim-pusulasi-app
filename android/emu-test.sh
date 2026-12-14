@@ -26,6 +26,8 @@ adb shell dumpsys notification --noredact | grep -E "android.title=|android.text
 adb shell cmd statusbar expand-notifications; sleep 3; adb exec-out screencap -p > emu/40-bildirimler.png; adb shell cmd statusbar collapse
 adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/veri" $P; sleep 6; adb exec-out screencap -p > emu/41-ayarlar.png
 adb logcat -d | grep -E "ARKAPLAN|BackgroundRunner|bgSync" | head -40 > emu/arkaplan.txt
+adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://dropboxtest" $P; sleep 15
+adb logcat -d | grep -E "PUSULA_DBX" | head -5 > emu/dropbox.txt
 # Uygulama içi güncelleme: indir ve Android kurulum ekranını aç
 adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://guncellemetest" $P; sleep 60
 adb exec-out screencap -p > emu/50-guncelleme.png
