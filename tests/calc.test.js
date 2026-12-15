@@ -130,3 +130,29 @@ test('dövize bağlılık: kalemler doğru paraya, nakit kendi parasına yazıl�
 test('portföy fonksiyonları: yalnız TL nakitte döviz payı sıfır', () => {
   const X = C.fxExposure({ rows: [] }, [{ cur: 'TRY', tl: 50 }]); near(X.doviz, 0); near(X.sh.TRY, 1);
 });
+
+test('seçim performansı: ölçütle aynı giden varlıkta fark sıfır; ölçütü geçen artı', () => {
+  const ser = (g) => Array.from({ length: 400 }, (_, i) => [new Date(Date.UTC(2025, 0, 1) + i * 864e5).toISOString().slice(0, 10), 100 * Math.pow(1 + g, i)]);
+  const B = ser(.001), A = ser(.001), A2 = ser(.002);
+  const tx = [{ sym: 'A', side: 'AL', qty: 10, price: A[10][1], d: A[10][0] }, { sym: 'B', side: 'AL', qty: 10, price: A2[10][1], d: A2[10][0] }];
+  const r = C.selectionAttr({ tx, px: { A, B: A2 }, bench: { x: B }, benchOf: { A: 'x', B: 'x' }, to: A[399][0] });
+  const a = r.rows.find(x => x.sym === 'A'), b = r.rows.find(x => x.sym === 'B');
+  assert.ok(Math.abs(a.ex) < 1, 'aynı giden: ' + a.ex);
+  assert.ok(b.ex > 0 && b.r > b.rb, 'ölçütü geçen: ' + b.ex);
+  near(a.r, A[399][1] / A[10][1] - 1, 1e-6); near(b.r - b.rb, (A2[399][1] / A2[10][1]) - (B[399][1] / B[10][1]), 1e-6);
+});
+test('seçim performansı: satış ve temettü nakit akışı sayılır, kapanan pozisyon da değerlendirilir', () => {
+  const S = Array.from({ length: 200 }, (_, i) => [new Date(Date.UTC(2025, 0, 1) + i * 864e5).toISOString().slice(0, 10), 100]);
+  const tx = [{ sym: 'D', side: 'AL', qty: 10, price: 100, d: S[5][0] }, { sym: 'D', side: 'SAT', qty: 10, price: 100, d: S[150][0] }];
+  const r = C.selectionAttr({ tx, divs: [{ sym: 'D', d: S[60][0], net: 50 }], px: { D: S }, bench: { x: S }, benchOf: { D: 'x' }, to: S[199][0] });
+  const d = r.rows[0]; assert.equal(d.open, false);
+  near(d.gain, 50, 1e-6);     // fiyat sabit: tek kazanç temettü
+  near(d.ex, 50, 1e-6);       // ölçüt de sabit: fark tam temettü kadar
+});
+
+test('seçim performansı: dönem başı verilirse önceki değer o gün alınmış sayılır', () => {
+  const A = Array.from({ length: 400 }, (_, i) => [new Date(Date.UTC(2025, 0, 1) + i * 864e5).toISOString().slice(0, 10), i < 200 ? 100 : 100 + (i - 200)]);
+  const B = A.map(([d], i) => [d, 100]);
+  const r = C.selectionAttr({ tx: [{ sym: 'A', side: 'AL', qty: 1, price: 50, d: A[0][0] }], px: { A }, bench: { x: B }, benchOf: { A: 'x' }, to: A[399][0], from: A[199][0] });
+  near(r.rows[0].inv, 100); near(r.rows[0].ex, A[399][1] - 100, 1e-6);
+});

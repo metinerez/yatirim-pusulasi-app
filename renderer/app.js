@@ -3431,8 +3431,8 @@ function aiContext(a) {
   if (a.type === 'fon') { const fh = (a.hold || a.fh || []).slice ? (a.hold || []).slice(0, 10) : []; if (fh.length) o.fon_icerigi_ilk10 = fh.map(h => `${h.ad || h.sym || h.k || ''} ${h.w != null ? pctS(h.w) : ''}`.trim()); }
   const N = (S.news || []).filter(n => n && n.t && n.d && (n.ilgili || []).includes(a.sym)).sort((x, y) => String(y.d).localeCompare(String(x.d))).slice(0, 12);
   if (N.length) o.son_haberler = N.map(n => `${String(n.d).slice(0, 10)} · ${n.kat === 'kap' ? 'KAP' : (n.kaynak || 'haber')}: ${String(n.t).slice(0, 180)}`);
-  if (KG) { try { o.yontem_karnesi_3ay = FACT.filter(F => !F.only || F.only === a.type).map(F => { const R = factorTable(KG.obs, F, 63, 5); return `${F.ad}: ${KV[R.verdict][1]}${R.spread != null ? ` (en iyi−en kötü grup farkı ${pctS(R.spread)})` : ''}`; }); } catch (e) { } }
-  else o.yontem_karnesi_3ay = 'henüz hesaplanmadı';
+  if (KG) { try { o.yontem_karnesi_6ay = FACT.filter(F => !F.only || F.only === a.type).map(F => { const R = factorTable(KG.obs, F, 126, 5); return `${F.ad}: ${KV[R.verdict][1]}${R.spread != null ? ` (en iyi−en kötü grup farkı ${pctS(R.spread)})` : ''}`; }); } catch (e) { } }
+  else o.yontem_karnesi_6ay = 'henüz hesaplanmadı';
   return o;
 }
 const AI_TR = { olumlu: ['up', 'Olumlu'], notr: ['mut', 'Nötr'], olumsuz: ['dn', 'Olumsuz'] };
@@ -3524,7 +3524,7 @@ function karneIleri() {
   return { rows, HZ, days: new Set(rows.map(r => r.d)).size, from: rows.length ? rows.map(r => r.d).sort()[0] : null };
 }
 // 2) Geçmiş test: ağır hesap, parça parça; sonuç önbellekte
-let KG = null, KGbusy = false, KGh = 63;
+let KG = null, KGbusy = false, KGh = 126;   // varsayılan vade 6 ay: kullanıcı orta ve uzun vadeli düşünüyor
 async function karneGecmisHesapla() {
   if (KGbusy) return; KGbusy = true; const key = JSON.stringify(S.settings.sigW || null) + Object.values(S.assets).map(a => a.sym + ':' + (a.px || []).length + ':' + (a.fin || []).length).join(',');
   if (KG && KG.key === key) { KGbusy = false; return; }
@@ -3556,6 +3556,7 @@ function factorHtml(R, F, h) {
 }
 function rKarne() {
   const oz = $('#krOzet'), ge = $('#krGecmis'), il = $('#krIleri'), fo = $('#krFon'); if (!oz) return;
+  try { rSecim(); } catch (e) { console.error(e); }
   if (!DESK) { oz.innerHTML = '<p class="sm mut" style="margin:0">Karne masaüstü uygulamasında hesaplanır.</p>'; return; }
   // Geçmiş test
   if (!KG) { ge.innerHTML = `<h3>Geçmiş test</h3><p class="sm mut" data-krp>Hesaplanıyor…</p>`; oz.innerHTML = '<h3>Özet</h3><p class="sm mut" style="margin:0">Geçmiş test hesaplanıyor…</p>'; setTimeout(() => karneGecmisHesapla(), 50); }
@@ -3605,18 +3606,61 @@ function rKarneAi() {
   }
   box.innerHTML = html;
 }
+/* ---------- Senin seçimlerin: her varlık, aynı para aynı günlerde ölçüte yatırılsaydı? ---------- */
+let SCp = 'all';
+function benchSeries() {
+  const B = S.bench || {}, M = S.macro || {}, o = { xu100: B.xu100 || (M.px && M.px['XU100.IS']), spx: B.spx, gold: B.gold, usd: B.usd };
+  const btc = Object.values(S.assets).find(a => a.type === 'coin' && coinB(a.sym) === 'BTC'); if (btc && (btc.px || []).length) o.btc = btc.px.map(x => [x[0], x[4]]);
+  else if (M.stress && M.stress['BTC-USD'] && B.usd) o.btc = tlSeries(M.stress['BTC-USD'], B.usd);
+  const ppk = (M.ppk || []).slice().sort((a, b) => a[0].localeCompare(b[0])); if (ppk.length) { const out = []; let v = 100, k = 0, r = ppk[0][1]; const d0 = Date.parse(ppk[0][0]), dE = Date.now(); for (let t = d0; t <= dE; t += 864e5) { const d = new Date(t).toISOString().slice(0, 10); while (k < ppk.length && ppk[k][0] <= d) r = ppk[k++][1]; v *= Math.pow(1 + r / 100, 1 / 365); out.push([d, v]); } o.faiz = out; }
+  return o;
+}
+const BNAD = { xu100: 'BIST 100', spx: 'S&P 500 (TL)', gold: 'Gram altın', usd: 'Dolar', btc: 'Bitcoin (TL)', faiz: 'Politika faizi' };
+const bnAd = k => Array.isArray(k) ? k.map(([kk, w]) => `%${Math.round(w * 100)} ${BNAD[kk]}`).join(' + ') : BNAD[k] || k;
+function benchOfAsset(a) {
+  if (a.type === 'hisse') return isBist(a) ? 'xu100' : 'spx';
+  if (a.type === 'emtia') return 'gold'; if (a.type === 'coin') return 'btc';
+  if (a.type === 'fon') { let r = null; try { r = fonRows().find(x => x.kod === a.sym); } catch (e) { } const t = ((r ? r.tur + ' ' + r.ad : '') + ' ' + (a.name || '')).toLocaleLowerCase('tr-TR');
+    if (/para piyasas|kısa vadeli|likit/.test(t)) return 'faiz';
+    if (/eurobond|döviz|dolar/.test(t)) return 'usd';
+    if (/altın|kıymetli|gümüş/.test(t)) return 'gold';
+    if (/yabancı|global|abd|amerika|nasdaq|s&p|yurt ?dışı/.test(t)) return 'spx';
+    if (/borçlanma|tahvil|bono|kira sertifika|sukuk/.test(t)) return 'faiz';
+    if (/hisse/.test(t)) return 'xu100';
+    return [['xu100', .5], ['faiz', .5]]; }
+  return null;
+}
+function rSecim() {
+  const box = $('#krSecim'); if (!box) return; const tx = TX(); if (!tx.length) { box.innerHTML = '<h3>Senin seçimlerin</h3><p class="sm mut" style="margin:0">İşlem girildikçe burada, aldığın her varlığın aynı parayla basit bir alternatife (BIST 100, altın, faiz…) göre ne kadar kazandırdığı görünecek.</p>'; return; }
+  const bench = benchSeries(), px = {}, benchOf = {}, has = k => Array.isArray(k) ? k.every(([kk]) => (bench[kk] || []).length) : (bench[k] || []).length;
+  for (const a of Object.values(S.assets)) { px[a.sym] = (a.px || []).map(x => [x[0], x[4]]); let k = benchOfAsset(a); if (k && !has(k)) k = Array.isArray(k) ? (has('xu100') ? 'xu100' : null) : k === 'faiz' && has('usd') ? null : null; benchOf[a.sym] = k; }
+  const td = today(), from = SCp === 'all' ? null : new Date(Date.now() - (SCp === '3y' ? 3 * 365 : 365) * 864e5).toISOString().slice(0, 10);
+  let R = null; try { R = C.selectionAttr({ tx, divs: Object.values(S.divs || {}), px, bench, benchOf, to: td, from }); } catch (e) { console.error(e); }
+  const seg = `<div class="seg">${[['all', 'Tümü'], ['3y', 'Son 3 yıl'], ['1y', 'Son 12 ay']].map(([k, l]) => `<button type="button" data-scp="${k}" class="${SCp === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  if (!R || !R.rows.length) { box.innerHTML = `<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Senin seçimlerin</h3>${seg}</div><p class="sm mut" style="margin:8px 0 0">Bu dönem için hesaplanacak işlem ya da ölçüt verisi yok (ölçüt serileri ilk tam güncellemeden sonra gelir).</p>`; return; }
+  const by = {}; for (const r of R.rows) { const t = S.assets[r.sym]?.type || 'diger'; by[t] = (by[t] || 0) + r.ex; }
+  const pc = v => v == null ? '—' : `<span class="${v > 0 ? 'up' : v < 0 ? 'dn' : ''}">${fpct(v)}</span>`, tl = v => `<b class="${v > 0 ? 'up' : v < 0 ? 'dn' : ''}">${v >= 0 ? '+' : '−'}${fm(Math.abs(v))}</b>`;
+  const win = R.rows.filter(r => r.ex > 0).length;
+  box.innerHTML = `<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Senin seçimlerin · aynı para ölçüte yatırılsaydı</h3>${seg}</div>
+    <p style="margin:10px 0 4px;font-size:16px">Seçimlerin, aynı günlerde aynı tutarı ölçütlere yatırmaya göre toplam ${tl(R.ex)} ${R.ex >= 0 ? 'fazla kazandırdı' : 'daha az kazandırdı'}.</p>
+    <p class="sm mut" style="margin:0 0 6px">${R.rows.length} varlığın ${win}'i ölçütünü geçti · sınıflara göre: ${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${CLS_AD[k] || k} ${tl(v)}`).join(' · ')}</p>
+    <div class="scroll"><table><thead><tr><th>Varlık</th><th>Ölçüt</th><th class="n">Başlangıç</th><th class="n">Yatırılan</th><th class="n">Getirin</th><th class="n">Ölçüt</th><th class="n">Fark (TL)</th></tr></thead><tbody>
+    ${R.rows.map(r => `<tr><td>${ico(S.assets[r.sym]?.type, r.sym)}<b>${esc(r.sym)}</b>${r.open ? '' : ' <span class="xs mut">kapandı</span>'}</td><td class="sm">${esc(bnAd(r.bench))}</td><td class="n">${esc(dtr(r.from))}</td><td class="n">${fm(r.inv)}</td><td class="n">${pc(r.r)}</td><td class="n">${pc(r.rb)}</td><td class="n">${tl(r.ex)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="xs mut" style="margin:8px 0 0">Nasıl hesaplanır: her alımda aynı TL o varlığın ölçütüne, her satış ve temettüde aynı TL ölçütten çekilmiş sayılır ("gölge portföy"). Fark = bugünkü gerçek değer − gölge portföyün bugünkü değeri (satılan pozisyonda gerçek değer 0, satıştan gelen para iki tarafta da aynı). Getiri, toplam yatırılana göre basit getiridir (yıllıklandırılmamış). Ölçüt türe göre otomatik: BIST hissesi → BIST 100, yurt dışı → S&P 500 (TL), emtia → gram altın, kripto → Bitcoin, para piyasası ve borçlanma fonu → politika faizi (brüt), karma ve değişken fon → yarı BIST 100 yarı faiz. Vergi ve stopaj dahil değil.</p>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-scp]'); if (b) { SCp = b.dataset.scp; rSecim(); } });
 // Sinyal formülünü karneye göre ayarla: öneri, görmediği dönemde deneme sonucu, uygula / varsayılana dön
 const grpH = o => (o.type === 'hisse' ? (S.assets[o.sym] && isBist(S.assets[o.sym]) ? 'bist' : 'yurtdisi') : o.type);
 function rKarneAyar() {
   const box = $('#krAyar'); if (!box) return; if (!KG) { box.innerHTML = '<h3>Sinyal formülü</h3><p class="sm mut" style="margin:0">Geçmiş test bitince öneri çıkar.</p>'; return; }
-  const cal = C.calibrate(KG.obs, 63, grpH), cur = C.weightsOf(S.settings.sigW), W = cal.W, on = !!S.settings.sigW;
+  const cal = C.calibrate(KG.obs, KGh, grpH), cur = C.weightsOf(S.settings.sigW), W = cal.W, on = !!S.settings.sigW;
   const pc = v => Math.round(v * 100), icS = r => r && r.ic != null ? `${r.ic > 0 ? '+' : ''}${fmt(r.ic, 2)}${Math.abs(r.t) >= 2 ? '' : ' <span class="xs mut">(anlamsız)</span>'}` : '—';
   const fdesc = w => `Hisse: <b>%${pc(w.t)} teknik + %${pc(w.f)} temel</b>${w.dc < 1 ? `, puan ×${fmt(w.dc, 2)} (güven düşük)` : ''} · Fon, emtia, kripto: <b>teknik${w.dt < 1 ? ` ×${fmt(w.dt, 2)}` : ''}</b>`;
   const V = { iyi: ['up', 'Önerilen ağırlıklar, görmediği dönemde varsayılandan anlamlı biçimde daha iyi sıraladı.'], ayni: ['mut', 'Görmediği dönemde varsayılanla aynı başarıda; değiştirmenin faydası belirsiz.'], zayif: ['mut', 'Görmediği dönemde biraz daha iyi göründü, ama fark anlamlı değil (rastlantı olabilir). Uygulamak isteğe bağlı; bekleyip ileriye dönük kayıtla doğrulamak daha sağlam.'], kotu: ['dn', 'Görmediği dönemde varsayılandan kötü; önerilmez (geçmişe fazla uyum riski).'], az: ['mut', 'Deneme dönemi için veri az; karar vermek erken.'] }[cal.verdict];
-  const CI = C.componentIC(KG.obs, 63, grpH), row = r => `<tr><td>${esc(r.k)}</td><td class="n">${r.n}</td><td class="n">${icS(r)}</td></tr>`;
+  const CI = C.componentIC(KG.obs, KGh, grpH), row = r => `<tr><td>${esc(r.k)}</td><td class="n">${r.n}</td><td class="n">${icS(r)}</td></tr>`;
   box.innerHTML = `<h3>Sinyal formülü · karneye göre ayar</h3>
     <p class="sm" style="margin:0 0 4px">Şu an: ${fdesc(cur)}${on ? ` <span class="tag" style="margin-left:6px">ayarlı · ${esc(dtr(S.settings.sigW.at || today()))}</span>` : ' <span class="xs mut">(varsayılan)</span>'}</p>
-    <p class="sm" style="margin:0 0 10px">Karnenin önerisi (3 ay vade): ${fdesc(W)}</p>
+    <p class="sm" style="margin:0 0 10px">Karnenin önerisi (${HZAD[KGh]} vade): ${fdesc(W)}</p>
     <div class="scroll"><table><thead><tr><th>Bileşen</th><th class="n">Gözlem</th><th class="n">Bilgi katsayısı (tüm dönem)</th></tr></thead><tbody>
       <tr><td>Teknik puan · hisse seçimi</td><td class="n">${cal.all.t.n}</td><td class="n">${icS(cal.all.t)}</td></tr>
       <tr><td>Temel puan · hisse seçimi</td><td class="n">${cal.all.f.n}</td><td class="n">${icS(cal.all.f)}</td></tr>
@@ -3631,7 +3675,7 @@ function rKarneAyar() {
     <p class="xs mut" style="margin:10px 0 0">Nasıl çalışır: her bileşenin bilgi katsayısı ölçülür ve anlamlılığıyla tartılır. Varsayılan %60/%40 bir başlangıç kanıtı sayılır; yalnızca anlamlı ve güçlü kanıt ağırlığı kaydırır, ters çalışan bileşen sıfıra iner (tersine çevrilmez). Değer kanıtı olmayan puan en fazla yarıya sönümlenir, sinyaller TUT'a yaklaşır. Uygulanan formül ana sayfa, Varlıklar, Analiz, bildirimler ve ileriye dönük kayıtta kullanılır.</p>`;
 }
 document.addEventListener('click', async e => { const b = e.target.closest('[data-sigw]'); if (!b) return;
-  if (b.dataset.sigw === 'uygula') { const cal = C.calibrate(KG.obs, 63, grpH); S.settings.sigW = { ...cal.W, at: today(), h: 63, verdict: cal.verdict }; }
+  if (b.dataset.sigw === 'uygula') { const cal = C.calibrate(KG.obs, KGh, grpH); S.settings.sigW = { ...cal.W, at: today(), h: KGh, verdict: cal.verdict }; }
   else delete S.settings.sigW;
   await putSettings(); cache = new WeakMap(); KG = null; toast(S.settings.sigW ? 'Sinyal formülü karneye göre ayarlandı.' : 'Varsayılan formüle dönüldü.'); render(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-krh]'); if (b) { KGh = +b.dataset.krh; rKarne(); } });

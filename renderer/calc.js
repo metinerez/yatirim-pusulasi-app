@@ -601,6 +601,40 @@ const C = (() => {
     return { tek: tk.map(k => ({ k, ...rankIC(H, o => o.tp ? o.tp[k] : null, 'xt', Math.max(1, h / 5)) })), tem: fk.map(k => ({ k, ...rankIC(A, o => o.fi ? o.fi[k] : null, 'x', Math.max(1, h / 20)) })) };
   }
 
+  /* ---------- Seçim performansı: her varlık, aynı dönemde karşılaştırma ölçütüne yatırılsaydı? ----------
+     Aylık Değiştirilmiş Dietz getirisi: R = (V1 − V0 − F) / (V0 + F/2); F = ay içi net alım (alış − satış − temettü).
+     Ölçüt getirisi aynı ay için hesaplanır; fark × ortalama sermaye = seçimin o ay kazandırdığı/kaybettirdiği TL. */
+  function atOrBefore(ser, d) { let lo = 0, hi = (ser || []).length - 1, r = null; while (lo <= hi) { const m = (lo + hi) >> 1; if (ser[m][0] <= d) { r = ser[m][1]; lo = m + 1; } else hi = m - 1; } return r; }
+  function monthEnds(from, to) { const out = []; let [y, m] = from.slice(0, 7).split('-').map(Number); for (;;) { const e = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); out.push(e < to ? e : to); if (e >= to) break; m++; if (m > 12) { m = 1; y++; } } return out; }
+  // Gölge portföy (PME): her alımda aynı TL ölçüte yatırılır, her satış ve temettüde aynı TL ölçütten çekilir.
+  // Seçimin katkısı = bugünkü gerçek değer − gölge portföyün bugünkü değeri (kapanan pozisyonda gerçek değer 0).
+  function selectionAttr({ tx, divs = [], px, bench, benchOf, to, from }) {
+    const T = (tx || []).filter(t => t.d && t.sym && (t.side === 'AL' || t.side === 'SAT') && t.d <= to).sort((a, b) => a.d.localeCompare(b.d)); if (!T.length) return null;
+    const bAt = (k, d) => { if (Array.isArray(k)) { // karma ölçüt: ağırlıklı getiri endeksi
+        let v = 0, w = 0; for (const [kk, ww] of k) { const s = bench[kk]; if (!s || !s.length) return null; const x0 = atOrBefore(s, s[0][0]), x = atOrBefore(s, d); if (!(x > 0)) return null; v += ww * x / x0; w += ww; } return w ? v / w : null; }
+      const s = bench[k]; return s ? atOrBefore(s, d) : null; };
+    const out = {};
+    for (const sym of [...new Set(T.map(t => t.sym))]) {
+      const P = px[sym] || [], bk = benchOf[sym]; if (!bk) continue;
+      const ev = T.filter(t => t.sym === sym).map(t => ({ d: t.d, q: t.side === 'AL' ? +t.qty : -t.qty, cash: t.side === 'AL' ? +t.qty * +t.price + (+t.fee || 0) : -(+t.qty * +t.price - (+t.fee || 0)) }))
+        .concat(divs.filter(x => x.sym === sym && x.d && x.d <= to).map(x => ({ d: x.d, q: 0, cash: -(+x.net || 0) }))).sort((a, b) => a.d.localeCompare(b.d));
+      let q = 0, u = 0, inv = 0, out$ = 0, ok = true, d0 = null;
+      // fiyat ya da ölçüt serisi ilk işlemden sonra başlıyorsa karşılaştırma, ikisinin de bulunduğu ilk günden başlar
+      const bFirst = Array.isArray(bk) ? bk.map(([kk]) => (bench[kk] || [])[0]?.[0] || '9999').sort().pop() : (bench[bk] || [])[0]?.[0] || '9999', pFirst = (P[0] || [])[0] || '9999';
+      const start = [from || '', bFirst, pFirst].sort().pop(); if (start >= to) continue;
+      const fr = start > (ev[0] || {}).d ? start : from;
+      // dönem başı: o günkü değer, o gün yapılmış bir alım gibi sayılır
+      let k = 0; if (fr) { while (k < ev.length && ev[k].d <= fr) q += ev[k++].q; if (q > 1e-9) { const p = atOrBefore(P, fr), b = bAt(bk, fr); if (!(p > 0) || !(b > 0)) ok = false; else { const v = q * p; u = v / b; inv = v; d0 = fr; } } else q = 0; }
+      for (; k < ev.length && ok; k++) { const e = ev[k], b = bAt(bk, e.d); if (!(b > 0)) { ok = false; break; } q += e.q; if (q < 1e-9) q = 0; u += e.cash / b; if (e.cash > 0) inv += e.cash; else out$ += -e.cash; if (!d0) d0 = e.d; }
+      if (!ok || !d0) continue;
+      const pE = atOrBefore(P, to), bE = bAt(bk, to); if ((q > 0 && !(pE > 0)) || !(bE > 0)) continue;
+      const V = q * (pE || 0), Vb = u * bE, ex = V - Vb;
+      out[sym] = { sym, bench: bk, from: d0, open: q > 0, inv, out: out$, V, Vb, ex, gain: V + out$ - inv, bgain: Vb + out$ - inv, r: inv ? (V + out$) / inv - 1 : null, rb: inv ? (Vb + out$) / inv - 1 : null };
+    }
+    const rows = Object.values(out).sort((a, b) => b.ex - a.ex), sum = k => rows.reduce((s, r) => s + r[k], 0);
+    return { rows, ex: sum('ex'), gain: sum('gain'), bgain: sum('bgain'), inv: sum('inv'), to, from: from || T[0].d };
+  }
+
   /* ---------- Portföy ---------- */
   function positions(txns) {
     const P = {};
@@ -824,6 +858,6 @@ const C = (() => {
     for (const [hi, r] of T) { if (m <= lo) break; t += (Math.min(m, hi) - lo) * r; lo = hi; }
     return Math.max(0, t);
   }
-  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, proTest, riskStats, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions, finAvail, factorObs, factorExcess, bucketStats, KH, W0, weightsOf, rankIC, calibrate, componentIC, ccyOf, fxExposure };
+  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, proTest, riskStats, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions, finAvail, factorObs, factorExcess, bucketStats, KH, W0, weightsOf, rankIC, calibrate, componentIC, ccyOf, fxExposure, selectionAttr, monthEnds, atOrBefore };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = C;
