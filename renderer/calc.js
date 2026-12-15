@@ -591,7 +591,7 @@ const C = (() => {
     const icDef = rankIC(Ht.map(o => ({ ...o, c: W0.t * o.tech + W0.f * o.fs })), o => o.c, 'x', ovF), icNew = rankIC(Ht.map(o => ({ ...o, c: tr.W.t * o.tech + tr.W.f * o.fs })), o => o.c, 'x', ovF);
     const ttest = rankIC(Tt, o => o.tech, 'xt', ovT);
     let verdict = 'az';
-    if (icDef.ic != null && icNew.ic != null && Math.min(icDef.ne, icNew.ne) >= 10) verdict = icNew.ic > icDef.ic + .02 ? 'iyi' : icNew.ic < icDef.ic - .02 ? 'kotu' : 'ayni';
+    if (icDef.ic != null && icNew.ic != null && Math.min(icDef.ne, icNew.ne) >= 10) verdict = icNew.ic > icDef.ic + .02 ? (icNew.t >= 2 ? 'iyi' : 'zayif') : icNew.ic < icDef.ic - .02 ? 'kotu' : 'ayni';
     return { h, cut, W: all.W, all: all.ic, train: tr, test: { def: icDef, yeni: icNew, tek: ttest }, verdict, nH: H.length, nT: T.length };
   }
   // Bileşen bazında bilgi katsayısı: teknik parçalar (zamanlama) ve temel puan kalemleri (seçim)
