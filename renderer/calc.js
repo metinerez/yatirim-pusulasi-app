@@ -722,6 +722,24 @@ const C = (() => {
     if (/Türkiye|Borçlanma|Nakit/.test(r.cat)) return 'Türkiye';
     return 'Bilinmiyor';
   }
+  // Para birimi bağlılığı (yapısal): fonların içine bakılarak her kalem hangi paraya bağlı?
+  // Altın, gümüş ve kripto dolarla fiyatlanır → dolar. Yabancı hisse ülkesine göre. Türkiye kalemleri → TL.
+  // Not: Türkiye'nin dolar cinsi eurobondları "Borçlanma · Türkiye" görünür ve TL sayılır (veri ayrımı yok); bu yüzden dolar payı biraz eksik çıkabilir.
+  const EUR_CC = new Set(['DE', 'NL', 'IE', 'FR', 'LU', 'IT', 'ES', 'BE', 'AT', 'FI', 'PT', 'GR', 'EU']);
+  function ccyOf(r) {
+    if (r.cat === 'Kripto' || r.cat === 'Altın / kıymetli maden') return 'USD';
+    const c = String(r.cc || '').toUpperCase();
+    if (c === 'TR') return 'TRY'; if (c === 'US') return 'USD'; if (EUR_CC.has(c)) return 'EUR'; if (c) return 'DIGER';
+    if (/Türkiye|Borçlanma|Nakit/.test(r.cat || '')) return 'TRY';
+    return 'BILINMIYOR';
+  }
+  function fxExposure(lt, cash) {
+    const o = { TRY: 0, USD: 0, EUR: 0, DIGER: 0, BILINMIYOR: 0 };
+    for (const r of (lt && lt.rows) || []) o[ccyOf(r)] += r.total || 0;
+    for (const c of cash || []) { const k = String(c.cur || 'TRY').toUpperCase(); const kk = k === 'TRY' || k === 'TL' ? 'TRY' : /^(XAU|XAG|GAU|ALTIN|GUMUS)$/.test(k) ? 'USD' : o[k] != null ? k : 'DIGER'; o[kk] += c.tl || 0; }
+    const total = Object.values(o).reduce((a, b) => a + b, 0), sh = {}; for (const k in o) sh[k] = total ? o[k] / total : 0;
+    return { v: o, sh, total, doviz: total ? (o.USD + o.EUR + o.DIGER) / total : 0 };
+  }
   function overlap(ha, hb) {
     if (!ha || !hb) return null;
     const m = new Map(ha.items.map(i => [holdKey(i), i.w])); let s = 0;
@@ -806,6 +824,6 @@ const C = (() => {
     for (const [hi, r] of T) { if (m <= lo) break; t += (Math.min(m, hi) - lo) * r; lo = hi; }
     return Math.max(0, t);
   }
-  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, proTest, riskStats, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions, finAvail, factorObs, factorExcess, bucketStats, KH, W0, weightsOf, rankIC, calibrate, componentIC };
+  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, proTest, riskStats, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions, finAvail, factorObs, factorExcess, bucketStats, KH, W0, weightsOf, rankIC, calibrate, componentIC, ccyOf, fxExposure };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = C;

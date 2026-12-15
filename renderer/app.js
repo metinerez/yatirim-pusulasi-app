@@ -318,8 +318,24 @@ function rAnaSig() {
     ${L.length ? `<div style="margin-top:6px">${L.slice(0, 8).map(row).join('')}</div>${L.length > 8 ? `<p class="xs" style="margin:8px 0 0"><a href="#varliklar">Tümünü gör (${L.length})</a></p>` : ''}` : '<p class="sm mut">Sinyal için fiyat geçmişi olan bir pozisyon yok.</p>'}
     <p class="xs mut" style="margin:10px 0 0">Bu sinyaller geçmişte ne kadar isabetliydi? <a href="#karne">Yöntem karnesine bak</a>.</p>`;
 }
+// Ana sayfa · Analiz: risk özeti (ayrıntısı Plan → Portföy riski)
+function rAnaRisk() {
+  const box = $('#anRisk'); if (!box) return; let Q = null; try { Q = riskPro(); } catch (e) { console.error(e); }
+  if (!Q) { box.innerHTML = '<h3>Risk özeti</h3><p class="sm mut" style="margin:0">En az iki varlıkta 3 aydan uzun fiyat geçmişi olunca hesaplanır.</p>'; return; }
+  const F = fxBlock(Q), top = Q.R.map((x, i) => ({ sym: x.p.sym, w: Q.w[i], rc: Q.rc[i] })).sort((a, b) => b.rc - a.rc)[0];
+  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><h3 style="margin:0">Risk özeti</h3><a class="xs" href="#plan" data-risk>Ayrıntı</a></div>
+    <div class="grid g2" style="gap:12px;margin-top:10px">
+      <div><span class="xs mut">Kötü bir ay (20 aydan birinde)</span><div style="font-size:20px;font-weight:800" class="dn">${Q.var21 != null ? fpct(-Q.var21) : '—'}</div><span class="xs mut">${Q.var21 != null ? 'yaklaşık ' + fm(Q.var21 * Q.tot) + ' ya da daha fazla kayıp' : ''}</span></div>
+      <div><span class="xs mut">Yıllık oynaklık</span><div style="font-size:20px;font-weight:800">%${fmt(Q.volY * 100, 0)}</div><span class="xs mut">etkin varlık sayısı ${fmt(Q.effN, 1)}</span></div>
+    </div>
+    ${F ? `<p class="sm" style="margin:12px 0 0"><b>Dövize bağlılık: %${fmt(F.X.doviz * 100, 0)}</b>${F.bw ? ` · dolar/TL %10 yükselirse kur etkisi ≈ <b>${fpct(F.bw.b * .1)}</b>` : ''}</p>${F.html}` : ''}
+    ${top && top.rc > top.w * 1.3 ? `<p class="sm" style="margin:10px 0 0"><b>${esc(top.sym)}</b> portföyün %${fmt(top.w * 100, 0)}'i ama riskin <b>%${fmt(top.rc * 100, 0)}</b>'ini taşıyor.</p>` : ''}
+    <p class="xs mut" style="margin:8px 0 0">Son 1 yıl, bugünkü dağılım, nakit dahil. Geçmiş, gelecekteki riski tam göstermez.</p>`;
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-risk]')) setTimeout(() => $('#riskPro')?.scrollIntoView({ behavior: 'smooth' }), 500); });
 function rAna() {
   try { rAnaSig(); } catch (e) { console.error(e); }
+  try { rAnaRisk(); } catch (e) { console.error(e); }
   setTimeout(() => { try { rDist(); } catch (e) { console.error(e); } try { rNewsBrief(); } catch (e) { console.error(e); } rLive(); bgSync(); }, 0);
   clearRO();
   const P = portfolio(), open = P.pos.filter(p => p.qty > 0);
@@ -1090,6 +1106,9 @@ function riskPro() {
   // ortak günler: varlıkların çoğunun fiyatı olan iş günleri; eksik gün 0 getiri sayılır (fonlar ve hafta sonu kripto için)
   const cnt = new Map(); R.forEach(x => x.r.forEach((v, d) => cnt.set(d, (cnt.get(d) || 0) + 1)));
   const days = [...cnt.entries()].filter(([, c]) => c >= Math.ceil(R.length * .6)).map(([d]) => d).sort();
+  // nakit: TL nakit sıfır getiri; döviz nakit o paranın TL kurundaki değişimle
+  let cashSum = 0; { const byC = {}; for (const c of cashItems()) if (c.tl > 0) { const k = String(c.cur || 'TRY').toUpperCase(); byC[k] = (byC[k] || 0) + c.tl; }
+    const B0 = S.bench || {}; for (const [k, v] of Object.entries(byC)) { cashSum += v; const ser = k === 'USD' ? B0.usd : k === 'EUR' ? B0.eur : null; R.push({ p: { sym: k === 'TRY' ? 'Nakit (TL)' : 'Nakit (' + k + ')', value: v, cash: 1 }, w: v / tot, r: ser ? retMap(ser.filter(x => x[0] >= from)) : new Map() }); } }
   const X = R.map(x => days.map(d => x.r.get(d) ?? 0)), n = days.length, k = R.length, W = R.map(x => x.w), ws = W.reduce((a, b) => a + b, 0), w = W.map(v => v / ws);
   const mean = X.map(a => a.reduce((s, v) => s + v, 0) / n), cov = X.map((a, i) => X.map((b, j) => { let s = 0; for (let t = 0; t < n; t++) s += (a[t] - mean[i]) * (b[t] - mean[j]); return s / (n - 1); }));
   const sd = cov.map((r, i) => Math.sqrt(r[i])), cor = cov.map((r, i) => r.map((v, j) => sd[i] && sd[j] ? v / (sd[i] * sd[j]) : 0));
@@ -1104,6 +1123,8 @@ function riskPro() {
   const F = { 'BIST 100': B.xu100 || M.mpx?.['XU100.IS'], 'Dolar/TL': usd, 'Gram altın': B.gold, 'S&P 500 (TL)': B.spx, 'Bitcoin (TL)': (() => { const b = Object.values(S.assets).find(a => a.type === 'coin' && coinB(a.sym) === 'BTC'); return b ? b.px.map(x => [x[0], x[4]]) : M.stress?.['BTC-USD'] ? tlSeries(M.stress['BTC-USD'], usd) : null; })() };
   const fk = Object.keys(F).filter(f => F[f] && F[f].length > 100), FR = fk.map(f => retMap(F[f].filter(x => x[0] >= from)));
   const beta = {}; fk.forEach((f, j) => { let sxy = 0, sxx = 0, mx = 0, my = 0, c = 0; days.forEach((d, t) => { const x = FR[j].get(d); if (x == null) return; mx += x; my += port[t]; c++; }); if (c < 60) return; mx /= c; my /= c; days.forEach((d, t) => { const x = FR[j].get(d); if (x == null) return; sxy += (x - mx) * (port[t] - my); sxx += (x - mx) ** 2; }); beta[f] = sxx ? sxy / sxx : null; });
+  // haftalık duyarlılık: fon fiyatları bir gün gecikmeli oluştuğu için günlük beta düşük çıkar; 5 günlük bloklarla ölçülür
+  const betaW = {}; fk.forEach((f, j) => { const xs = [], ys = []; for (let t = 0; t + 5 <= n; t += 5) { let a = 1, b = 1, ok = 0; for (let u = t; u < t + 5; u++) { const x = FR[j].get(days[u]); if (x != null) { a *= 1 + x; ok++; } b *= 1 + port[u]; } if (ok >= 3) { xs.push(a - 1); ys.push(b - 1); } } if (xs.length < 20) return; const mx = xs.reduce((s, v) => s + v, 0) / xs.length, my = ys.reduce((s, v) => s + v, 0) / ys.length; let sxy = 0, sxx = 0, syy = 0; xs.forEach((x, i) => { sxy += (x - mx) * (ys[i] - my); sxx += (x - mx) ** 2; syy += (ys[i] - my) ** 2; }); betaW[f] = sxx ? { b: sxy / sxx, r2: syy ? sxy * sxy / (sxx * syy) : 0, n: xs.length } : null; });
   // çok etkenli regresyonla stres tahmini (varlık bazında)
   const stF = { 'BIST 100': st['XU100.IS'], 'Dolar/TL': st['USDTRY=X'], 'Gram altın': st['GC=F'] && st['USDTRY=X'] ? tlSeries(st['GC=F'], st['USDTRY=X']) : null, 'S&P 500 (TL)': st['^GSPC'] && st['USDTRY=X'] ? tlSeries(st['^GSPC'], st['USDTRY=X']) : null, 'Bitcoin (TL)': st['BTC-USD'] && st['USDTRY=X'] ? tlSeries(st['BTC-USD'], st['USDTRY=X']) : null };
   const winRet = (ser, a, b) => { if (!ser) return null; const s0 = ser.filter(x => x[0] <= a).pop() || ser.find(x => x[0] >= a), s1 = ser.filter(x => x[0] <= b).pop(); return s0 && s1 && s0[0] < s1[0] ? s1[1] / s0[1] - 1 : null; };
@@ -1116,7 +1137,24 @@ function riskPro() {
   }
   // likidite (BIST hisseleri): 20 günlük ortalama işlem hacmi
   const liq = open.filter(p => S.assets[p.sym]?.type === 'hisse' && S.assets[p.sym]?.mkt !== 'US').map(p => { const px = (S.assets[p.sym].px || []).slice(-20), adv = px.length ? px.reduce((s, x) => s + (x[5] || 0) * x[4], 0) / px.length : 0; return { sym: p.sym, value: p.value, adv, days: adv ? p.value / (adv * .1) : null }; });
-  return { R, w, sd, cor, rc, sdP, volY: sdP * Math.sqrt(252), var1, cvar1, var21, effN, dr, beta, stress, liq, n, tot };
+  return { R, w, sd, cor, rc, sdP, volY: sdP * Math.sqrt(252), var1, cvar1, var21, effN, dr, beta, stress, liq, n, tot: tot + cashSum, cashSum, betaW };
+}
+// Dövize bağlılık: yapısal (fonların içine bakarak) + ölçülen (son 1 yılda haftalık dolar/TL duyarlılığı)
+function fxBlock(Q) {
+  let X = null, est = 0;
+  try {
+    const { lt } = lookThroughNow(), usd = (S.bench || {}).usd || [], um = new Map(usd), from = new Date(Date.now() - 372 * 864e5).toISOString().slice(0, 10);
+    // içeriği bilinmeyen doğrudan varlıklar: kendi fiyatının dolar/TL'ye haftalık duyarlılığıyla (0–1) dolar ve TL'ye bölünür
+    const fxB = sym => { const px = (S.assets[sym]?.px || []).filter(x => x[0] >= from); if (px.length < 120 || usd.length < 120) return null; const xs = [], ys = []; let lu = null, i0 = 0; const lv = d => { const v = um.get(d); if (v) lu = v; return lu; };
+      for (let i = 5; i < px.length; i += 5) { const a = lv(px[i0][0]), b = lv(px[i][0]); if (a && b) { xs.push(b / a - 1); ys.push(px[i][4] / px[i0][4] - 1); } i0 = i; }
+      if (xs.length < 20) return null; const mx = xs.reduce((s, v) => s + v, 0) / xs.length, my = ys.reduce((s, v) => s + v, 0) / ys.length; let sxy = 0, sxx = 0; xs.forEach((x, k) => { sxy += (x - mx) * (ys[k] - my); sxx += (x - mx) ** 2; }); return sxx ? Math.max(0, Math.min(1, sxy / sxx)) : null; };
+    const rows = []; for (const r of lt.rows) { if (C.ccyOf(r) === 'BILINMIYOR' && S.assets[r.key]) { const b = fxB(r.key); if (b != null) { est += r.total; rows.push({ ...r, cat: 'Kripto', total: r.total * b }, { ...r, cat: 'Nakit', cc: 'TR', total: r.total * (1 - b) }); continue; } } rows.push(r); }
+    X = C.fxExposure({ rows }, cashItems());
+  } catch (e) { console.error(e); } if (!X || !X.total) return null; X.est = est / X.total;
+  const bw = Q && Q.betaW && Q.betaW['Dolar/TL'], bx = Q && Q.betaW && Q.betaW['BIST 100'];
+  const seg = [['TRY', 'TL', 'var(--teal)'], ['USD', 'Dolar', 'var(--gold)'], ['EUR', 'Avro', 'var(--blue)'], ['DIGER', 'Diğer döviz', 'var(--orange)'], ['BILINMIYOR', 'Bilinmiyor', 'var(--line)']].filter(([k]) => X.sh[k] > .001);
+  return { X, bw, bx, html: `<div style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin:8px 0 6px">${seg.map(([k, , c]) => `<span style="width:${X.sh[k] * 100}%;background:${c}" title="${k}"></span>`).join('')}</div>
+    <div class="row sm" style="gap:6px 16px;flex-wrap:wrap">${seg.map(([k, ad, c]) => `<span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c};margin-right:5px"></i>${ad} <b>%${fmt(X.sh[k] * 100, 0)}</b></span>`).join('')}</div>` };
 }
 function rRiskPro() {
   const b = $('#riskPro'); if (!b) return; let Q = null; try { Q = riskPro(); } catch (e) { console.error(e); }
@@ -1133,8 +1171,12 @@ function rRiskPro() {
     ${notes.length ? `<div class="note" style="margin-top:14px"><ul class="why" style="margin:0">${notes.map(x => `<li>${x}</li>`).join('')}</ul></div>` : ''}
     <div class="grid g2" style="margin-top:18px"><div><h3>Riske katkı</h3><table><thead><tr><th>Varlık</th><th class="n">Ağırlık</th><th class="n">Riske katkı</th><th class="n">Oynaklık</th></tr></thead><tbody>${top.map(x => `<tr><td>${ico(S.assets[x.sym]?.type, x.sym)}<b>${esc(x.sym)}</b></td><td class="n">%${fmt(x.w * 100, 1)}</td><td class="n ${x.rc > x.w * 1.4 && x.rc > .1 ? 'dn' : ''}"><b>%${fmt(x.rc * 100, 1)}</b></td><td class="n">%${fmt(x.vol * 100, 0)}</td></tr>`).join('')}</tbody></table><p class="xs mut" style="margin:6px 0 0">Riske katkı ağırlıktan çok büyükse o varlık hem oynak hem diğerleriyle aynı yönde hareket ediyor demektir.</p></div>
       <div><h3>Korelasyon (en büyük ${T.length})</h3><div class="scroll"><table class="xs"><thead><tr><th></th>${T.map(x => `<th class="n">${esc(x.sym.slice(0, 6))}</th>`).join('')}</tr></thead><tbody>${T.map(a => `<tr><td><b>${esc(a.sym.slice(0, 8))}</b></td>${T.map(c => `<td class="n" style="${a.i === c.i ? '' : heat(Q.cor[a.i][c.i])}">${a.i === c.i ? '—' : fmt(Q.cor[a.i][c.i], 2)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="xs mut" style="margin:6px 0 0">Kırmızı: birlikte hareket; mavi: ters hareket (riski azaltır).</p></div></div>
+    ${(() => { const F = fxBlock(Q); if (!F) return ''; return `<h3 style="margin-top:18px">Dövize bağlılık</h3><p class="sm" style="margin:0">Fonların içi dahil, varlıkların hangi paraya bağlı olduğu (nakit dahil): <b>%${fmt(F.X.doviz * 100, 0)} döviz</b>.</p>${F.html}${F.X.est > .01 ? `<p class="xs mut" style="margin:4px 0 0">Portföyün %${fmt(F.X.est * 100, 0)}'inin içeriği bilinmiyor; bu kısım, fiyatının son 1 yılda dolar/TL ile ne kadar birlikte hareket ettiğine göre tahmin edildi.</p>` : ''}
+      ${F.bw ? `<p class="sm" style="margin:10px 0 0">Ölçülen: son 1 yılda dolar/TL haftalık %1 değiştiğinde portföy ortalama <b>%${fmt(F.bw.b, 2)}</b> değişti (açıklama gücü %${fmt(F.bw.r2 * 100, 0)}). Kabaca: dolar/TL %10 yükselirse kur kaynaklı etki <b>${fpct(F.bw.b * .1)}</b>.</p>` : ''}
+      ${F.bx ? `<p class="sm" style="margin:6px 0 0">BIST 100 haftalık %1 değiştiğinde portföy ortalama <b>%${fmt(F.bx.b, 2)}</b> değişti.</p>` : ''}
+      <p class="xs mut" style="margin:6px 0 0">Altın, gümüş ve kripto dolarla fiyatlandığı için dolar sayıldı. Türkiye'nin dolar cinsi eurobondları (fon içinde) ayırt edilemediği için TL göründü; gerçek döviz payı biraz daha yüksek olabilir. Ölçülen duyarlılık, yapısal paydan düşükse bunun nedeni genelde TL varlıkların da kurla birlikte hareket etmesi ya da dolar varlıkların kur dışı oynamasıdır.</p>`; })()}
     ${Q.stress ? `<h3 style="margin-top:18px">Tarihsel kriz senaryoları <span class="hap" tabindex="0" title="Her varlığın son 1 yıldaki BIST 100, dolar/TL, altın, S&P 500 ve Bitcoin'e duyarlılığı (çok etkenli regresyon) hesaplanıp o dönemlerde bu etkenlerin yaşadığı hareket uygulandı. Kaba bir tahmindir.">?</span></h3><div class="scroll"><table><thead><tr><th>Senaryo</th><th>Dönem</th><th class="n">Bugünkü portföyde tahmini etki</th><th>Etkenler</th><th>En çok etkilenecekler</th></tr></thead><tbody>${Q.stress.map(x => x.na ? `<tr><td>${esc(x.nm)}</td><td class="xs">${dtr(x.a)} – ${dtr(x.b)}</td><td colspan="3" class="mut sm">veri yok</td></tr>` : `<tr><td><b>${esc(x.nm)}</b></td><td class="xs">${dtr(x.a)} – ${dtr(x.b)}</td><td class="n ${cls(x.port)}"><b>${fpct(x.port)}</b><br><span class="xs mut">${fm(x.port * Q.tot)}</span></td><td class="xs">${Object.entries(x.fr).map(([f, v]) => `${esc(f)} ${fpct(v)}`).join(' · ')}</td><td class="xs">${x.worst.map(([s, v]) => `${esc(s)} ${fpct(v)}`).join(' · ')}</td></tr>`).join('')}</tbody></table></div>` : ''}
-    <p class="xs mut" style="margin:8px 0 0">Son 1 yılın ${Q.n} ortak işlem günü, bugünkü ağırlıklarla. Geçmiş oynaklık gelecekteki riski tam yansıtmaz; nakit ve mevduat hesaba katılmadı.</p>`;
+    <p class="xs mut" style="margin:8px 0 0">Son 1 yılın ${Q.n} ortak işlem günü, bugünkü ağırlıklarla. Geçmiş oynaklık gelecekteki riski tam yansıtmaz. Nakit dahil: TL nakit oynamaz sayıldı, döviz nakit kurla.</p>`;
 }
 
 /* ================= Profesyonel sinyal testi (varlık ve toplu) ================= */

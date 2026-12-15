@@ -115,3 +115,18 @@ test('ayar önerisi: teknik bilgi taşıyorsa ağırlığı artar; hiçbiri taş
   const c = C.calibrate(mk(0, 0), 63, o => o.type);
   assert.ok(Math.abs(c.W.t - .6) <= .1, 'kanıt yoksa ağırlık varsayılandan fazla kaymaz: ' + c.W.t);
 });
+
+test('dövize bağlılık: kalemler doğru paraya, nakit kendi parasına yazılır', () => {
+  assert.equal(C.ccyOf({ cat: 'Altın / kıymetli maden' }), 'USD');
+  assert.equal(C.ccyOf({ cat: 'Kripto' }), 'USD');
+  assert.equal(C.ccyOf({ cat: 'Hisse · yurt dışı', cc: 'US' }), 'USD');
+  assert.equal(C.ccyOf({ cat: 'Hisse · yurt dışı', cc: 'DE' }), 'EUR');
+  assert.equal(C.ccyOf({ cat: 'Hisse · Türkiye', cc: 'TR' }), 'TRY');
+  assert.equal(C.ccyOf({ cat: 'Borçlanma araçları' }), 'TRY');
+  assert.equal(C.ccyOf({ cat: 'Hisse · yurt dışı', cc: 'JP' }), 'DIGER');
+  const X = C.fxExposure({ rows: [{ cat: 'Hisse · Türkiye', cc: 'TR', total: 400 }, { cat: 'Altın / kıymetli maden', total: 200 }, { cat: 'Hisse · yurt dışı', cc: 'US', total: 100 }] }, [{ cur: 'TRY', tl: 200 }, { cur: 'USD', tl: 100 }]);
+  near(X.total, 1000); near(X.sh.TRY, .6); near(X.sh.USD, .4); near(X.doviz, .4);
+});
+test('portföy fonksiyonları: yalnız TL nakitte döviz payı sıfır', () => {
+  const X = C.fxExposure({ rows: [] }, [{ cur: 'TRY', tl: 50 }]); near(X.doviz, 0); near(X.sh.TRY, 1);
+});
