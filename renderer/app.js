@@ -1008,7 +1008,8 @@ function drawSub(svg, a, t, kind, hist) {
 function fillSel(sel, list, cur) {
   sel.innerHTML = list.length ? list.map(a => `<option value="${esc(a.sym)}"${a.sym === cur ? ' selected' : ''}>${esc(a.sym)}${a.name ? ' · ' + esc(a.name) : ''} (${TYPES[a.type] || ''})</option>`).join('') : '<option value="">Varlık yok</option>';
 }
-function rAnaliz() {
+function rAnaliz() { rAnaliz0(); try { aiMount(S.assets[selA]); } catch (e) { console.error(e); } }
+function rAnaliz0() {
   clearRO();
   const all = Object.values(S.assets), list = all.filter(a => !aType || a.type === aType).sort((a, b) => (isWatch(a) - isWatch(b)) || a.sym.localeCompare(b.sym));
   if (!selA || !S.assets[selA] || (aType && S.assets[selA].type !== aType)) selA = (list.find(a => !isWatch(a) && a.px && a.px.length >= 30) || list.find(a => a.px && a.px.length >= 30) || list[0] || {}).sym || null;
@@ -1720,6 +1721,7 @@ function rHealth() {
     <p class="xs mut" style="margin:6px 0 0">Tanılama dosyası sürüm, kaynak durumu, sayımlar ve son hataları içerir; adet, fiyat, maliyet ve tutar içermez. Sorun bildirmek için kullanabilirsin.</p>`;
 }
 async function rEvds() {
+  try { rAiSet(); } catch (e) { }
   const b = $('#evBox'); if (!b || !DESK) return;
   const st = await window.pusula.evdsKeyStatus().catch(() => ({ set: false }));
   b.innerHTML = st.set ? `<p class="sm" style="margin:0 0 10px">Anahtar kayıtlı: <b>${esc(st.masked)}</b>. Yalnızca bu bilgisayarda, şifreli saklanıyor; yedeğe ve telefon dosyasına gitmez.</p><div class="row" style="gap:10px"><button class="ghost sm" data-evtest>Bağlantıyı test et</button><button class="ghost sm" data-evdel>Anahtarı sil</button></div><p id="evOut" class="sm" style="margin:8px 0 0"></p>`
@@ -3341,6 +3343,91 @@ window.addEventListener('hashchange', () => { const d = $('#dahaSheet'); if (d) 
   db.doc('settings/main').onSnapshot(s => { if (s.exists) { S.settings = { ...S.settings, ...s.data() }; if (view === 'veri') rVeri(); render(); } }, () => { });
 })();
 
+/* ================= Yapay zekâ (Google Gemini, ücretsiz katman) =================
+   Gönderilen yalnızca herkese açık piyasa verisidir: fiyat ve göstergeler, mali tablo oranları, değerleme, analist hedefleri, KAP başlıkları,
+   ve uygulamanın kendi yöntemlerinin karnedeki isabeti. Adet, tutar, maliyet, portföy payı ve kişisel notlar asla gönderilmez. */
+const AI_SYS = `Sen Türkçe yazan, dikkatli ve dürüst bir finansal analiz yardımcısısın. Kullanıcı bireysel yatırımcı.
+Yalnızca verilen verilere dayan; veride olmayan bir bilgiyi (haber, rakam, tarih) uydurma. Emin olmadığın yerde "veri yetersiz" de.
+Uygulamanın kendi sinyal ve değerleme yöntemlerinin geçmiş isabeti verilir; isabeti "belirsiz" ya da "ters" olan yöntemlere fazla ağırlık verme ve bunu belirt.
+Kesin al/sat talimatı verme; görüşünü olasılık diliyle yaz. Bu bir yatırım tavsiyesi değildir.
+Yanıtı yalnızca şu JSON biçiminde ver:
+{"ozet":"2-4 cümle","olumlu":["..."],"olumsuz":["..."],"riskler":["..."],"izlenecek":["önümüzdeki dönemde bakılacak 1-3 şey"],"gorus":"olumlu|notr|olumsuz","vade":"1-3 ay","guven":0.0-1.0,"gerekce":"görüşün tek cümlelik gerekçesi"}`;
+const r2 = v => v == null || !isFinite(v) ? null : Math.round(v * 1e4) / 1e4;
+const pctS = v => v == null || !isFinite(v) ? null : (v * 100).toFixed(1) + '%';
+function aiContext(a) {
+  const s = sig(a), c = s.comb || {}, t = c.t || {}, st = s.st || {}, o = { sembol: a.sym, ad: a.name || null, tur: CLS_AD[a.type] || a.type, piyasa: a.type === 'hisse' ? (isBist(a) ? 'Borsa İstanbul' : 'ABD') : null, para: 'TL (fiyatlar TL)', sektor: (() => { try { return sektorOf(a)?.ad || sektorOf(a)?.k || null; } catch (e) { return null; } })() };
+  const lo = lastOf(a); o.son_fiyat = lo.v ? +lo.v.toPrecision(6) : null; o.fiyat_tarihi = t.date || lo.d || null;
+  o.getiriler = { hafta: pctS(st.r1w), ay: pctS(st.r1m), ay3: pctS(st.r3m), ay6: pctS(st.r6m), yil: pctS(st.r1y), yil_basi: pctS(st.ytd), yillik_bilesik: pctS(st.cagr), oynaklik: pctS(st.vol), en_buyuk_dusus: pctS(st.mdd) };
+  o.teknik = t.score != null ? { puan_100: t.score, rsi: r2(t.rsi), macd_hist: r2(t.macdH), ort20: r2(t.s20), ort50: r2(t.s50), ort200: r2(t.s200), destek: (t.sup || []).map(x => r2(x && x.v)), direnc: (t.res || []).map(x => r2(x && x.v)), gerekce: (t.why || []).slice(0, 6) } : null;
+  o.uygulama_sinyali = c.label ? { etiket: c.label, puan_100: c.score } : null;
+  if (a.type === 'hisse') {
+    try { const r = C.ratios({ ...a, last: lo.v }); if (r) o.oranlar = { donem: r.period, FK: r2(r.pe), PDDD: r2(r.pb), FD_FAVOK: r2(r.evEbitda), ozkaynak_karliligi: pctS(r.roe), net_marj: pctS(r.nm), favok_marji: pctS(r.em), cari_oran: r2(r.cr), borc_ozkaynak: r2(r.de), net_borc_favok: r2(r.ndEbitda), satis_buyumesi: pctS(r.revG), kar_buyumesi: pctS(r.niG), serbest_nakit_getirisi: pctS(r.fcfY), doviz_pozisyonu_ozkaynak: pctS(r.fxpEq) }; } catch (e) { }
+    if (c.f) o.temel_puan = { puan_100: c.f.score, kalemler: (c.f.items || []).map(i => `${i.label}: ${i.p > 0 ? '+' : ''}${i.p}`) };
+    try { const p = C.piotroski({ ...a }); if (p) o.piotroski = p.score; } catch (e) { }
+    try { const V = valOf(a); if (V && !V.few) o.adil_deger = { tahmin: r2(V.fv), aralik: [r2(V.lo), r2(V.hi)], iskonto: pctS(V.mos), yontemler: (V.M || []).map(m => `${m.k}: ${r2(m.v)}`) }; } catch (e) { }
+    try { const B = brokerAgg(a); if (B && B.n) o.analist_hedefleri = { sayi: B.n, medyan_hedef: r2(B.med), potansiyel: pctS(B.up), al: B.al, tut: B.tut, sat: B.sat }; } catch (e) { }
+  }
+  if (a.type === 'fon') { const fh = (a.hold || a.fh || []).slice ? (a.hold || []).slice(0, 10) : []; if (fh.length) o.fon_icerigi_ilk10 = fh.map(h => `${h.ad || h.sym || h.k || ''} ${h.w != null ? pctS(h.w) : ''}`.trim()); }
+  const N = (S.news || []).filter(n => n && n.t && n.d && (n.ilgili || []).includes(a.sym)).sort((x, y) => String(y.d).localeCompare(String(x.d))).slice(0, 12);
+  if (N.length) o.son_haberler = N.map(n => `${String(n.d).slice(0, 10)} · ${n.kat === 'kap' ? 'KAP' : (n.kaynak || 'haber')}: ${String(n.t).slice(0, 180)}`);
+  if (KG) { try { o.yontem_karnesi_3ay = FACT.filter(F => !F.only || F.only === a.type).map(F => { const R = factorTable(KG.obs, F, 63, 5); return `${F.ad}: ${KV[R.verdict][1]}${R.spread != null ? ` (en iyi−en kötü grup farkı ${pctS(R.spread)})` : ''}`; }); } catch (e) { } }
+  else o.yontem_karnesi_3ay = 'henüz hesaplanmadı';
+  return o;
+}
+const AI_TR = { olumlu: ['up', 'Olumlu'], notr: ['mut', 'Nötr'], olumsuz: ['dn', 'Olumsuz'] };
+const aiBusy = new Set();
+function aiParse(text) { let j = null; try { j = JSON.parse(text); } catch (e) { const m = String(text).match(/\{[\s\S]*\}/); if (m) try { j = JSON.parse(m[0]); } catch (e2) { } } return j; }
+function aiCardHtml(a) {
+  const L = a.aiLog || [], x = L[L.length - 1], tdy = x && x.d === today();
+  const li = arr => (arr || []).filter(Boolean).slice(0, 5).map(v => `<li>${esc(v)}</li>`).join('');
+  const g = x && AI_TR[x.gorus];
+  return `<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Yapay zekâ yorumu <span class="xs mut" style="font-weight:600">Google Gemini</span></h3>
+    <span class="row" style="gap:8px">${x ? `<span class="xs mut">${esc(dtr(x.d))}${x.model ? ' · ' + esc(x.model) : ''}</span>` : ''}<button type="button" class="${x ? 'ghost ' : ''}sm" data-aiask="${esc(a.sym)}" ${aiBusy.has(a.sym) ? 'disabled' : ''}>${aiBusy.has(a.sym) ? 'Düşünüyor…' : tdy ? 'Yeniden sor' : x ? 'Güncel yorum al' : 'Yorum al'}</button></span></div>
+    <div id="aiOut">${x ? `<div class="row" style="gap:10px;margin:10px 0 6px;flex-wrap:wrap">${g ? `<span class="tag" style="color:var(--${g[0] === 'mut' ? 'mut' : g[0]});box-shadow:inset 0 0 0 1.5px var(--${g[0] === 'mut' ? 'line' : g[0]})">${g[1]}</span>` : ''}<span class="sm mut">${esc(x.vade || '')}${x.guven != null ? ` · güven %${Math.round(x.guven * 100)}` : ''}</span></div>
+      <p style="margin:6px 0 10px">${esc(x.ozet || '')}</p>${x.gerekce ? `<p class="sm" style="margin:0 0 10px"><b>Gerekçe:</b> ${esc(x.gerekce)}</p>` : ''}
+      <div class="grid g2" style="gap:14px">${x.olumlu?.length ? `<div><b class="sm up">Olumlu</b><ul class="sm" style="margin:4px 0 0;padding-left:18px">${li(x.olumlu)}</ul></div>` : ''}${x.olumsuz?.length ? `<div><b class="sm dn">Olumsuz</b><ul class="sm" style="margin:4px 0 0;padding-left:18px">${li(x.olumsuz)}</ul></div>` : ''}${x.riskler?.length ? `<div><b class="sm">Riskler</b><ul class="sm" style="margin:4px 0 0;padding-left:18px">${li(x.riskler)}</ul></div>` : ''}${x.izlenecek?.length ? `<div><b class="sm">İzlenecekler</b><ul class="sm" style="margin:4px 0 0;padding-left:18px">${li(x.izlenecek)}</ul></div>` : ''}</div>` : `<p class="sm mut" style="margin:10px 0 0">Bu varlığın göstergelerini, oranlarını, değerlemesini ve son KAP başlıklarını Gemini'ye gönderip yorum ister. Görüşü karneye kaydedilir; ileride ne kadar isabetli olduğu ölçülür.</p>`}</div>
+    <details style="margin-top:10px"><summary class="xs mut">Gemini'ye ne gönderiliyor?</summary><pre class="xs" style="white-space:pre-wrap;max-height:260px;overflow:auto;background:var(--soft);padding:10px;border-radius:10px;margin:8px 0 0">${esc(JSON.stringify(aiContext(a), null, 1))}</pre><p class="xs mut" style="margin:6px 0 0">Adet, tutar, maliyet, portföy payı ve notların gönderilmez. Ücretsiz katmanda Google gönderilen içeriği ürünlerini geliştirmek için kullanabilir; bu yüzden yalnızca herkese açık piyasa verisi gider.</p></details>
+    <p class="xs mut" style="margin:8px 0 0">Yapay zekâ yanılabilir ve yatırım tavsiyesi vermez; uygulamanın verisine dayanır, internette ayrıca arama yapmaz.</p>`;
+}
+function aiMount(a) {
+  const body = $('#aBody'); if (!body || !a || $('#aiCard')) return;
+  const ref = body.querySelector('.grid.g3'); const c = document.createElement('div'); c.className = 'card'; c.id = 'aiCard'; c.style.marginTop = '20px';
+  if (ref) ref.after(c); else body.prepend(c);
+  window.pusula.aiKeyStatus ? window.pusula.aiKeyStatus().then(st => { c.innerHTML = st && st.set ? aiCardHtml(a) : `<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Yapay zekâ yorumu</h3><a class="sm" href="#veri" data-aigo>Gemini anahtarını ekle</a></div><p class="sm mut" style="margin:8px 0 0">Ücretsiz Google Gemini anahtarıyla bu varlık için yorum alabilirsin. Kurulum Ayarlar'da, bir kez.</p>`; }).catch(() => c.remove()) : c.remove();
+}
+async function aiAsk(sym) {
+  const a = S.assets[sym]; if (!a || aiBusy.has(sym)) return; aiBusy.add(sym); const c = $('#aiCard'); if (c) c.innerHTML = aiCardHtml(a);
+  try {
+    if (!KG) { try { await karneGecmisHesapla(); } catch (e) { } }
+    const ctx = aiContext(a), prompt = `Aşağıdaki veriye göre ${a.sym} için kısa bir değerlendirme yap. Veri:\n${JSON.stringify(ctx)}`;
+    const r = await window.pusula.aiAsk({ system: AI_SYS, prompt });
+    if (!r || r.err) throw new Error(r && r.err || 'yanıt yok');
+    const j = aiParse(r.text); if (!j || !j.ozet) throw new Error('Yanıt anlaşılamadı');
+    const gor = /olumlu/i.test(j.gorus) ? 'olumlu' : /olumsuz/i.test(j.gorus) ? 'olumsuz' : 'notr';
+    const rec = { d: today(), at: new Date().toISOString(), px: lastOf(a).v || null, model: r.model, gorus: gor, guven: isFinite(+j.guven) ? Math.max(0, Math.min(1, +j.guven)) : null, vade: String(j.vade || '').slice(0, 30), ozet: String(j.ozet).slice(0, 900), gerekce: String(j.gerekce || '').slice(0, 300), olumlu: (j.olumlu || []).slice(0, 5).map(v => String(v).slice(0, 240)), olumsuz: (j.olumsuz || []).slice(0, 5).map(v => String(v).slice(0, 240)), riskler: (j.riskler || []).slice(0, 5).map(v => String(v).slice(0, 240)), izlenecek: (j.izlenecek || []).slice(0, 3).map(v => String(v).slice(0, 200)) };
+    const L = (a.aiLog || []).filter(x => x.d !== rec.d); L.push(rec);
+    await putAsset({ ...S.assets[sym], aiLog: L.slice(-60) });
+  } catch (e) { toast('Yapay zekâ: ' + (e.message || e)); }
+  aiBusy.delete(sym); const c2 = $('#aiCard'); if (c2 && selA === sym) c2.innerHTML = aiCardHtml(S.assets[sym]);
+}
+async function rAiSet() {
+  const b = $('#aiBox'); if (!b) return; if (!window.pusula.aiKeyStatus) { b.innerHTML = '<p class="sm mut" style="margin:0">Bu sürümde kullanılamıyor.</p>'; return; }
+  const st = await window.pusula.aiKeyStatus().catch(() => ({ set: false }));
+  const priv = `<p class="xs mut" style="margin:10px 0 0">Gemini'ye yalnızca herkese açık piyasa verisi gider (fiyat ve göstergeler, mali tablo oranları, değerleme, analist hedefleri, KAP başlıkları). Adet, tutar, maliyet, portföy payı ve notların gönderilmez. Ücretsiz katmanda Google gönderilen içeriği ürünlerini geliştirmek için kullanabilir. Anahtar ${ANDROID ? 'yalnızca bu telefonda' : 'yalnızca bu bilgisayarda, şifreli'} saklanır; yedeğe ve eşitlemeye girmez.</p>`;
+  b.innerHTML = st.set ? `<p class="sm" style="margin:0 0 10px">Anahtar kayıtlı: <b>${esc(st.masked)}</b>. Analiz sayfasında her varlık için "Yapay zekâ yorumu" kartı açık.</p><div class="row" style="gap:10px;flex-wrap:wrap"><button type="button" class="ghost sm" data-aitest>Bağlantıyı test et</button><button type="button" class="ghost sm" data-aidel>Anahtarı sil</button></div><p class="sm" id="aiMsg" style="margin:8px 0 0"></p>${priv}`
+    : `<p class="sm" style="margin:0 0 8px">Ücretsiz Google Gemini ile her varlık için yorum: olumlu ve olumsuz yönler, riskler, izlenecekler. Anahtar almak için:</p>
+      <ol class="sm" style="margin:0 0 10px;padding-left:20px"><li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> sayfasını aç, Gmail hesabınla giriş yap.</li><li>"Create API key" (API anahtarı oluştur) düğmesine bas; kart bilgisi istenmez.</li><li>Oluşan anahtarı kopyalayıp aşağıya yapıştır, Kaydet'e bas.</li></ol>
+      <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><input id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Gemini API anahtarı" style="max-width:340px"><button type="button" class="sm" data-aisave>Kaydet ve test et</button></div><p class="sm" id="aiMsg" style="margin:8px 0 0"></p>${priv}`;
+}
+document.addEventListener('click', async e => {
+  const t = e.target; const m = () => $('#aiMsg');
+  const q = t.closest('[data-aiask]'); if (q) { aiAsk(q.dataset.aiask); return; }
+  if (t.closest('[data-aigo]')) { setTimeout(() => $('#aiSet')?.scrollIntoView({ behavior: 'smooth' }), 400); return; }
+  if (t.closest('[data-aisave]')) { const k = ($('#aiKey')?.value || '').trim(); if (!k) return; m().textContent = 'Anahtar deneniyor…'; const r = await window.pusula.aiKeySet(k); if (!r.ok) { m().innerHTML = `<span class="dn">${esc(r.err || 'Kaydedilemedi')}</span>`; return; } await rAiSet(); m().innerHTML = `<span class="up">Bağlandı.</span> Kullanılacak model: <b>${esc(r.model)}</b>.`; return; }
+  if (t.closest('[data-aitest]')) { m().textContent = 'Deneniyor…'; const r = await window.pusula.aiTest(); m().innerHTML = r.ok ? `<span class="up">Çalışıyor.</span> Model: <b>${esc(r.model)}</b>.` : `<span class="dn">Çalışmıyor:</span> ${esc(r.err || '')}`; return; }
+  if (t.closest('[data-aidel]')) { await window.pusula.aiKeyDel(); toast('Gemini anahtarı silindi.'); rAiSet(); }
+});
+
 /* ================= Yöntem karnesi ================= */
 // 1) İleriye dönük kayıt: her gün (o günün güncellemesinden sonra) her varlığın fiyatı ve puanları saklanır; sonradan gerçekleşen getiriyle karşılaştırılır.
 //    Kayıt yalnızca bu cihazda tutulur (eşitlemeye girmez), ayda bir belge: karne/YYYY-MM → { g: { 'YYYY-MM-DD': { SYM: [fiyat, birleşik, teknik, temel, iskonto, piotroski] } } }
@@ -3393,7 +3480,7 @@ const FACT = [
   { k: 'fs', ad: 'Temel puan (F/K, PD/DD, kârlılık, borç…)', ex: 'x', only: 'hisse', B: [['Güçlü (≥ 30)', v => v >= 30], ['Orta', v => v > -10 && v < 30], ['Zayıf (≤ −10)', v => v <= -10]], ne: 'Rasyolardan çıkan puan yüksek olan hisseler diğerlerinden iyi gitti mi?' },
   { k: 'pio', ad: 'Piotroski F-skoru', ex: 'x', only: 'hisse', B: [['Yüksek (7–9)', v => v >= 7], ['Orta (4–6)', v => v >= 4 && v <= 6], ['Düşük (0–3)', v => v <= 3]], ne: 'Kârlılık, borç ve verimlilikte iyileşen şirketler diğerlerinden iyi gitti mi?' }
 ];
-const HZAD = { 21: '1 ay', 63: '3 ay', 126: '6 ay', 252: '12 ay' };
+const HZAD = { 7: '1 hafta', 21: '1 ay', 30: '1 ay', 63: '3 ay', 90: '3 ay', 126: '6 ay', 252: '12 ay' };
 function factorTable(obs, F, h, step) {
   const sub = obs.filter(o => !F.only || o.type === F.only);
   C.factorExcess(sub, h, o => (o.type === 'hisse' ? (S.assets[o.sym] && isBist(S.assets[o.sym]) ? 'bist' : 'yurtdisi') : o.type));
@@ -3402,7 +3489,7 @@ function factorTable(obs, F, h, step) {
 }
 function factorHtml(R, F, h) {
   const pc = v => v == null ? '—' : `<span class="${v > 0 ? 'up' : v < 0 ? 'dn' : ''}">${fpct(v)}</span>`;
-  return `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(F.ad)}</b>${kvTag(R.verdict)}</div><p class="xs mut" style="margin:2px 0 8px">${esc(F.ne)} ${F.ex === 'x' ? 'Getiri, aynı ay aynı piyasadaki diğer hisselerin ortalamasına göre.' : 'Getiri, aynı varlığın bütün dönem ortalamasına göre.'}</p>
+  return `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(F.ad)}</b>${kvTag(R.verdict)}</div><p class="xs mut" style="margin:2px 0 8px">${esc(F.ne)} ${F.exText != null ? F.exText : F.ex === 'x' ? 'Getiri, aynı ay aynı piyasadaki diğer hisselerin ortalamasına göre.' : 'Getiri, aynı varlığın bütün dönem ortalamasına göre.'}</p>
   <div class="scroll"><table><thead><tr><th>Grup</th><th class="n">Gözlem</th><th class="n">Varlık</th><th class="n">${HZAD[h]} sonra fark (ort.)</th><th class="n">Pozitif oranı</th></tr></thead><tbody>${R.B.map(b => `<tr><td>${esc(b.lab)}</td><td class="n">${b.n}</td><td class="n">${b.syms || 0}</td><td class="n">${b.n ? pc(b.m) + ` <span class="xs mut">± ${fmt(1.96 * b.se * 100, 1)}</span>` : '—'}</td><td class="n">${b.n ? '%' + fmt(b.hit * 100, 0) : '—'}</td></tr>`).join('')}</tbody></table></div>
   <p class="xs mut" style="margin:6px 0 0">En iyi grup − en kötü grup: <b>${R.spread == null ? '—' : fpct(R.spread)}</b>${R.se ? ` (± ${fmt(1.96 * R.se * 100, 1)} puan, %95 güven)` : ''} · sıralama uyumu (bilgi katsayısı): <b>${R.ic == null ? '—' : fmt(R.ic, 2)}</b> · ${R.syms} varlık, ${R.n} gözlem</p></div>`;
 }
@@ -3430,15 +3517,31 @@ function rKarne() {
       const R = I.rows.filter(r => r.fw[h] != null); if (!R.length) { html += `<p class="sm mut" style="margin:6px 0 0">${ad} sonrası: henüz ${ad} dolmadı.</p>`; continue; }
       for (const o of R) o.fw2 = { [h]: o.fw[h] }; const obs = R.map(o => ({ ...o, fw: { [h]: o.fw[h] } }));
       C.factorExcess(obs, h, grp); const F = FACT[0], st = C.bucketStats(obs, o => o.comb, F.B, 'x', h, 1);
-      html += factorHtml(st, { ...F, ad: `Birleşik sinyal · ${ad} sonra`, ne: 'Kayıt günündeki sinyale göre; getiri, aynı ay kaydedilen bütün varlıkların ortalamasına göre.', ex: 'x' }, h).replace(HZAD[h] + ' sonra fark', ad + ' sonra fark');
+      html += factorHtml(st, { ...F, ad: `Birleşik sinyal · ${ad} sonra`, ne: 'Kayıt günündeki sinyale göre.', exText: 'Getiri, aynı ay kaydedilen bütün varlıkların ortalamasına göre.', ex: 'x' }, h).replace(HZAD[h] + ' sonra fark', ad + ' sonra fark');
     }
     il.innerHTML = html;
   }
+  try { rKarneAi(); } catch (e) { console.error(e); }
   // Fon tahmini
   const FL = Object.values(S.assets).filter(a => a.type === 'fon' && (a.lest || []).length), px1 = (a, t) => { const p = a.px || [], i = p.findIndex(r => r[0] === t); return i > 0 ? p[i][4] / p[i - 1][4] - 1 : null; };
   const fr = []; for (const a of FL) for (const x of a.lest) { const g = px1(a, x.t); if (g != null) fr.push({ sym: a.sym, e: x.e, g }); }
   const byF = {}; fr.forEach(r => (byF[r.sym] = byF[r.sym] || []).push(r));
   fo.innerHTML = `<h3>Yabancı fon fiyat tahmini</h3>${fr.length ? `<p class="sm mut" style="margin:0 0 8px">Uygulamanın TEFAS açıklamadan önce tahmin ettiği günlük değişim ile gerçekleşen değişim.</p><div class="scroll"><table><thead><tr><th>Fon</th><th class="n">Gün</th><th class="n">Ortalama sapma</th><th class="n">Yön isabeti</th></tr></thead><tbody>${Object.entries(byF).map(([s, L]) => `<tr><td><b>${esc(s)}</b></td><td class="n">${L.length}</td><td class="n">${fmt(L.reduce((t, r) => t + Math.abs(r.g - r.e), 0) / L.length * 100, 2)} puan</td><td class="n">%${fmt(L.filter(r => Math.sign(r.g) === Math.sign(r.e)).length / L.length * 100, 0)}</td></tr>`).join('')}<tr><td><b>Toplam</b></td><td class="n">${fr.length}</td><td class="n"><b>${fmt(fr.reduce((t, r) => t + Math.abs(r.g - r.e), 0) / fr.length * 100, 2)} puan</b></td><td class="n"><b>%${fmt(fr.filter(r => Math.sign(r.g) === Math.sign(r.e)).length / fr.length * 100, 0)}</b></td></tr></tbody></table></div>` : '<p class="sm mut" style="margin:0">Henüz değerlendirilecek fon tahmini yok. Yabancı hisse içeren bir fon takip edildiğinde her gün tahmin kaydedilir.</p>'}`;
+}
+// Yapay zekâ görüşlerinin isabeti: görüş günündeki fiyattan 1 ay ve 3 ay sonraki getiri, aynı ay verilen bütün görüşlerin ortalamasına göre
+function rKarneAi() {
+  const box = $('#krAi'); if (!box) return; const R = [];
+  const pxAt = (a, d) => { const px = a.px || []; for (const r of px) if (r[0] >= d) return r; return null; };
+  for (const a of Object.values(S.assets)) for (const x of a.aiLog || []) { if (!(x.px > 0)) continue; const o = { sym: a.sym, d: x.d, v: x.gorus === 'olumlu' ? 1 : x.gorus === 'olumsuz' ? -1 : 0, fw: {} }; for (const h of [30, 90]) { const t = new Date(Date.parse(x.d) + h * 864e5).toISOString().slice(0, 10); if (t > today()) continue; const r = pxAt(a, t); if (r && r[4] > 0) o.fw[h] = r[4] / x.px - 1; } R.push(o); }
+  if (!R.length) { box.innerHTML = '<h3>Yapay zekâ görüşleri</h3><p class="sm mut" style="margin:0">Henüz yapay zekâ yorumu alınmadı. Analiz sayfasında "Yorum al" dediğin her görüş burada izlenecek.</p>'; return; }
+  const B = [['Olumlu', v => v > 0], ['Nötr', v => v === 0], ['Olumsuz', v => v < 0]];
+  let html = `<h3>Yapay zekâ görüşleri</h3><p class="sm mut" style="margin:0 0 6px">${R.length} görüş, ${new Set(R.map(r => r.sym)).size} varlık. Bir ay dolmadan sonuç çıkmaz.</p>`;
+  for (const [h, ad] of [[30, '1 ay'], [90, '3 ay']]) {
+    const obs = R.filter(o => o.fw[h] != null).map(o => ({ ...o, fw: { [h]: o.fw[h] } })); if (!obs.length) { html += `<p class="sm mut" style="margin:6px 0 0">${ad} sonrası: henüz dolmadı.</p>`; continue; }
+    C.factorExcess(obs, h, () => 'tum'); obs.forEach(o => o.xr = o.x != null ? o.x : o.fw[h]); const st = C.bucketStats(obs, o => o.v, B, 'xr', h, 30);
+    html += factorHtml(st, { ad: `Gemini görüşü · ${ad} sonra`, ne: 'Görüş günündeki fiyattan itibaren getiri.', exText: 'Aynı ay en az 3 görüş varsa onların ortalamasına göre fark, yoksa ham getiri.', ex: 'xr' }, h).replace((HZAD[h] || '') + ' sonra fark', ad + ' sonra fark');
+  }
+  box.innerHTML = html;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-krh]'); if (b) { KGh = +b.dataset.krh; rKarne(); } });
 

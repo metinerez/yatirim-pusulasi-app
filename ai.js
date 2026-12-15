@@ -1,0 +1,60 @@
+// Google Gemini bağlantısı (masaüstü ve telefon ortak).
+// Anahtar yalnızca çağıran tarafta (masaüstünde ana süreç, telefonda uygulama) tutulur; bu modül saklamaz.
+// Gönderilen içerik yalnızca herkese açık piyasa verisidir: adet, tutar, maliyet ve portföy dağılımı gönderilmez.
+const BASE = 'https://generativelanguage.googleapis.com/v1beta';
+let MODELS = null, MODELS_KEY = '';
+
+async function call(key, url, body) {
+  const r = await fetch(url, { method: body ? 'POST' : 'GET', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  let j = null; try { j = await r.json(); } catch (e) { }
+  if (!r.ok) { const m = (j && j.error && j.error.message) || ('HTTP ' + r.status); const e = new Error(m); e.status = r.status; throw e; }
+  return j;
+}
+const keyOk = k => typeof k === 'string' && /^[A-Za-z0-9_\-]{20,120}$/.test(k.trim());
+
+// Kullanılabilir metin modellerini sırala: önce "en son flash" takma adı, sonra en yeni sürüm flash, sonra flash-lite
+function rank(names) {
+  const ok = names.filter(n => /^gemini-/.test(n) && !/image|tts|audio|live|embed|vision|robotics|computer|native|exp-\d|learnlm/.test(n));
+  const ver = n => { const m = n.match(/gemini-(\d+(?:\.\d+)?)/); return m ? +m[1] : 0; };
+  const score = n => (n === 'gemini-flash-latest' ? 1000 : 0) + (/-flash(-\d{3})?$/.test(n) || /-flash-latest$/.test(n) ? 300 : /-flash-lite/.test(n) ? 150 : /-flash/.test(n) ? 200 : /-pro/.test(n) ? 50 : 0) - (/preview/.test(n) ? 40 : 0) + ver(n) * 10;
+  return ok.sort((a, b) => score(b) - score(a));
+}
+async function models(key) {
+  if (MODELS && MODELS_KEY === key) return MODELS;
+  const j = await call(key, `${BASE}/models?pageSize=200`);
+  const names = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).replace(/^models\//, ''));
+  MODELS = rank(names); MODELS_KEY = key; return MODELS;
+}
+async function test(key) {
+  if (!keyOk(key)) return { ok: false, err: 'Anahtar biçimi geçersiz.' };
+  try { const L = await models(key.trim()); return L.length ? { ok: true, model: L[0], n: L.length } : { ok: false, err: 'Anahtar çalışıyor ama kullanılabilir metin modeli bulunamadı.' }; }
+  catch (e) { return { ok: false, err: e.status === 400 || e.status === 403 ? 'Anahtar geçersiz ya da bu projede Gemini API kapalı.' : String(e.message || e) }; }
+}
+// Bir soru sor; JSON yanıt bekle. Model bulunamazsa sıradakini dener; kota dolarsa açık mesaj döner.
+async function ask(key, { system, prompt, maxTokens = 2048 }) {
+  if (!keyOk(key)) throw new Error('Gemini anahtarı kayıtlı değil.');
+  key = key.trim(); let L;
+  try { L = (await models(key)).slice(0, 4); }
+  catch (e) { if (e.status === 429) throw new Error('Ücretsiz Gemini kotası şimdilik doldu. Birkaç dakika (günlük sınırsa yarın) sonra yeniden dene.'); if (e.status === 400 || e.status === 403) throw new Error('Anahtar geçersiz ya da bu projede Gemini API kapalı.'); throw e; }
+  let last = null;
+  for (const m of L) {
+    try {
+      const j = await call(key, `${BASE}/models/${encodeURIComponent(m)}:generateContent`, {
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.3, maxOutputTokens: maxTokens, responseMimeType: 'application/json' }
+      });
+      const c = j.candidates && j.candidates[0], text = c && c.content && (c.content.parts || []).map(p => p.text || '').join('');
+      if (!text) { last = new Error(c && c.finishReason ? 'Yanıt boş (' + c.finishReason + ')' : 'Yanıt boş'); continue; }
+      return { text, model: m, usage: j.usageMetadata || null };
+    } catch (e) {
+      last = e;
+      if (e.status === 429) throw new Error('Ücretsiz Gemini kotası şimdilik doldu. Birkaç dakika (günlük sınırsa yarın) sonra yeniden dene.');
+      if (e.status === 400 && /API key/i.test(e.message)) throw new Error('Anahtar geçersiz.');
+      if (e.status === 404 || e.status === 400 || e.status === 403 || e.status >= 500) continue;
+      throw e;
+    }
+  }
+  throw last || new Error('Gemini yanıt vermedi.');
+}
+module.exports = { test, ask, keyOk, rank };

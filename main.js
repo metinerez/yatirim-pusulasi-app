@@ -225,6 +225,24 @@ ipcMain.handle('evds-macro', async (e, force) => {
   try { const c = JSON.parse(fs.readFileSync(f, 'utf8')); if (!force && Date.now() - Date.parse(c.at) < 12 * 3600e3) return c; } catch (err) { }
   try { const v = await sources.evdsMacro(k); if (Object.keys(v.s).length) fs.writeFileSync(f, JSON.stringify(v)); return v; } catch (err) { return { err: String(err.message || err) }; }
 });
+// Google Gemini anahtarı: yalnızca bu bilgisayarda, işletim sisteminin şifreli deposunda
+const ai = require('./ai');
+const GEM_F = () => path.join(app.getPath('userData'), 'gemini.key');
+function gemKey() { try { const b = fs.readFileSync(GEM_F()); const { safeStorage } = require('electron'); return b[0] === 0x7b ? JSON.parse(b.toString()).k : (safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(b) : null); } catch (e) { return null; } }
+ipcMain.handle('ai-key-set', async (e, k) => {
+  if (!ai.keyOk(k)) return { ok: false, err: 'Anahtar biçimi geçersiz (AI Studio\'da "API anahtarı oluştur" ile alınan anahtar).' };
+  k = k.trim(); const t = await ai.test(k); if (!t.ok) return t;
+  const { safeStorage } = require('electron'); fs.writeFileSync(GEM_F(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(k) : Buffer.from(JSON.stringify({ k })), { mode: 0o600 });
+  return { ...t, enc: safeStorage.isEncryptionAvailable() };
+});
+ipcMain.handle('ai-key-status', async () => { const k = gemKey(); return k ? { set: true, masked: k.slice(0, 4) + '•••' + k.slice(-3) } : { set: false }; });
+ipcMain.handle('ai-key-del', async () => { try { fs.unlinkSync(GEM_F()); } catch (e) { } return true; });
+ipcMain.handle('ai-test', async () => { const k = gemKey(); return k ? ai.test(k) : { ok: false, err: 'Anahtar kayıtlı değil.' }; });
+ipcMain.handle('ai-ask', async (e, q) => {
+  const k = gemKey(); if (!k) return { err: 'Gemini anahtarı kayıtlı değil. Ayarlar → Yapay zekâ.' };
+  if (!q || typeof q.prompt !== 'string' || typeof q.system !== 'string' || q.prompt.length > 60000) return { err: 'Geçersiz istek.' };
+  try { return await ai.ask(k, q); } catch (err) { return { err: String(err.message || err) }; }
+});
 ipcMain.handle('evds-test', async () => { const k = evdsKey(); if (!k) return { ok: false, err: 'Anahtar kayıtlı değil.' }; try { return await sources.evdsTest(k); } catch (err) { return { ok: false, err: String(err.message || err) }; } });
 // Yedek doğrulama: en son günlük yedeği aç, sayıları bugünkü veriyle karşılaştır
 ipcMain.handle('backup-verify', async () => {
@@ -342,6 +360,8 @@ async function selftest() {
       await win.webContents.executeJavaScript("location.hash='karne'"); for (let k = 0; k < 60; k++) { await wait(1000); if (await win.webContents.executeJavaScript("!!document.querySelector('#krGecmis table')")) break; } await shot('25-karne');
       result.yontemKarnesi = await win.webContents.executeJavaScript("(document.querySelector('#krOzet')?.innerText||'')+' ||| '+(document.querySelector('#krGecmis')?.innerText||'').slice(0,2500)");
       await win.webContents.executeJavaScript("location.hash='ana'"); await wait(1500); await win.webContents.executeJavaScript("document.querySelector('#anSig')?.scrollIntoView()"); await wait(600); await shot('26-ana-analiz');
+      await win.webContents.executeJavaScript("location.hash='veri'"); await wait(1500); result.yapayZekaAyar = await win.webContents.executeJavaScript("document.querySelector('#aiBox')?.innerText.slice(0,400)||null"); await win.webContents.executeJavaScript("document.querySelector('#aiSet')?.scrollIntoView()"); await wait(400); await shot('27-yapay-zeka-ayar');
+      await win.webContents.executeJavaScript("location.hash='ana'"); await wait(1000);
       result.anaAnaliz = await win.webContents.executeJavaScript("document.querySelector('#anSig')?.innerText.slice(0,600)||null"); result.kaynakGostergesi = await win.webContents.executeJavaScript("document.querySelector('#hlChip')?.innerText||null");
       await th('light'); await wait(500); result.tema = await win.webContents.executeJavaScript("({side:!!document.querySelector('#side nav'),dk:document.body.classList.contains('dk'),w:innerWidth,vl:document.querySelectorAll('#vlList .vlr').length})"); }
     await win.webContents.executeJavaScript("location.hash='fonlar'"); await wait(2500); await shot('3-fonlar');

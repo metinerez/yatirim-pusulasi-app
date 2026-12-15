@@ -1,7 +1,7 @@
 {
   "name": "yatirim-pusulasi",
   "productName": "Yatirim Pusulasi",
-  "version": "1.27.3",
+  "version": "1.28.0",
   "description": "Kişisel yatırım pusulası: fon, hisse, emtia ve coin portföy takibi",
   "author": "metinerez",
   "main": "main.js",
@@ -26,6 +26,7 @@
       "main.js",
       "core.js",
       "sync.js",
+      "ai.js",
       "preload.js",
       "sources.js",
       "pdr.js",
