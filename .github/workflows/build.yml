@@ -27,6 +27,7 @@ jobs:
         run: |
           set -o pipefail
           npm ci --no-audit --no-fund 2>&1 | tee build.log
+          set -o pipefail; node --test tests/*.test.js 2>&1 | tail -30 | tee -a build.log
       - name: Otomatik test (programı açar, veriyi günceller, ekran görüntüsü alır)
         run: |
           set -o pipefail

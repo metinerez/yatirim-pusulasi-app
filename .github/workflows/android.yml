@@ -2,7 +2,7 @@ name: android
 on:
   push:
     branches: [main]
-    paths: ['android/**', 'renderer/**', 'sources.js', 'core.js', 'sync.js', 'ai.js', 'pdr.js', 'package.json', 'data/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'renderer/**', 'sources.js', 'core.js', 'sync.js', 'ai.js', 'tests/**', 'pdr.js', 'package.json', 'data/**', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -25,6 +25,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: Birim testleri (hesap çekirdeği, eşitleme, anahtar)
+        run: node --test tests/*.test.js
       - name: Bağımlılıklar ve web paketi
         working-directory: android
         run: |

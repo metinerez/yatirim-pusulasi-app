@@ -497,12 +497,17 @@ const C = (() => {
     return { score: Math.round(s / mx * 100), items };
   }
   const label = s => s >= 50 ? 'GÜÇLÜ AL' : s >= 20 ? 'AL' : s > -20 ? 'TUT' : s > -50 ? 'SAT' : 'GÜÇLÜ SAT';
-  function combined(asset) {
+  // Ağırlıklar: varsayılan %60 teknik + %40 temel. W verilirse (karneye göre ayarlanmış) onu kullanır:
+  // W.t + W.f = 1; W.dc: hisselerde birleşik puanın güven çarpanı; W.dt: yalnızca teknik puanı olan varlıklarda çarpan (0–1; 1 = değişmez).
+  const W0 = { t: .6, f: .4, dc: 1, dt: 1 };
+  function weightsOf(W) { if (!W || !(W.t >= 0) || !(W.f >= 0) || W.t + W.f <= 0) return W0; const s = W.t + W.f; const cl = v => Math.max(0, Math.min(1, isFinite(v) ? v : 1)); return { t: W.t / s, f: W.f / s, dc: cl(W.dc), dt: cl(W.dt) }; }
+  function combined(asset, W) {
     const t = technical(asset.px);
     const f = asset.type === 'hisse' ? fundScore(ratios(asset)) : null;
     if (!t && !f) return null;
-    const score = t && f ? Math.round(.6 * t.score + .4 * f.score) : (t ? t.score : f.score);
-    return { score, label: label(score), t, f };
+    const w = weightsOf(W);
+    const score = t && f ? Math.round(w.dc * (w.t * t.score + w.f * f.score)) : t ? Math.round((asset.type === 'hisse' ? w.dc : w.dt) * t.score) : Math.round(w.dc * f.score);
+    return { score, label: label(score), t, f, w: w === W0 ? null : w };
   }
 
   /* ---------- Yöntem karnesi: geçmişte o gün bilinenle hesaplanan puanlar, sonraki getirilerle ---------- */
@@ -516,18 +521,18 @@ const C = (() => {
     for (let i = i0; i < n - KH[0]; i += stepT) {
       const d = px[i][0], sub = px.slice(0, i + 1), t = technical(sub); if (!t) continue;
       const fw = {}; for (const h of KH) if (i + h < n) fw[h] = c[i + h] / c[i] - 1;
-      const ob = { sym: a.sym, type: a.type, d, tech: t.score, rsi: t.rsi, fw };
+      const ob = { sym: a.sym, type: a.type, d, tech: t.score, rsi: t.rsi, fw, tp: Object.fromEntries((t.parts || []).map(p => [p.k, p.v])) };
       if (a.type === 'hisse' && fin.length && ((i - i0) / stepT) % Math.max(1, Math.round(stepF / stepT)) === 0) {
         const F = fin.filter(x => x.av <= d).map(x => x.f);
         if (F.length) {
           const v = { ...a, px: sub, fin: F, last: c[i], asOf: d }, r = ratios(v), fs = fundScore(r), pi = F.length >= 5 ? piotroski(v) : null;
           let fv = null; try { fv = fairValue(v, { inf: o.inf ?? null, rReal: o.rReal ?? 12, gReal: o.gReal ?? 2 }); } catch (e) { }
-          ob.fund = true; ob.fs = fs ? fs.score : null; ob.pio = pi ? pi.score : null; ob.mos = fv && !fv.few ? fv.mos : null;
+          ob.fund = true; ob.fs = fs ? fs.score : null; ob.fi = fs ? Object.fromEntries(fs.items.map(i => [i.label || i.k, i.p])) : null; ob.pio = pi ? pi.score : null; ob.mos = fv && !fv.few ? fv.mos : null;
           ob.pe = r && r.pe; ob.pb = r && r.pb;
-          ob.comb = fs ? Math.round(.6 * t.score + .4 * fs.score) : t.score;
+          { const w = weightsOf(o.W); ob.comb = fs ? Math.round(w.dc * (w.t * t.score + w.f * fs.score)) : Math.round(w.dc * t.score); }
         }
       }
-      if (ob.comb == null) ob.comb = a.type === 'hisse' ? null : t.score;
+      if (ob.comb == null) ob.comb = a.type === 'hisse' ? null : Math.round(weightsOf(o.W).dt * t.score);
       out.push(ob);
     }
     return out;
@@ -549,6 +554,51 @@ const C = (() => {
     const top = B[0], bot = B[B.length - 1]; let spread = null, se = null, verdict = 'az';
     if (top.n && bot.n) { spread = top.m - bot.m; se = Math.sqrt(top.se ** 2 + bot.se ** 2); verdict = top.ne < 8 || bot.ne < 8 ? 'az' : spread > 2 * se ? 'iyi' : spread < -2 * se ? 'ters' : 'belirsiz'; }
     return { B, ic, spread, se, verdict, n: P.length, syms: new Set(P.map(o => o.sym)).size };
+  }
+
+  // Sıra korelasyonu (Spearman) ve anlamlılığı; örtüşen pencereler için etkin örnek: n / ov
+  function rankIC(P, val, ex, ov = 1) {
+    P = P.filter(o => val(o) != null && isFinite(val(o)) && o[ex] != null); const n = P.length; if (n < 20) return { ic: null, n, ne: n / ov, t: null };
+    const rk = a => { const s = a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]), r = new Array(a.length); let i = 0; while (i < s.length) { let j = i; while (j + 1 < s.length && s[j + 1][0] === s[i][0]) j++; for (let k = i; k <= j; k++) r[s[k][1]] = (i + j) / 2; i = j + 1; } return r; };
+    const x = rk(P.map(val)), y = rk(P.map(o => o[ex])), mx = x.reduce((a, b) => a + b, 0) / n, my = y.reduce((a, b) => a + b, 0) / n; let sxy = 0, sxx = 0, syy = 0;
+    for (let i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; syy += (y[i] - my) ** 2; }
+    const ic = sxx && syy ? sxy / Math.sqrt(sxx * syy) : 0, ne = Math.max(3, n / ov);
+    return { ic, n, ne, t: ic * Math.sqrt((ne - 2) / Math.max(1e-9, 1 - ic * ic)) };
+  }
+  // Karneye göre ağırlık önerisi. Gözlemler zaman sırasına göre ikiye bölünür: ilk %60'ta ağırlık bulunur, son %40'ta (görmediği dönem) denenir.
+  // Ağırlık = pozitif bilgi katsayısıyla orantılı, örnek az olduğu ölçüde varsayılana (%60/%40) çekilir; ters çıkan bileşen eksiye çevrilmez, sıfırlanır.
+  function calibrate(obs, h, grp) {
+    const ovF = Math.max(1, h / 20), ovT = Math.max(1, h / 5);
+    const H = obs.filter(o => o.type === 'hisse' && o.fund && o.fs != null && o.fw[h] != null), T = obs.filter(o => o.type !== 'hisse' && o.fw[h] != null);
+    factorExcess(H, h, grp); factorExcess(T, h, grp);
+    const dates = [...new Set([...H, ...T].map(o => o.d))].sort(), cut = dates[Math.floor(dates.length * .6)] || '9999';
+    const fit = (Hs, Ts) => {
+      const it = rankIC(Hs, o => o.tech, 'x', ovF), iff = rankIC(Hs, o => o.fs, 'x', ovF), itt = rankIC(Ts, o => o.tech, 'xt', ovT);
+            // Kanıt gücü: t ≥ 2 tam, 0–2 arası kısmi, eksi ya da anlamsız ise yok
+      const ev = r => r.t == null ? 0 : Math.max(0, Math.min(1, r.t / 2));
+      const pt = Math.max(0, it.ic || 0) * ev(it), pf = Math.max(0, iff.ic || 0) * ev(iff);
+      // Varsayılan ağırlık, 0,10 bilgi katsayısı değerinde bir "ön kanıt" sayılır; ölçülen (anlamlılıkla tartılmış) kanıt bunun üstüne eklenir.
+      // Böylece küçük ya da anlamsız farklar ağırlığı pek oynatmaz; güçlü ve anlamlı kanıt oynatır.
+      const PRIOR = .10, wt = (W0.t * PRIOR + pt) / (PRIOR + pt + pf), wf = 1 - wt;
+      // Güven çarpanı: bileşenler birlikte bile bilgi taşımıyorsa (IC ≤ 0 ya da anlamsız) puanı yarıya kadar sönümle
+      // Güven çarpanı: değer kanıtı yoksa (t < 2) puan, örnek büyüklüğüyle orantılı olarak en fazla yarıya sönümlenir
+      const damp = r => r.ic == null || r.t == null ? 1 : r.t >= 2 ? 1 : Math.max(.5, 1 - .5 * (r.ne / (r.ne + 40)) * (1 - Math.max(0, r.t) / 2));
+      const cIC = rankIC(Hs.map(o => ({ ...o, c: wt * o.tech + wf * o.fs })), o => o.c, 'x', ovF);
+      return { W: { t: +wt.toFixed(2), f: +wf.toFixed(2), dc: +damp(cIC).toFixed(2), dt: +damp(itt).toFixed(2) }, ic: { t: it, f: iff, tt: itt, c: cIC } };
+    };
+    const all = fit(H, T), tr = fit(H.filter(o => o.d < cut), T.filter(o => o.d < cut));
+    const Ht = H.filter(o => o.d >= cut), Tt = T.filter(o => o.d >= cut);
+    const icDef = rankIC(Ht.map(o => ({ ...o, c: W0.t * o.tech + W0.f * o.fs })), o => o.c, 'x', ovF), icNew = rankIC(Ht.map(o => ({ ...o, c: tr.W.t * o.tech + tr.W.f * o.fs })), o => o.c, 'x', ovF);
+    const ttest = rankIC(Tt, o => o.tech, 'xt', ovT);
+    let verdict = 'az';
+    if (icDef.ic != null && icNew.ic != null && Math.min(icDef.ne, icNew.ne) >= 10) verdict = icNew.ic > icDef.ic + .02 ? 'iyi' : icNew.ic < icDef.ic - .02 ? 'kotu' : 'ayni';
+    return { h, cut, W: all.W, all: all.ic, train: tr, test: { def: icDef, yeni: icNew, tek: ttest }, verdict, nH: H.length, nT: T.length };
+  }
+  // Bileşen bazında bilgi katsayısı: teknik parçalar (zamanlama) ve temel puan kalemleri (seçim)
+  function componentIC(obs, h, grp) {
+    const H = obs.filter(o => o.fw[h] != null), A = H.filter(o => o.type === 'hisse' && o.fund && o.fi); factorExcess(H, h, grp);
+    const tk = [...new Set(H.flatMap(o => Object.keys(o.tp || {})))], fk = [...new Set(A.flatMap(o => Object.keys(o.fi || {})))];
+    return { tek: tk.map(k => ({ k, ...rankIC(H, o => o.tp ? o.tp[k] : null, 'xt', Math.max(1, h / 5)) })), tem: fk.map(k => ({ k, ...rankIC(A, o => o.fi ? o.fi[k] : null, 'x', Math.max(1, h / 20)) })) };
   }
 
   /* ---------- Portföy ---------- */
@@ -756,6 +806,6 @@ const C = (() => {
     for (const [hi, r] of T) { if (m <= lo) break; t += (Math.min(m, hi) - lo) * r; lo = hi; }
     return Math.max(0, t);
   }
-  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, proTest, riskStats, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions, finAvail, factorObs, factorExcess, bucketStats, KH };
+  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, proTest, riskStats, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions, finAvail, factorObs, factorExcess, bucketStats, KH, W0, weightsOf, rankIC, calibrate, componentIC };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = C;

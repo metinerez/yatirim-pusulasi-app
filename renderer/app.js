@@ -101,7 +101,7 @@ function stabL(prevL, prevRaw, s) {
 function trailOf(a, comb, n = 10) {
   const px = a.px || []; if (px.length < 45 || !comb) return null;
   const out = [];
-  for (let k = n; k >= 1; k--) { const p = px.slice(0, px.length - k), last = p[p.length - 1]; const c = C.combined({ ...a, px: p, last: last[4] }); if (c) out.push({ d: last[0], c: last[4], s: c.score, raw: c.label, t: c.t, f: c.f }); }
+  for (let k = n; k >= 1; k--) { const p = px.slice(0, px.length - k), last = p[p.length - 1]; const c = C.combined({ ...a, px: p, last: last[4] }, S.settings.sigW); if (c) out.push({ d: last[0], c: last[4], s: c.score, raw: c.label, t: c.t, f: c.f }); }
   out.push({ d: px[px.length - 1][0], c: comb.t ? comb.t.last : null, s: comb.score, raw: comb.label, t: comb.t, f: comb.f, now: 1 });
   let L = null, R = null; for (const e of out) { e.l = stabL(L, R, e.s); L = e.l; R = e.raw; }
   return out;
@@ -131,7 +131,7 @@ function changeHtml(ch) {
 function sig(a) {
   if (!a) return null;
   let c = cache.get(a);
-  if (!c) { const v = { ...a, last: lastOf(a).v }, comb = C.combined(v), tr = comb ? (() => { try { return trailOf(a, comb); } catch (e) { return null; } })() : null; if (tr && comb) { comb.raw = comb.label; comb.label = tr[tr.length - 1].l; } c = { comb, tr, ch: tr ? changeOf(tr) : null, st: a.px && a.px.length > 1 ? C.stats(a.px.map(r => r[0]), a.px.map(r => r[4]), a.type, rf()) : null, rat: a.type === 'hisse' ? C.ratios(v) : null }; cache.set(a, c); }
+  if (!c) { const v = { ...a, last: lastOf(a).v }, comb = C.combined(v, S.settings.sigW), tr = comb ? (() => { try { return trailOf(a, comb); } catch (e) { return null; } })() : null; if (tr && comb) { comb.raw = comb.label; comb.label = tr[tr.length - 1].l; } c = { comb, tr, ch: tr ? changeOf(tr) : null, st: a.px && a.px.length > 1 ? C.stats(a.px.map(r => r[0]), a.px.map(r => r[4]), a.type, rf()) : null, rat: a.type === 'hisse' ? C.ratios(v) : null }; cache.set(a, c); }
   return c;
 }
 function portfolio(type) {
@@ -3465,10 +3465,10 @@ function karneIleri() {
 // 2) Geçmiş test: ağır hesap, parça parça; sonuç önbellekte
 let KG = null, KGbusy = false, KGh = 63;
 async function karneGecmisHesapla() {
-  if (KGbusy) return; KGbusy = true; const key = Object.values(S.assets).map(a => a.sym + ':' + (a.px || []).length + ':' + (a.fin || []).length).join(',');
+  if (KGbusy) return; KGbusy = true; const key = JSON.stringify(S.settings.sigW || null) + Object.values(S.assets).map(a => a.sym + ':' + (a.px || []).length + ':' + (a.fin || []).length).join(',');
   if (KG && KG.key === key) { KGbusy = false; return; }
   const obs = [], L = Object.values(S.assets).filter(a => !a.risky && (a.px || []).length >= 260 && a.type !== 'nakit'); let k = 0;
-  for (const a of L) { try { obs.push(...C.factorObs(a, { inf: isBist(a) ? 0 : .03, rReal: (S.settings.val || {}).r ?? 12, gReal: (S.settings.val || {}).g ?? 2 })); } catch (e) { console.error('karne', a.sym, e); } k++; const box = $('#krGecmis'); if (box && view === 'karne') { const pr = box.querySelector('[data-krp]'); if (pr) pr.textContent = `${k}/${L.length} varlık hesaplandı…`; } await new Promise(r => setTimeout(r, 0)); }
+  for (const a of L) { try { obs.push(...C.factorObs(a, { W: S.settings.sigW, inf: isBist(a) ? 0 : .03, rReal: (S.settings.val || {}).r ?? 12, gReal: (S.settings.val || {}).g ?? 2 })); } catch (e) { console.error('karne', a.sym, e); } k++; const box = $('#krGecmis'); if (box && view === 'karne') { const pr = box.querySelector('[data-krp]'); if (pr) pr.textContent = `${k}/${L.length} varlık hesaplandı…`; } await new Promise(r => setTimeout(r, 0)); }
   KG = { key, obs, n: L.length, at: Date.now() }; KGbusy = false; if (view === 'karne') rKarne();
 }
 const KV = { iyi: ['up', 'İşe yarıyor gibi'], ters: ['dn', 'Ters çalışıyor'], belirsiz: ['mut', 'Belirsiz'], az: ['mut', 'Örnek az'] };
@@ -3508,6 +3508,7 @@ function rKarne() {
     // Özet
     oz.innerHTML = `<h3>Özet · ${HZAD[H]} vadede</h3><div class="pio" style="gap:8px 20px">${res.map(({ F, R }) => `<div class="row" style="gap:10px;justify-content:space-between;flex-wrap:nowrap"><span class="sm">${esc(F.ad)}</span>${kvTag(R.verdict)}</div>`).join('')}${(() => { const I = karneIleri(); return `<div class="row" style="gap:10px;justify-content:space-between"><span class="sm">İleriye dönük kayıt</span><span class="sm mut">${I.days ? I.days + ' gün kayıt' : 'yeni başladı'}</span></div>`; })()}</div>`;
   }
+  try { if (KG) rKarneAyar(); else { const bx = $('#krAyar'); if (bx) bx.innerHTML = '<h3>Sinyal formülü</h3><p class="sm mut" style="margin:0">Geçmiş test bitince öneri çıkar.</p>'; } } catch (e) { console.error(e); }
   // İleriye dönük
   const I = karneIleri(), m30 = I.rows.filter(r => r.fw[30] != null);
   if (!I.days) il.innerHTML = `<h3>İleriye dönük kayıt</h3><p class="sm" style="margin:0">Bugünden itibaren her gün, güncellemeden sonra her varlığın fiyatı, sinyali, adil değer iskontosu ve puanları kaydedilecek. 1 hafta, 1 ay ve 3 ay sonra gerçekleşen getiriyle karşılaştırılacak. Bu, geçmiş testten daha dürüst bir ölçüdür: hiçbir bilgi sonradan eklenemez.</p><p class="xs mut" style="margin:8px 0 0">Kayıt yalnızca bu bilgisayarda tutulur; günlük yedeğe girer, telefona eşitlenmez. İlk kayıt bugünkü veri güncellemesinden sonra oluşur.</p>`;
@@ -3543,6 +3544,35 @@ function rKarneAi() {
   }
   box.innerHTML = html;
 }
+// Sinyal formülünü karneye göre ayarla: öneri, görmediği dönemde deneme sonucu, uygula / varsayılana dön
+const grpH = o => (o.type === 'hisse' ? (S.assets[o.sym] && isBist(S.assets[o.sym]) ? 'bist' : 'yurtdisi') : o.type);
+function rKarneAyar() {
+  const box = $('#krAyar'); if (!box) return; if (!KG) { box.innerHTML = '<h3>Sinyal formülü</h3><p class="sm mut" style="margin:0">Geçmiş test bitince öneri çıkar.</p>'; return; }
+  const cal = C.calibrate(KG.obs, 63, grpH), cur = C.weightsOf(S.settings.sigW), W = cal.W, on = !!S.settings.sigW;
+  const pc = v => Math.round(v * 100), icS = r => r && r.ic != null ? `${r.ic > 0 ? '+' : ''}${fmt(r.ic, 2)}${Math.abs(r.t) >= 2 ? '' : ' <span class="xs mut">(anlamsız)</span>'}` : '—';
+  const fdesc = w => `Hisse: <b>%${pc(w.t)} teknik + %${pc(w.f)} temel</b>${w.dc < 1 ? `, puan ×${fmt(w.dc, 2)} (güven düşük)` : ''} · Fon, emtia, kripto: <b>teknik${w.dt < 1 ? ` ×${fmt(w.dt, 2)}` : ''}</b>`;
+  const V = { iyi: ['up', 'Önerilen ağırlıklar, görmediği dönemde varsayılandan daha iyi sıraladı.'], ayni: ['mut', 'Görmediği dönemde varsayılanla aynı başarıda; değiştirmenin faydası belirsiz.'], kotu: ['dn', 'Görmediği dönemde varsayılandan kötü; önerilmez (geçmişe fazla uyum riski).'], az: ['mut', 'Deneme dönemi için veri az; karar vermek erken.'] }[cal.verdict];
+  const CI = C.componentIC(KG.obs, 63, grpH), row = r => `<tr><td>${esc(r.k)}</td><td class="n">${r.n}</td><td class="n">${icS(r)}</td></tr>`;
+  box.innerHTML = `<h3>Sinyal formülü · karneye göre ayar</h3>
+    <p class="sm" style="margin:0 0 4px">Şu an: ${fdesc(cur)}${on ? ` <span class="tag" style="margin-left:6px">ayarlı · ${esc(dtr(S.settings.sigW.at || today()))}</span>` : ' <span class="xs mut">(varsayılan)</span>'}</p>
+    <p class="sm" style="margin:0 0 10px">Karnenin önerisi (3 ay vade): ${fdesc(W)}</p>
+    <div class="scroll"><table><thead><tr><th>Bileşen</th><th class="n">Gözlem</th><th class="n">Bilgi katsayısı (tüm dönem)</th></tr></thead><tbody>
+      <tr><td>Teknik puan · hisse seçimi</td><td class="n">${cal.all.t.n}</td><td class="n">${icS(cal.all.t)}</td></tr>
+      <tr><td>Temel puan · hisse seçimi</td><td class="n">${cal.all.f.n}</td><td class="n">${icS(cal.all.f)}</td></tr>
+      <tr><td>Teknik puan · fon, emtia, kripto zamanlaması</td><td class="n">${cal.all.tt.n}</td><td class="n">${icS(cal.all.tt)}</td></tr></tbody></table></div>
+    <p class="sm" style="margin:10px 0 4px"><b>Görmediği dönemde deneme</b> (${esc(dtr(cal.cut))} sonrası; ağırlıklar yalnızca öncesiyle bulundu): varsayılan formül ${icS(cal.test.def)}, önerilen ${icS(cal.test.yeni)}.</p>
+    <p class="sm ${V[0]}" style="margin:0 0 10px">${V[1]}</p>
+    <div class="row" style="gap:10px;flex-wrap:wrap"><button type="button" class="${cal.verdict === 'kotu' ? 'ghost ' : ''}sm" data-sigw="uygula">Önerilen formülü uygula</button>${on ? '<button type="button" class="ghost sm" data-sigw="sifirla">Varsayılana dön (%60 / %40)</button>' : ''}</div>
+    <details style="margin-top:12px"><summary class="sm">Hangi gösterge işe yaradı? (bileşen bazında)</summary>
+      <div class="grid g2" style="gap:16px;margin-top:8px"><div><b class="sm">Teknik parçalar (zamanlama)</b><div class="scroll"><table><thead><tr><th>Parça</th><th class="n">Gözlem</th><th class="n">Bilgi kats.</th></tr></thead><tbody>${CI.tek.map(row).join('')}</tbody></table></div></div>
+      <div><b class="sm">Temel puan kalemleri (hisse seçimi)</b><div class="scroll"><table><thead><tr><th>Kalem</th><th class="n">Gözlem</th><th class="n">Bilgi kats.</th></tr></thead><tbody>${CI.tem.map(row).join('') || '<tr><td colspan="3" class="mut">Veri yok</td></tr>'}</tbody></table></div></div></div>
+      <p class="xs mut" style="margin:6px 0 0">Bilgi katsayısı: puan ile sonraki 3 ay getirisi arasındaki sıra uyumu (−1…+1). +0,05 bile piyasada anlamlı sayılır; "anlamsız" = rastlantıdan ayırt edilemiyor. Bu tablo bilgi içindir; kalemler tek tek ağırlıklandırılmaz (az veriyle geçmişe fazla uyum riski).</p></details>
+    <p class="xs mut" style="margin:10px 0 0">Nasıl çalışır: her bileşenin bilgi katsayısı ölçülür ve anlamlılığıyla tartılır. Varsayılan %60/%40 bir başlangıç kanıtı sayılır; yalnızca anlamlı ve güçlü kanıt ağırlığı kaydırır, ters çalışan bileşen sıfıra iner (tersine çevrilmez). Değer kanıtı olmayan puan en fazla yarıya sönümlenir, sinyaller TUT'a yaklaşır. Uygulanan formül ana sayfa, Varlıklar, Analiz, bildirimler ve ileriye dönük kayıtta kullanılır.</p>`;
+}
+document.addEventListener('click', async e => { const b = e.target.closest('[data-sigw]'); if (!b) return;
+  if (b.dataset.sigw === 'uygula') { const cal = C.calibrate(KG.obs, 63, grpH); S.settings.sigW = { ...cal.W, at: today(), h: 63, verdict: cal.verdict }; }
+  else delete S.settings.sigW;
+  await putSettings(); cache = new WeakMap(); KG = null; toast(S.settings.sigW ? 'Sinyal formülü karneye göre ayarlandı.' : 'Varsayılan formüle dönüldü.'); render(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-krh]'); if (b) { KGh = +b.dataset.krh; rKarne(); } });
 
 /* ---------- Tema (Açık / Gri / Koyu; seçim yoksa sistem) ---------- */
