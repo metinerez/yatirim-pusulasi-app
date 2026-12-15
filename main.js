@@ -230,8 +230,7 @@ const ai = require('./ai');
 const GEM_F = () => path.join(app.getPath('userData'), 'gemini.key');
 function gemKey() { try { const b = fs.readFileSync(GEM_F()); const { safeStorage } = require('electron'); return b[0] === 0x7b ? JSON.parse(b.toString()).k : (safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(b) : null); } catch (e) { return null; } }
 ipcMain.handle('ai-key-set', async (e, k) => {
-  if (!ai.keyOk(k)) return { ok: false, err: 'Anahtar biçimi geçersiz (AI Studio\'da "API anahtarı oluştur" ile alınan anahtar).' };
-  k = k.trim(); const t = await ai.test(k); if (!t.ok) return t;
+  k = ai.clean(k); if (!ai.keyOk(k)) return { ok: false, err: 'Anahtar biçimi tanınmadı. AI Studio\'daki anahtarın tamamını (AIza… ya da AQ.… ile başlayan) kopyalayıp yapıştır.' }; const t = await ai.test(k); if (!t.ok) return t;
   const { safeStorage } = require('electron'); fs.writeFileSync(GEM_F(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(k) : Buffer.from(JSON.stringify({ k })), { mode: 0o600 });
   return { ...t, enc: safeStorage.isEncryptionAvailable() };
 });

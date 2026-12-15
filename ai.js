@@ -4,13 +4,17 @@
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 let MODELS = null, MODELS_KEY = '';
 
-async function call(key, url, body) {
-  const r = await fetch(url, { method: body ? 'POST' : 'GET', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+async function call(key, url, body, viaQuery) {
+  const u = viaQuery ? url + (url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(key) : url;
+  const r = await fetch(u, { method: body ? 'POST' : 'GET', headers: viaQuery ? { 'Content-Type': 'application/json' } : { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401 && !viaQuery) return call(key, url, body, true);   // yeni "AQ." anahtarlarda başlık reddedilirse sorgu parametresiyle dene
   let j = null; try { j = await r.json(); } catch (e) { }
   if (!r.ok) { const m = (j && j.error && j.error.message) || ('HTTP ' + r.status); const e = new Error(m); e.status = r.status; throw e; }
   return j;
 }
-const keyOk = k => typeof k === 'string' && /^[A-Za-z0-9_\-]{20,120}$/.test(k.trim());
+// Google iki biçim veriyor: eski "AIza…" ve yeni "AQ.Ab…" (nokta içerir). Kopyalarken gelen boşluk, tırnak ve görünmez karakterler temizlenir.
+const clean = k => String(k == null ? '' : k).replace(/[\s"'`\u200B-\u200D\uFEFF\u00A0]/g, '');
+const keyOk = k => typeof k === 'string' && /^[A-Za-z0-9._\-~+/=]{20,400}$/.test(clean(k));
 
 // Kullanılabilir metin modellerini sırala: önce "en son flash" takma adı, sonra en yeni sürüm flash, sonra flash-lite
 function rank(names) {
@@ -26,16 +30,16 @@ async function models(key) {
   MODELS = rank(names); MODELS_KEY = key; return MODELS;
 }
 async function test(key) {
-  if (!keyOk(key)) return { ok: false, err: 'Anahtar biçimi geçersiz.' };
-  try { const L = await models(key.trim()); return L.length ? { ok: true, model: L[0], n: L.length } : { ok: false, err: 'Anahtar çalışıyor ama kullanılabilir metin modeli bulunamadı.' }; }
-  catch (e) { return { ok: false, err: e.status === 400 || e.status === 403 ? 'Anahtar geçersiz ya da bu projede Gemini API kapalı.' : String(e.message || e) }; }
+  key = clean(key); if (!keyOk(key)) return { ok: false, err: 'Anahtar biçimi geçersiz.' };
+  try { const L = await models(key); return L.length ? { ok: true, model: L[0], n: L.length } : { ok: false, err: 'Anahtar çalışıyor ama kullanılabilir metin modeli bulunamadı.' }; }
+  catch (e) { return { ok: false, err: e.status === 400 || e.status === 401 || e.status === 403 ? 'Anahtar geçersiz ya da bu projede Gemini API kapalı (' + String(e.message || '').slice(0, 120) + ')' : String(e.message || e) }; }
 }
 // Bir soru sor; JSON yanıt bekle. Model bulunamazsa sıradakini dener; kota dolarsa açık mesaj döner.
 async function ask(key, { system, prompt, maxTokens = 2048 }) {
-  if (!keyOk(key)) throw new Error('Gemini anahtarı kayıtlı değil.');
-  key = key.trim(); let L;
+  key = clean(key); if (!keyOk(key)) throw new Error('Gemini anahtarı kayıtlı değil.');
+  let L;
   try { L = (await models(key)).slice(0, 4); }
-  catch (e) { if (e.status === 429) throw new Error('Ücretsiz Gemini kotası şimdilik doldu. Birkaç dakika (günlük sınırsa yarın) sonra yeniden dene.'); if (e.status === 400 || e.status === 403) throw new Error('Anahtar geçersiz ya da bu projede Gemini API kapalı.'); throw e; }
+  catch (e) { if (e.status === 429) throw new Error('Ücretsiz Gemini kotası şimdilik doldu. Birkaç dakika (günlük sınırsa yarın) sonra yeniden dene.'); if (e.status === 400 || e.status === 401 || e.status === 403) throw new Error('Anahtar geçersiz ya da bu projede Gemini API kapalı (' + String(e.message || '').slice(0, 120) + ')'); throw e; }
   let last = null;
   for (const m of L) {
     try {
@@ -57,4 +61,4 @@ async function ask(key, { system, prompt, maxTokens = 2048 }) {
   }
   throw last || new Error('Gemini yanıt vermedi.');
 }
-module.exports = { test, ask, keyOk, rank };
+module.exports = { test, ask, keyOk, rank, clean };
