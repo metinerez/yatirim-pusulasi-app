@@ -444,15 +444,32 @@ function dcaPlan(P, amount) {      // satış yapmadan, yeni parayı hedefe en �
   CLASSES.forEach(k => out[k] = ns > 0 ? amount * need[k] / ns : amount * (+T[k] || 0) / tsum);
   return { out, V, tot, T, tsum };
 }
+// Yeniden dengeleme denetimi: hedeften eşikten fazla sapan sınıf varsa uyarı + bu ayki alımın önerilen dağılımı
+function rebalCheck() {
+  const T = targets(), tsum = TGC.reduce((s, k) => s + (+T[k] || 0), 0); if (!(tsum > 0)) return null;
+  const P = portfolio(), V = {}; TGC.forEach(k => V[k] = 0); P.pos.filter(p => p.qty > 0).forEach(p => { if (V[p.type] != null) V[p.type] += p.value; }); V.nakit = cashTL();
+  const tot = Object.values(V).reduce((a, b) => a + b, 0); if (!(tot > 0)) return null;
+  const band = +S.settings.band > 0 ? +S.settings.band : 5;
+  const D = TGC.map(k => ({ k, w: V[k] / tot, t: (+T[k] || 0) / tsum })).map(x => ({ ...x, d: (x.w - x.t) * 100 })).filter(x => Math.abs(x.d) > band).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
+  if (!D.length) return null;
+  const mon = +S.settings.monthly || 0, plan = mon ? dcaPlan(P, mon) : null;
+  const over = D.filter(x => x.d > 0).sort((a, b) => b.d - a.d)[0], months = over && over.t > 0 && mon ? Math.max(0, (V[over.k] / over.t - tot) / mon) : null;
+  return { D, band, plan, mon, months, over };
+}
+function rebalMsg(R) {
+  const parts = R.D.map(x => `<b>${CLS_AD[x.k]}</b> ${x.d > 0 ? '+' : '−'}${fmt(Math.abs(x.d), 1)} puan`).join(', ');
+  const pl = R.plan ? Object.entries(R.plan.out).filter(([, v]) => v > 0.5).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${CLS_AD[k]} ${fm(v)}`).join(' · ') : '';
+  return `Dağılım hedeften ${R.band} puandan fazla saptı: ${parts}.${pl ? ` Bu ayki ${fm(R.mon)} alımı satış yapmadan hedefe yaklaştırmak için: ${pl}.` : ' <a href="#plan">Aylık alım tutarını gir</a>, öneri çıksın.'}${R.months != null && R.months > 6 ? ` Fark büyük: yalnızca yeni parayla kapanması yaklaşık ${fmt(R.months, 0)} ay sürer; kısmi satış düşünülebilir (vergi ve komisyonu hesaba kat).` : ''} <a href="#plan">Plan</a>`;
+}
 function rTargets() {
   const P = portfolio(), T = targets(), tsum = TGC.reduce((s, k) => s + (+T[k] || 0), 0);
   $('#tgForm').innerHTML = TGC.map(k => `<div><label for="tg_${k}">${CLS_AD[k]} %</label><input id="tg_${k}" data-tg="${k}" inputmode="decimal" style="width:90px" value="${T[k] ? esc(String(T[k]).replace('.', ',')) : ''}" placeholder="0"></div>`).join('') +
-    `<div><label for="tgMon">Aylık alım tutarı (TL)</label><input id="tgMon" inputmode="decimal" style="width:150px" value="${S.settings.monthly ? esc(String(S.settings.monthly)) : ''}" placeholder="ör. 20000"></div><div><label for="dcaDay">Alım günü (ayın kaçı)</label><input id="dcaDay" inputmode="numeric" style="width:90px" value="${S.settings.dcaDay ? esc(String(S.settings.dcaDay)) : ''}" placeholder="ör. 5"></div><span class="xs ${Math.abs(tsum - 100) > .01 && tsum ? 'dn' : 'mut'}">Toplam %${fmt(tsum, 0)}</span>`;
+    `<div><label for="tgMon">Aylık alım tutarı (TL)</label><input id="tgMon" inputmode="decimal" style="width:150px" value="${S.settings.monthly ? esc(String(S.settings.monthly)) : ''}" placeholder="ör. 20000"></div><div><label for="tgBand">Uyarı eşiği (puan)</label><input id="tgBand" inputmode="decimal" style="width:90px" value="${S.settings.band ? esc(String(S.settings.band).replace('.', ',')) : ''}" placeholder="5"></div><div><label for="dcaDay">Alım günü (ayın kaçı)</label><input id="dcaDay" inputmode="numeric" style="width:90px" value="${S.settings.dcaDay ? esc(String(S.settings.dcaDay)) : ''}" placeholder="ör. 5"></div><span class="xs ${Math.abs(tsum - 100) > .01 && tsum ? 'dn' : 'mut'}">Toplam %${fmt(tsum, 0)}</span>`;
   const V = {}; TGC.forEach(k => V[k] = 0); P.pos.filter(p => p.qty > 0).forEach(p => { if (V[p.type] != null) V[p.type] += p.value; }); V.nakit = cashTL();
   const tot = Object.values(V).reduce((a, b) => a + b, 0);
   $('#tgTable').innerHTML = !tot ? '' : `<thead><tr><th>Sınıf</th><th class="n">Bugün</th><th class="n">Şu anki pay</th><th class="n">Hedef</th><th class="n">Sapma</th><th class="n">Hedefe göre fark</th></tr></thead><tbody>${TGC.filter(k => k !== 'nakit' || V.nakit || +T.nakit).map(k => {
     const w = V[k] / tot, t = tsum ? (+T[k] || 0) / tsum : null, dv = t != null ? t * tot - V[k] : null;
-    return `<tr><td>${CLS_AD[k]}</td><td class="n">${fm(V[k])}</td><td class="n">%${fmt(w * 100, 1)}</td><td class="n">${t != null ? '%' + fmt(t * 100, 1) : '—'}</td><td class="n">${t != null ? `<span class="${Math.abs(w - t) > .05 ? 'dn' : 'mut'}">${(w - t >= 0 ? '+' : '−') + fmt(Math.abs(w - t) * 100, 1)} puan</span>` : '—'}</td><td class="n">${dv != null ? (dv >= 0 ? `${fm(dv)} eksik` : `${fm(-dv)} fazla`) : '—'}</td></tr>`;
+    return `<tr><td>${CLS_AD[k]}</td><td class="n">${fm(V[k])}</td><td class="n">%${fmt(w * 100, 1)}</td><td class="n">${t != null ? '%' + fmt(t * 100, 1) : '—'}</td><td class="n">${t != null ? `<span class="${Math.abs(w - t) * 100 > (+S.settings.band || 5) ? 'dn' : 'mut'}">${(w - t >= 0 ? '+' : '−') + fmt(Math.abs(w - t) * 100, 1)} puan</span>` : '—'}</td><td class="n">${dv != null ? (dv >= 0 ? `${fm(dv)} eksik` : `${fm(-dv)} fazla`) : '—'}</td></tr>`;
   }).join('')}</tbody>`;
   const plan = dcaPlan(P, C.num(S.settings.monthly));
   if (!plan) { $('#dcaBox').innerHTML = `<p class="sm mut">${tsum ? 'Aylık tutarı girince öneri burada çıkar.' : 'Önce hedef yüzdelerini gir.'}</p>`; return; }
@@ -552,6 +569,7 @@ function rDikkat() {
   const fired = []; Object.values(S.assets).forEach(a => (a.alarms || []).forEach(x => { if (x.fired && dayDiff(x.fired, today()) <= 3) fired.push(`${esc(a.sym)} ${x.dir === 'ust' ? '≥' : '≤'} ${fp(x.px)}`); }));
   if (fired.length) items.push(`Tetiklenen alarm: ${fired.join(', ')}.`);
   try { const rs = Object.values(S.assets).filter(a => a.type === 'hisse' && a.mkt !== 'US').map(a => [a, riskOf(a.sym, a)]).filter(([a, R]) => R.kap.some(x => dayDiff(x.d, today()) <= 45) || R.gn.some(x => dayDiff(x.d, today()) <= 14)); if (rs.length) items.unshift(`<span class="dn">⚠ Risk haberi:</span> ${rs.slice(0, 4).map(([a, R]) => `<a href="#" data-go="${esc(a.sym)}"><b>${esc(a.sym)}</b></a> (${esc(riskTags(R).slice(0, 2).join(', ') || 'risk')})`).join(', ')}. Haberlere analiz sayfasından bak.`); } catch (e) { }
+  try { const rb = rebalCheck(); if (rb) items.push(rebalMsg(rb)); } catch (e) { console.error(e); }
   try { const d = dcaStatus(); if (d && d.due) items.push(`Aylık alım günün geldi: bu ay ${d.done > 0 ? fm(d.done) + ' alım girdin, ' + fm(d.left) + ' kaldı' : fm(d.mon) + ' alım planın var'}. <a href="#plan">Önerilen dağılım</a>`); } catch (e) { }
   if (+today().slice(8, 10) <= 7 && Object.keys(S.txns).length) items.push(`${AYADI[+prevYm(ymNow()).slice(5) - 1]} ayının raporu hazır. <a href="#rapor">Aylık rapor</a>`);
   try { const up = upcomingAll(); if (up.length) items.push('Yaklaşan: ' + up.slice(0, 5).map(x => `<b>${esc(x.sym)}</b> ${esc(x.t.toLocaleLowerCase('tr-TR'))} ${dtr(x.d)}`).join(' · ') + (up.length > 5 ? ` +${up.length - 5}` : '') + '.'); } catch (e) { }
@@ -568,6 +586,7 @@ function rDikkat() {
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset && t.dataset.tg) { S.settings.targets = { ...targets(), [t.dataset.tg]: C.num(t.value) || 0 }; await putSettings(); rTargets(); return; }
+  if (t.id === 'tgBand') { const v = C.num(t.value); S.settings.band = v > 0 && v <= 50 ? v : null; await putSettings(); rTargets(); return; }
   if (t.id === 'dcaDay') { const v = Math.round(C.num(t.value)); S.settings.dcaDay = v >= 1 && v <= 28 ? v : null; await putSettings(); rTargets(); return; }
   if (t.id === 'tgMon') { S.settings.monthly = C.num(t.value) || null; await putSettings(); rTargets(); return; }
   if (t.id === 'depRate') { S.settings.depRate = t.value.trim(); await putSettings(); rBench(); return; }
