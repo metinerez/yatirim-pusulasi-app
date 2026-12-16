@@ -19,13 +19,15 @@ const sid = s => String(s).toUpperCase().replace(/[^A-Z0-9_~:@+-]/g, '-').slice(
 const SRC_AD = [[/^api\.nasdaq\.com$/, 'Nasdaq (yedek fiyat)'], [/btcturk\.com$/, 'BtcTurk (yedek fiyat)'], [/coinbase\.com$/, 'Coinbase (yedek fiyat)'], [/frankfurter\.app$/, 'Frankfurter / ECB kurları (yedek)'], [/(^|\.)hedeffiyat\.com\.tr$/, 'Hedef Fiyat (aracı kurum hedefleri)'], [/^news\.google\.com$/, 'Google Haberler'], [/^www\.google\.com$/, 'Logo (site simgeleri)'], [/(^|\.)yahoo\.com$/, 'Yahoo Finance'], [/tefas\.gov\.tr$/, 'TEFAS'], [/isyatirim\.com\.tr$/, 'İş Yatırım'], [/kap\.org\.tr$/, 'KAP'], [/^evds\d\.tcmb\.gov\.tr$/, 'TCMB EVDS'], [/tcmb\.gov\.tr$/, 'TCMB'], [/cftc\.gov$/, 'CFTC'], [/coingecko\.com$/, 'CoinGecko'], [/okx\.com$/, 'OKX'], [/alternative\.me$/, 'Korku-açgözlülük endeksi'], [/sec\.gov$/, 'SEC'], [/github\.com$/, 'GitHub (güncelleme)']];
 let HEALTH = {};
 const srcOf = u => { try { const h = new URL(u).hostname; const m = SRC_AD.find(([re]) => re.test(h)); return m ? m[1] : h; } catch (e) { return 'diğer'; } };
-function hMark(u, ok, err) {
-  const k = srcOf(u), h = HEALTH[k] = HEALTH[k] || { ok: 0, fail: 0 };
-  if (ok) { h.ok++; h.lastOk = new Date().toISOString(); } else { h.fail++; h.lastErr = String(err || '').slice(0, 160); h.lastErrAt = new Date().toISOString(); }
+// nf: "bulunamadı" (404/410) — kaynak çalışıyor, ama o sembol/veri onda yok; kaynak hatası sayılmaz
+function hMark(u, ok, err, nf) {
+  const k = srcOf(u), h = HEALTH[k] = HEALTH[k] || { ok: 0, fail: 0, nf: 0 };
+  if (nf) { h.nf = (h.nf || 0) + 1; let p = ''; try { const x = new URL(u); p = decodeURIComponent(x.pathname).split('/').filter(Boolean).slice(-2).join('/'); } catch (e) { } h.lastNf = (p + ' ' + (err || '')).trim().slice(0, 120); h.lastNfAt = new Date().toISOString(); }
+  else if (ok) { h.ok++; h.lastOk = new Date().toISOString(); } else { h.fail++; h.lastErr = String(err || '').slice(0, 160); h.lastErrAt = new Date().toISOString(); try { const x = new URL(u); h.lastErrPath = decodeURIComponent(x.pathname).split('/').filter(Boolean).slice(-3).join('/').slice(0, 100); } catch (e) { } }
 }
 const fetch0 = globalThis.fetch;
 const fetch = async (u, o) => {
-  try { const r = await fetch0(u, o); hMark(String(u), r.ok || (r.status >= 300 && r.status < 400), r.ok ? null : `HTTP ${r.status}`); return r; }
+  try { const r = await fetch0(u, o); hMark(String(u), r.ok || (r.status >= 300 && r.status < 400), r.ok ? null : `HTTP ${r.status}`, r.status === 404 || r.status === 410); return r; }
   catch (e) { hMark(String(u), false, e && (e.cause && e.cause.code || e.name === 'TimeoutError' && 'zaman aşımı' || e.message)); throw e; }
 };
 const healthReset = () => { HEALTH = {}; };

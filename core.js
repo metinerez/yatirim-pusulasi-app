@@ -14,7 +14,7 @@ function applyRefresh(data, res, why, only) {
   if (res.mk) { data.mk = { main: res.mk }; }
   if (res.health) {   // kaynak başına son başarılı çekim korunur, son çalışmanın sonucu üzerine yazılır
     const H = (data.health && data.health.main) || { src: {} }, at = new Date().toISOString();
-    for (const [k, v] of Object.entries(res.health)) { const o = H.src[k] || {}; H.src[k] = { lastOk: v.lastOk || o.lastOk || null, run: { ok: v.ok, fail: v.fail, err: v.fail ? v.lastErr : null, at }, lastErr: v.lastErr || o.lastErr || null, lastErrAt: v.lastErrAt || o.lastErrAt || null }; }
+    for (const [k, v] of Object.entries(res.health)) { const o = H.src[k] || {}; H.src[k] = { lastOk: v.lastOk || o.lastOk || null, run: { ok: v.ok, fail: v.fail, nf: v.nf || 0, nfLast: v.lastNf || null, err: v.fail ? v.lastErr : null, errPath: v.fail ? v.lastErrPath || null : null, at }, lastErr: v.lastErr || o.lastErr || null, lastErrAt: v.lastErrAt || o.lastErrAt || null }; }
     H.at = at; if (res.full) H.fullAt = at; data.health = { main: H };
   }
   if (res.logos) { data.logos = { main: { ...((data.logos && data.logos.main) || {}), ...res.logos } }; }

@@ -50,3 +50,16 @@ test('fon ücreti: KAP sayfa verisinden yönetim ücreti okunur, sütun tanımla
   assert.equal(f.y, 3.2485); assert.equal(f.iy, 3.25); assert.equal(f.max, 3.65); assert.equal(f.perf, null);
   assert.equal(S.parseFundFees('<html>ücret yok</html>'), null);
 });
+
+test('kaynak sağlığı: 404 "bulunamadı" kaynak hatası sayılmaz, 500 sayılır', async () => {
+  const path = require.resolve('../sources.js'), real = globalThis.fetch; let status = 404;
+  delete require.cache[path]; globalThis.fetch = async () => ({ ok: false, status, headers: new Map(), json: async () => ({}), text: async () => '' });
+  let S; try { S = require('../sources.js'); } catch (e) { globalThis.fetch = real; return; }
+  try {
+    S.healthReset();
+    await S.fxBackup('USD', 10).catch(() => { });
+    let h = Object.values(S.healthSnap())[0]; assert.equal(h.fail, 0); assert.equal(h.nf, 1);
+    status = 500; await S.fxBackup('USD', 10).catch(() => { });
+    h = Object.values(S.healthSnap())[0]; assert.equal(h.fail, 1);
+  } finally { globalThis.fetch = real; delete require.cache[path]; }
+});

@@ -1697,7 +1697,7 @@ function evdsPanel(E) {
 const hAge = iso => iso ? (Date.now() - Date.parse(iso)) / 864e5 : Infinity;
 function healthRows() {
   const H = S.health && S.health.src; if (!H) return [];
-  return Object.entries(H).map(([k, v]) => { const age = hAge(v.lastOk), bad = v.run && v.run.fail && !v.run.ok; return { k, v, age, st: bad || age > 7 ? 'dn' : age > 2 || (v.run && v.run.fail) ? 'warn' : 'up' }; }).sort((a, b) => ({ dn: 0, warn: 1, up: 2 })[a.st] - ({ dn: 0, warn: 1, up: 2 })[b.st] || a.k.localeCompare(b.k));
+  return Object.entries(H).map(([k, v]) => { const age = hAge(v.lastOk), R = v.run || {}, allNf = R.nf && !R.ok && !R.fail, bad = R.fail && !R.ok, some = R.fail && R.fail / ((R.ok || 0) + R.fail) > .1; return { k, v, age, st: bad || age > 7 ? 'dn' : age > 2 || some || allNf ? 'warn' : 'up' }; }).sort((a, b) => ({ dn: 0, warn: 1, up: 2 })[a.st] - ({ dn: 0, warn: 1, up: 2 })[b.st] || a.k.localeCompare(b.k));
 }
 // Üst çubuktaki kaynak göstergesi + sorun varsa her sayfanın üstünde şerit
 const HL_MINOR = /Logo|GitHub|Korku|OKX|CoinGecko|CFTC|Google Haberler|yedek/i;
@@ -1720,11 +1720,13 @@ function rHlChip() {
 function hlPanel() {
   const p = $('#hlPanel'), h = hlState(), H = S.health || {}, when = iso => iso ? new Date(iso).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : 'hiç';
   const ago = d => d === Infinity ? 'hiç' : d < 1 / 24 ? 'az önce' : d < 1 ? Math.round(d * 24) + ' sa önce' : Math.round(d) + ' gün önce';
-  const row = r => `<div class="hr"><span class="hdot ${r.st}" aria-hidden="true"></span><span><b>${esc(r.k)}</b>${r.st !== 'up' && (r.v.run?.err || r.v.lastErr) ? `<small>Son hata: ${esc(r.v.run?.err || r.v.lastErr)}</small>` : ''}</span><span class="ag">${ago(r.age)}</span></div>`;
+  const row = r => { const R = r.v.run || {}, cnt = R.ok != null ? `Son güncellemede ${R.ok || 0} başarılı${R.fail ? `, ${R.fail} hata` : ''}${R.nf ? `, ${R.nf} "veri yok"` : ''}` : '';
+    const er = R.fail && R.err ? `Hata: ${R.err}${R.errPath ? ' · ' + R.errPath : ''}` : '', nf = R.nf && R.nfLast ? `Veri yok (normal; o sembolde bu bilgi yok): ${R.nfLast}` : '';
+    return `<div class="hr"><span class="hdot ${r.st}" aria-hidden="true"></span><span><b>${esc(r.k)}</b>${r.st !== 'up' || R.fail ? `<small>${esc([cnt, er, nf].filter(Boolean).join(' · '))}</small>` : ''}</span><span class="ag">${ago(r.age)}</span></div>`; };
   const minor = h.all.filter(r => HL_MINOR.test(r.k));
   p.innerHTML = `<div class="hh">${!h.all.length ? 'Kaynak durumu ilk tam güncellemeden sonra görünür.' : `<b>${h.okN}/${h.imp.length}</b> ana kaynak son 2 günde sorunsuz çalıştı.${h.dn.length ? ` <span class="dn"><b>${h.dn.length} kaynak çalışmıyor.</b></span>` : ''}${h.warn.length ? ` <span>${h.warn.length} kaynakta uyarı.</span>` : ''}`}<br><span class="mut">Son tam güncelleme: ${when(H.fullAt)}. Sağdaki süre, kaynaktan en son başarıyla veri alınan zaman.</span></div>
     ${h.imp.map(row).join('')}${minor.length ? `<div class="hh mut" style="border-top:1px solid var(--line)">Yardımcı kaynaklar (logo, haber, duyarlılık)</div>${minor.map(row).join('')}` : ''}
-    <div class="hf"><span class="mut">Yeşil: son 2 günde çalıştı · Sarı: arada hata ya da 2–7 gün · Kırmızı: çalışmadı ya da 7 günü geçti</span><a href="#veri" data-hlx>Tüm ayrıntı</a></div>`;
+    <div class="hf"><span class="mut">Yeşil: son 2 günde çalıştı · Sarı: isteklerin %10'undan fazlası hata verdi ya da 2–7 gündür veri yok · Kırmızı: hiç çalışmadı ya da 7 günü geçti. "Veri yok" (404) hata sayılmaz</span><a href="#veri" data-hlx>Tüm ayrıntı</a></div>`;
 }
 document.addEventListener('click', e => {
   const p = $('#hlPanel'); if (!p) return;
