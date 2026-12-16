@@ -160,12 +160,12 @@ const badgeSvg = (t, sz = 22) => BADGE[t] ? `<svg class="nb" viewBox="0 0 24 24"
 // Varlık simgesi: gerçek logo varsa o, yoksa türün renkli rozeti
 const ico = (t, sym) => { const L = sym && S.logos && S.logos[sym] && S.logos[sym].u; if (L && /^data:image\//.test(L)) return `<img class="ti-img" src="${esc(L)}" alt="" loading="lazy">`; return BADGE[t] ? `<span class="ti" title="${CLS_AD[t] || ''}">${badgeSvg(t, 22)}</span>` : ''; };
 
-const VIEWS = ['karne', 'varliklar', 'ana', 'fonlar', 'hisseler', 'emtia', 'coin', 'analiz', 'mali', 'dolayli', 'plan', 'radar', 'sintest', 'fonsec', 'incele', 'vergi', 'rapor', 'makro', 'veri'];
+const VIEWS = ['asistan', 'karne', 'varliklar', 'ana', 'fonlar', 'hisseler', 'emtia', 'coin', 'analiz', 'mali', 'dolayli', 'plan', 'radar', 'sintest', 'fonsec', 'incele', 'vergi', 'rapor', 'makro', 'veri'];
 const ALIAS = { pusula: 'ana', portfoy: 'fonlar' };
 let view = 'ana', hash = 'ana', curType = null, selA = null, selM = null, range = 260, totRange = 99999, newsF = 'tum';
 // Üst menü grupları ve her grubun alt sekmeleri
 let aType = null;   // Analiz sekmesinin hangi varlık sınıfında açıldığı
-const GRP = { varliklar: 'varliklar', ana: 'ana', fonlar: 'fonlar', dolayli: 'fonlar', fonsec: 'fonlar', hisseler: 'hisseler', mali: 'hisseler', radar: 'hisseler', sintest: 'hisseler', emtia: 'emtia', coin: 'coin', plan: 'plan', vergi: 'plan', rapor: 'plan', makro: 'plan', incele: 'incele', karne: 'karne', veri: 'veri' };
+const GRP = { varliklar: 'varliklar', ana: 'ana', fonlar: 'fonlar', dolayli: 'fonlar', fonsec: 'fonlar', hisseler: 'hisseler', mali: 'hisseler', radar: 'hisseler', sintest: 'hisseler', emtia: 'emtia', coin: 'coin', plan: 'plan', vergi: 'plan', rapor: 'plan', makro: 'plan', incele: 'incele', karne: 'karne', asistan: 'asistan', veri: 'veri' };
 const SUB = {
   fonlar: [['fonlar', 'Fonlarım'], ['analiz', 'Fon detayı', 'fon'], ['dolayli', 'Dolaylı portföy'], ['fonsec', 'Fon seçici']],
   hisseler: [['hisseler', 'Hisselerim'], ['analiz', 'Analiz', 'hisse'], ['mali', 'Mali tablolar'], ['radar', 'Fırsat radarı'], ['sintest', 'Sinyal testi']],
@@ -190,7 +190,7 @@ function route() {
   render();
 }
 let raf = 0;
-function renderNow() { try { if (DESK && window.deskStatus) setSt(...window.deskStatus()); renderLists(); try { rHlChip(); } catch (x) { } ({ varliklar: rVarlik, ana: rAna, sinif: () => rSinif(curType), analiz: rAnaliz, mali: rMali, dolayli: rDolayli, radar: rRadar, fonsec: rFonsec, incele: rIncele, vergi: rVergi, rapor: rRapor, makro: rMakro, sintest: rSintest, plan: rPlan, veri: rVeri, karne: rKarne })[view](); } catch (e) { console.error(e); } }
+function renderNow() { try { if (DESK && window.deskStatus) setSt(...window.deskStatus()); renderLists(); try { rHlChip(); } catch (x) { } ({ varliklar: rVarlik, ana: rAna, sinif: () => rSinif(curType), analiz: rAnaliz, mali: rMali, dolayli: rDolayli, radar: rRadar, fonsec: rFonsec, incele: rIncele, vergi: rVergi, rapor: rRapor, makro: rMakro, sintest: rSintest, plan: rPlan, veri: rVeri, karne: rKarne, asistan: rAsistan })[view](); } catch (e) { console.error(e); } }
 function render() { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderNow); }
 function renderLists() {
   const syms = Object.keys(S.assets).sort();
@@ -1389,7 +1389,7 @@ function androidNav() {
   if (!ANDROID) return; const n = $('#nav'); if (!n || n.dataset.mob) return; n.dataset.mob = 1;
   const it = (h, t, l) => `<a href="#${h}" data-t="${t}"><svg class="ni" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAVI[t]}</svg>${l}</a>`;
   n.innerHTML = it('ana', 'ana', 'Ana sayfa') + it('varliklar', 'varliklar', 'Varlıklar') + it('emtia', 'piyasa', 'Piyasa') + it('plan', 'plan', 'Plan') + `<a href="#daha" data-t="daha" id="dahaBtn"><svg class="ni" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${NAVI.daha}</svg>Daha</a>`;
-  const sh = document.createElement('div'); sh.id = 'dahaSheet'; sh.hidden = true; sh.innerHTML = `<div class="dsh" role="dialog" aria-label="Diğer sayfalar"><b>Diğer sayfalar</b>${[['fonlar', 'Fonlarım'], ['hisseler', 'Hisselerim'], ['coin', 'Kripto'], ['dolayli', 'Dolaylı portföy'], ['radar', 'Fırsat radarı'], ['makro', 'Türkiye makro'], ['karne', 'Yöntem karnesi'], ['incele', 'İncele'], ['veri', 'Ayarlar ve yedek']].map(([h, l]) => `<a href="#${h}">${l}<span aria-hidden="true">›</span></a>`).join('')}</div>`;
+  const sh = document.createElement('div'); sh.id = 'dahaSheet'; sh.hidden = true; sh.innerHTML = `<div class="dsh" role="dialog" aria-label="Diğer sayfalar"><b>Diğer sayfalar</b>${[['asistan', 'Asistan (yapay zekâ)'], ['fonlar', 'Fonlarım'], ['hisseler', 'Hisselerim'], ['coin', 'Kripto'], ['dolayli', 'Dolaylı portföy'], ['radar', 'Fırsat radarı'], ['makro', 'Türkiye makro'], ['karne', 'Yöntem karnesi'], ['incele', 'İncele'], ['veri', 'Ayarlar ve yedek']].map(([h, l]) => `<a href="#${h}">${l}<span aria-hidden="true">›</span></a>`).join('')}</div>`;
   document.body.appendChild(sh);
   document.addEventListener('click', e => {
     if (e.target.closest('#dahaBtn')) { e.preventDefault(); sh.hidden = !sh.hidden; return; }
@@ -3488,6 +3488,64 @@ document.addEventListener('click', async e => {
   if (t.closest('[data-aitest]')) { m().textContent = 'Deneniyor…'; const r = await window.pusula.aiTest(); m().innerHTML = r.ok ? `<span class="up">Çalışıyor.</span> Model: <b>${esc(r.model)}</b>.` : `<span class="dn">Çalışmıyor:</span> ${esc(r.err || '')}`; return; }
   if (t.closest('[data-aidel]')) { await window.pusula.aiKeyDel(); toast('Gemini anahtarı silindi.'); rAiSet(); }
 });
+
+/* ================= Asistan: Gemini ile serbest sohbet ================= */
+const CH_SYS = `Sen Yatırım Pusulası uygulamasının içindeki Türkçe finans asistanısın. Kullanıcı Türkiye'de yaşayan, orta ve uzun vadeli düşünen bireysel bir yatırımcı.
+Kısa, net ve dürüst yaz; gerektiğinde madde işareti kullan. Bilmediğin ya da emin olmadığın şeyi uydurma; "emin değilim" de.
+Bilgilerin belli bir tarihe kadardır; güncel fiyat, haber ya da karar soruluyorsa ve internet araması yoksa bunu belirt.
+Kullanıcı bir varlığın verisini eklediyse önce ona dayan. Kesin al/sat talimatı verme; artıları, eksileri ve riskleri göster. Yatırım tavsiyesi değildir.`;
+let CH = { msgs: [] }, chBusy = false;
+try { CH = JSON.parse(localStorage.getItem('asistan') || '{"msgs":[]}'); if (!Array.isArray(CH.msgs)) CH = { msgs: [] }; } catch (e) { CH = { msgs: [] }; }
+const chSave = () => { try { CH.msgs = CH.msgs.slice(-80); localStorage.setItem('asistan', JSON.stringify(CH)); } catch (e) { } };
+// Güvenli, sade markdown: önce her şey kaçırılır, sonra yalnızca birkaç biçim geri açılır
+function md(t) {
+  const lines = esc(String(t || '')).replace(/\r/g, '').split('\n'); let out = '', list = null, code = false, buf = [];
+  const inl = x => x.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>').replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  const flushP = () => { if (buf.length) { out += `<p>${inl(buf.join('<br>'))}</p>`; buf = []; } }, flushL = () => { if (list) { out += `<${list.t}>${list.i.map(x => `<li>${inl(x)}</li>`).join('')}</${list.t}>`; list = null; } };
+  for (const l of lines) {
+    if (/^```/.test(l)) { flushP(); flushL(); out += code ? '</pre>' : '<pre>'; code = !code; continue; }
+    if (code) { out += l + '\n'; continue; }
+    const h = l.match(/^#{1,4}\s+(.*)$/), ul = l.match(/^\s*[-*•]\s+(.*)$/), ol = l.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (h) { flushP(); flushL(); out += `<p><b>${inl(h[1])}</b></p>`; }
+    else if (ul || ol) { flushP(); const t = ul ? 'ul' : 'ol'; if (!list || list.t !== t) { flushL(); list = { t, i: [] }; } list.i.push((ul || ol)[1]); }
+    else if (!l.trim()) { flushP(); flushL(); }
+    else { flushL(); buf.push(l); }
+  }
+  if (code) out += '</pre>'; flushP(); flushL(); return out;
+}
+function chMsgHtml(m) {
+  if (m.role === 'user') return `<div class="chm u">${esc(m.text).replace(/\n/g, '<br>')}${m.ctxSym ? `<span class="meta">+ ${esc(m.ctxSym)} verisi eklendi</span>` : ''}${m.search ? `<span class="meta">internette arama istendi</span>` : ''}</div>`;
+  if (m.role === 'err') return `<div class="chm m err">${esc(m.text)}</div>`;
+  return `<div class="chm m">${md(m.text)}${(m.sources || []).length ? `<div class="src"><b>Kaynaklar</b>${m.sources.map(s => `<a href="${esc(s.uri)}" target="_blank" rel="noopener">${esc(s.title)}</a>`).join('')}</div>` : ''}<span class="meta">${esc(m.model || '')}${m.searched ? ' · internette arandı' : ''}${m.note ? ' · ' + esc(m.note) : ''}</span></div>`;
+}
+const CH_SUG = [['Bu hafta Borsa İstanbul\'da öne çıkan gelişmeler neler?', 1], ['F/K ile PD/DD arasındaki fark ne, hangisine ne zaman bakılır?', 0], ['Altın uzun vadede neden portföyde tutulur, riskleri neler?', 0], ['Para piyasası fonu ile mevduatı vergi açısından karşılaştır.', 0]];
+async function rAsistan() {
+  const log = $('#chLog'); if (!log) return; const st = window.pusula.aiKeyStatus ? await window.pusula.aiKeyStatus().catch(() => ({ set: false })) : { set: false };
+  const sel = $('#chSym'); if (sel && !sel.dataset.ok) { const L = Object.values(S.assets).filter(a => !a.risky && a.type !== 'nakit').sort((a, b) => a.sym.localeCompare(b.sym)); sel.innerHTML = '<option value="">—</option>' + L.map(a => `<option value="${esc(a.sym)}">${esc(a.sym)}${a.name ? ' · ' + esc(String(a.name).slice(0, 28)) : ''}</option>`).join(''); sel.dataset.ok = 1; if (selA && S.assets[selA]) sel.value = selA; }
+  if (!st.set) { log.innerHTML = `<div class="chm m">Asistanı kullanmak için önce ücretsiz Gemini anahtarını ekle: <a href="#veri" data-aigo>Ayarlar → Yapay zekâ</a>.</div>`; $('#chComp').hidden = true; return; }
+  $('#chComp').hidden = false;
+  log.innerHTML = CH.msgs.length ? CH.msgs.map(chMsgHtml).join('') + (chBusy ? '<div class="chm m"><span class="mut">Düşünüyor…</span></div>' : '')
+    : `<div class="chm m">Merhaba. Piyasa, bir varlık, bir kavram ya da stratejin hakkında ne istersen sorabilirsin. Bir varlığın uygulamadaki verisini eklemek için aşağıdaki listeden seç; güncel bir konu için "İnternette ara"yı işaretle.</div><div class="chsug">${CH_SUG.map(([q, s]) => `<button type="button" class="ghost" data-chsug="${esc(q)}" data-chs="${s}">${esc(q)}</button>`).join('')}</div>`;
+  log.scrollTop = log.scrollHeight;
+}
+async function chSend() {
+  const inp = $('#chIn'), q = (inp.value || '').trim(); if (!q || chBusy) return;
+  const sym = $('#chSym').value, search = $('#chSearch').checked; let ctx = null;
+  if (sym && S.assets[sym]) { try { if (!KG) await karneGecmisHesapla().catch(() => { }); ctx = aiContext(S.assets[sym]); } catch (e) { } }
+  CH.msgs.push({ role: 'user', text: q, at: new Date().toISOString(), ctxSym: ctx ? sym : null, ctx: ctx ? JSON.stringify(ctx) : null, search }); inp.value = ''; chBusy = true; chSave(); rAsistan();
+  const msgs = CH.msgs.filter(m => m.role === 'user' || m.role === 'model').map(m => ({ role: m.role, text: m.role === 'user' && m.ctx ? `${m.text}\n\n[Uygulamadaki ${m.ctxSym} verisi]\n${m.ctx}` : m.text }));
+  let r; try { r = await window.pusula.aiChat({ system: CH_SYS + `\nBugünün tarihi: ${today()}.`, messages: msgs, search }); } catch (e) { r = { err: String(e.message || e) }; }
+  chBusy = false;
+  if (!r || r.err) CH.msgs.push({ role: 'err', text: 'Yanıt alınamadı: ' + ((r && r.err) || 'bilinmeyen hata') });
+  else CH.msgs.push({ role: 'model', text: String(r.text).slice(0, 30000), model: r.model, searched: r.searched, sources: r.sources || [], note: r.noSearch || null, at: new Date().toISOString() });
+  chSave(); if (view === 'asistan') rAsistan();
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#chSend')) { chSend(); return; }
+  if (e.target.closest('#chNew')) { CH = { msgs: [] }; chSave(); rAsistan(); return; }
+  const sg = e.target.closest('[data-chsug]'); if (sg) { $('#chIn').value = sg.dataset.chsug; $('#chSearch').checked = sg.dataset.chs === '1'; $('#chIn').focus(); }
+});
+document.addEventListener('keydown', e => { if (e.target && e.target.id === 'chIn' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); chSend(); } });
 
 /* ================= Yöntem karnesi ================= */
 // 1) İleriye dönük kayıt: her gün (o günün güncellemesinden sonra) her varlığın fiyatı ve puanları saklanır; sonradan gerçekleşen getiriyle karşılaştırılır.

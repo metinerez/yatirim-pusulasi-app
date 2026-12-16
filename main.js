@@ -237,6 +237,11 @@ ipcMain.handle('ai-key-set', async (e, k) => {
 ipcMain.handle('ai-key-status', async () => { const k = gemKey(); return k ? { set: true, masked: k.slice(0, 4) + '•••' + k.slice(-3) } : { set: false }; });
 ipcMain.handle('ai-key-del', async () => { try { fs.unlinkSync(GEM_F()); } catch (e) { } return true; });
 ipcMain.handle('ai-test', async () => { const k = gemKey(); return k ? ai.test(k) : { ok: false, err: 'Anahtar kayıtlı değil.' }; });
+ipcMain.handle('ai-chat', async (e, q) => {
+  const k = gemKey(); if (!k) return { err: 'Gemini anahtarı kayıtlı değil. Ayarlar → Yapay zekâ.' };
+  if (!q || typeof q.system !== 'string' || !Array.isArray(q.messages) || q.messages.length > 60 || JSON.stringify(q.messages).length > 200000) return { err: 'Geçersiz istek.' };
+  try { return await ai.chat(k, { system: q.system, messages: q.messages, search: !!q.search }); } catch (err) { return { err: String(err.message || err) }; }
+});
 ipcMain.handle('ai-ask', async (e, q) => {
   const k = gemKey(); if (!k) return { err: 'Gemini anahtarı kayıtlı değil. Ayarlar → Yapay zekâ.' };
   if (!q || typeof q.prompt !== 'string' || typeof q.system !== 'string' || q.prompt.length > 60000) return { err: 'Geçersiz istek.' };

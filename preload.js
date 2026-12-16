@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('pusula', {
   aiKeyDel: () => ipcRenderer.invoke('ai-key-del'),
   aiTest: () => ipcRenderer.invoke('ai-test'),
   aiAsk: q => ipcRenderer.invoke('ai-ask', q),
+  aiChat: q => ipcRenderer.invoke('ai-chat', q),
   evdsKeyStatus: () => ipcRenderer.invoke('evds-key-status'),
   evdsKeyDel: () => ipcRenderer.invoke('evds-key-del'),
   evdsTest: () => ipcRenderer.invoke('evds-test'),

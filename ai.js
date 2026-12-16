@@ -61,4 +61,34 @@ async function ask(key, { system, prompt, maxTokens = 2048 }) {
   }
   throw last || new Error('Gemini yanıt vermedi.');
 }
-module.exports = { test, ask, keyOk, rank, clean };
+// Serbest sohbet: çok turlu, düz metin (markdown) yanıt. search=true ise Google araması ile desteklenir;
+// ücretsiz katman aramaya izin vermezse aramasız yeniden dener ve bunu bildirir.
+async function chat(key, { system, messages, search = false, maxTokens = 4096 }) {
+  key = clean(key); if (!keyOk(key)) throw new Error('Gemini anahtarı kayıtlı değil.');
+  let L; try { L = (await models(key)).slice(0, 4); }
+  catch (e) { if (e.status === 429) throw new Error('Ücretsiz Gemini kotası şimdilik doldu. Birkaç dakika (günlük sınırsa yarın) sonra yeniden dene.'); if (e.status === 400 || e.status === 401 || e.status === 403) throw new Error('Anahtar geçersiz ya da bu projede Gemini API kapalı.'); throw e; }
+  const contents = (messages || []).filter(m => m && m.text).slice(-24).map(m => ({ role: m.role === 'model' ? 'model' : 'user', parts: [{ text: String(m.text).slice(0, 20000) }] }));
+  if (!contents.length || contents[contents.length - 1].role !== 'user') throw new Error('Soru boş.');
+  let last = null, noSearch = null;
+  for (const withSearch of search ? [true, false] : [false]) {
+    for (const m of L) {
+      try {
+        const body = { systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { temperature: 0.5, maxOutputTokens: maxTokens } };
+        if (withSearch) body.tools = [{ google_search: {} }];
+        const j = await call(key, `${BASE}/models/${encodeURIComponent(m)}:generateContent`, body);
+        const c = j.candidates && j.candidates[0], text = c && c.content && (c.content.parts || []).map(p => p.text || '').join('');
+        if (!text) { last = new Error(c && c.finishReason ? 'Yanıt boş (' + c.finishReason + ')' : 'Yanıt boş'); continue; }
+        const g = c.groundingMetadata || {}, src = (g.groundingChunks || []).map(x => x.web).filter(w => w && w.uri).map(w => ({ title: String(w.title || w.uri).slice(0, 140), uri: w.uri })).filter(w => /^https:\/\//.test(w.uri)).slice(0, 8);
+        return { text, model: m, searched: withSearch, queries: (g.webSearchQueries || []).slice(0, 5), sources: src, noSearch };
+      } catch (e) {
+        last = e;
+        if (e.status === 429 && !withSearch) throw new Error('Ücretsiz Gemini kotası şimdilik doldu. Birkaç dakika (günlük sınırsa yarın) sonra yeniden dene.');
+        if (withSearch && (e.status === 429 || e.status === 400 || e.status === 403)) { noSearch = 'İnternet araması bu anahtarda şu an kullanılamadı (' + String(e.message || e.status).slice(0, 80) + '); aramasız yanıtlandı.'; break; }
+        if (e.status === 404 || e.status === 400 || e.status === 403 || e.status >= 500) continue;
+        throw e;
+      }
+    }
+  }
+  throw last || new Error('Gemini yanıt vermedi.');
+}
+module.exports = { test, ask, chat, keyOk, rank, clean };
