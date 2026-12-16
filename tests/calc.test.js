@@ -156,3 +156,7 @@ test('seçim performansı: dönem başı verilirse önceki değer o gün alınm�
   const r = C.selectionAttr({ tx: [{ sym: 'A', side: 'AL', qty: 1, price: 50, d: A[0][0] }], px: { A }, bench: { x: B }, benchOf: { A: 'x' }, to: A[399][0], from: A[199][0] });
   near(r.rows[0].inv, 100); near(r.rows[0].ex, A[399][1] - 100, 1e-6);
 });
+
+test('fon ücreti: 10 yılda götürdüğü pay', () => {
+  near(C.feeDrag(3, 10), 1 - Math.pow(.97, 10)); near(C.feeDrag(0, 10), 0); assert.equal(C.feeDrag(null, 10), null);
+});

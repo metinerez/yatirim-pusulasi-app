@@ -157,6 +157,7 @@ window.pusula = {
   aiKeyStatus: async () => { const k = (await Preferences.get({ key: 'gemini' })).value; return k ? { set: true, masked: k.slice(0, 4) + '•••' + k.slice(-3) } : { set: false }; },
   aiKeyDel: async () => { await Preferences.remove({ key: 'gemini' }); return true; },
   aiChat: async q => { const k = (await Preferences.get({ key: 'gemini' })).value; if (!k) return { err: 'Gemini anahtarı kayıtlı değil. Daha → Ayarlar → Yapay zekâ.' }; try { return await AI.chat(k, q); } catch (e) { return { err: String(e.message || e) }; } },
+  fundFees: async codes => { if (!Array.isArray(codes)) return {}; try { return await sources.fundFeesMany(codes.slice(0, 15)); } catch (e) { return { err: String(e.message || e) }; } },
   aiTest: async () => { const k = (await Preferences.get({ key: 'gemini' })).value; return k ? AI.test(k) : { ok: false, err: 'Anahtar kayıtlı değil.' }; },
   aiAsk: async q => { const k = (await Preferences.get({ key: 'gemini' })).value; if (!k) return { err: 'Gemini anahtarı kayıtlı değil. Daha → Ayarlar → Yapay zekâ.' }; try { return await AI.ask(k, q); } catch (e) { return { err: String(e.message || e) }; } },
   evdsKeyStatus: async () => { const k = (await Preferences.get({ key: 'evds' })).value; return k ? { set: true, masked: k.slice(0, 3) + '•••' + k.slice(-2) } : { set: false }; },

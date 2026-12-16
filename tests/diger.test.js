@@ -42,3 +42,11 @@ test('yedek fiyat: eldeki seriyle uyumsuzsa (%3+) kullanılmaz, uyumluysa yalnı
   assert.equal(S.backupOk(old, [['2026-01-05', 0, 0, 0, 120], ['2026-01-06', 0, 0, 0, 121]]), null, 'bedelsiz/bölünme farkı');
   assert.equal(S.backupOk(old, [['2027-01-01', 0, 0, 0, 1]]), null, 'ortak gün yoksa');
 });
+
+test('fon ücreti: KAP sayfa verisinden yönetim ücreti okunur, sütun tanımları karıştırılmaz', () => {
+  let S; try { S = require('../sources.js'); } catch (e) { return; }
+  const html = 'x{\\"columnName\\":\\"Yönetim Ücreti Oranı (Yıllık) (%)\\",\\"columnKey\\":\\"uygulananYonetimUcretiOranYillikYuzde\\"} ... {\\"ictuzukteYerAlanYonetimUcretiOraniYillikYuzde\\":\\"3,250000\\",\\"uygulananYonetimUcretiOraniGunlukYuzde\\":\\"0,008900\\",\\"uygulananYonetimUcretiOranYillikYuzde\\":\\"3,248500\\",\\"girisKomisyonu\\":null,\\"performansUcretiOrani\\":null} {\\"fonToplamGiderKesintisiOrani\\":\\"3,65\\"}';
+  const f = S.parseFundFees(html);
+  assert.equal(f.y, 3.2485); assert.equal(f.iy, 3.25); assert.equal(f.max, 3.65); assert.equal(f.perf, null);
+  assert.equal(S.parseFundFees('<html>ücret yok</html>'), null);
+});

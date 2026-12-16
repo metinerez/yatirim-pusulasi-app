@@ -237,6 +237,7 @@ ipcMain.handle('ai-key-set', async (e, k) => {
 ipcMain.handle('ai-key-status', async () => { const k = gemKey(); return k ? { set: true, masked: k.slice(0, 4) + '•••' + k.slice(-3) } : { set: false }; });
 ipcMain.handle('ai-key-del', async () => { try { fs.unlinkSync(GEM_F()); } catch (e) { } return true; });
 ipcMain.handle('ai-test', async () => { const k = gemKey(); return k ? ai.test(k) : { ok: false, err: 'Anahtar kayıtlı değil.' }; });
+ipcMain.handle('fund-fees', async (e, codes) => { if (!Array.isArray(codes)) return {}; try { return await sources.fundFeesMany(codes.slice(0, 15)); } catch (err) { return { err: String(err.message || err) }; } });
 ipcMain.handle('ai-chat', async (e, q) => {
   const k = gemKey(); if (!k) return { err: 'Gemini anahtarı kayıtlı değil. Ayarlar → Yapay zekâ.' };
   if (!q || typeof q.system !== 'string' || !Array.isArray(q.messages) || q.messages.length > 60 || JSON.stringify(q.messages).length > 200000) return { err: 'Geçersiz istek.' };
@@ -363,6 +364,7 @@ async function selftest() {
       await th('dark'); await wait(800); await shot('23-ana-koyu'); await win.webContents.executeJavaScript("location.hash='hisseler'"); await wait(2000); await shot('24-hisseler-koyu');
       await win.webContents.executeJavaScript("location.hash='karne'"); for (let k = 0; k < 60; k++) { await wait(1000); if (await win.webContents.executeJavaScript("!!document.querySelector('#krGecmis table')")) break; } await shot('25-karne');
       result.secimler = await win.webContents.executeJavaScript("document.querySelector('#krSecim')?.innerText.slice(0,1500)||null"); await win.webContents.executeJavaScript("document.querySelector('#krSecim')?.scrollIntoView()"); await wait(300); await shot('25c-secimler');
+      await win.webContents.executeJavaScript("location.hash='fonsec'"); await wait(1500); result.fonUcret = await win.webContents.executeJavaScript("document.querySelector('#fsUcret')?.innerText.slice(0,900)||null"); await win.webContents.executeJavaScript("document.querySelector('#fsUcret')?.scrollIntoView()"); await wait(300); await shot('28-fon-ucret'); await win.webContents.executeJavaScript("location.hash='karne'"); await wait(800);
       result.formulAyari = await win.webContents.executeJavaScript("document.querySelector('#krAyar')?.innerText.slice(0,1500)||null"); await win.webContents.executeJavaScript("document.querySelector('#krAyar')?.scrollIntoView()"); await wait(400); await shot('25b-formul-ayari');
       result.yontemKarnesi = await win.webContents.executeJavaScript("(document.querySelector('#krOzet')?.innerText||'')+' ||| '+(document.querySelector('#krGecmis')?.innerText||'').slice(0,2500)");
       await win.webContents.executeJavaScript("location.hash='ana'"); await wait(1500); await win.webContents.executeJavaScript("document.querySelector('#anSig')?.scrollIntoView()"); await wait(600); await shot('26-ana-analiz');

@@ -847,6 +847,30 @@ async function tefasInfo(code) {
   return { at: new Date().toISOString(), px: +x.sonFiyat || null, g1: x.gunlukGetiri != null ? +x.gunlukGetiri / 100 : null, pay: +x.payAdet || null, size: +x.portBuyukluk || null, inv: +x.yatirimciSayi || null, share: x.pazarPayi != null ? +x.pazarPayi : null, cat: x.fonKategori || null, rk: +x.kategoriDerece || null, rn: +x.kategoriFonSay || null,
     risk: +y.riskDegeri || null, vAl: y.fonSatisValor ?? null, vSat: y.fonGeriAlisValor ?? null, saat: y.basIsSaat && y.sonIsSaat ? `${y.basIsSaat}–${y.sonIsSaat}` : null, kap: y.kapLink || null, isin: y.isinKodu || null, durum: y.tefasDurum || null, gK: y.girisKomisyonu ?? null, cK: y.cikisKomisyonu ?? null };
 }
+// Fon ücretleri: KAP fon sayfasındaki "Komisyon ve gider bilgileri" (sayfanın içindeki veriden okunur)
+// y: uygulanan yıllık yönetim ücreti (%), iy: içtüzükteki yıllık yönetim ücreti (%), max: fon toplam gider kesintisi üst sınırı (%), perf: performans ücreti (%)
+function parseFundFees(html) {
+  const t = String(html || '').replace(/\\"/g, '"');
+  const num = k => { const m = t.match(new RegExp('"' + k + '":"([0-9]+(?:[.,][0-9]+)?)"')); return m ? +m[1].replace(',', '.') : null; };
+  const txt = k => { const m = t.match(new RegExp('"' + k + '":"([^"]{1,200})"')); return m ? m[1] : null; };
+  const y = num('uygulananYonetimUcretiOranYillikYuzde') ?? num('yonetimUcretiOraniYillikYuzde') ?? num('yonetimUcretiOranYillikYuzde');
+  const o = { y, iy: num('ictuzukteYerAlanYonetimUcretiOraniYillikYuzde'), max: num('fonToplamGiderKesintisiOrani'), perf: num('performansUcretiOrani'), gK: txt('girisKomisyonu'), cK: txt('cikisKomisyonu') };
+  if (o.y == null && o.iy == null) return null;
+  for (const k of ['y', 'iy', 'max', 'perf']) if (o[k] != null && !(o[k] >= 0 && o[k] < 30)) o[k] = null;   // aklı başında aralık
+  return o;
+}
+async function kapFundFees(url) {
+  if (!/^https:\/\/www\.kap\.org\.tr\/tr\/fon-bilgileri\//.test(String(url || ''))) return null;
+  const r = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'tr-TR,tr;q=0.9' }, signal: AbortSignal.timeout(30000) });
+  if (!r.ok) throw new Error('www.kap.org.tr ' + r.status);
+  const f = parseFundFees(await r.text()); return f ? { ...f, at: new Date().toISOString() } : null;
+}
+// Birden çok fonun ücreti (karşılaştırma için, istek üzerine): TEFAS künyesinden KAP sayfası, oradan ücret
+async function fundFeesMany(codes) {
+  const out = {}; for (const c of [...new Set((codes || []).map(x => String(x).toUpperCase()).filter(x => /^[A-Z0-9]{3}$/.test(x)))].slice(0, 15)) {
+    try { const inf = await tefasInfo(c); out[c] = inf && inf.kap ? await kapFundFees(inf.kap) : null; } catch (e) { out[c] = null; } await sleep(300);
+  } return out;
+}
 // Fon içindeki hisselerin günlük hareketi (Yahoo spark, 15 dk'lık veri; toplu)
 // r18: iki işlem gününün 18:00 (BIST kapanışı, 15:00 UTC) fiyatları arası değişim; r: son iki kapanış arası değişim
 async function liveMoves(syms) {
@@ -1027,7 +1051,9 @@ async function refreshAll(data, progress, only) {
         const r = await tefas(a.src || a.sym, months); rows = r.rows; if (!a.name && r.name) patch.name = r.name; if (r.rank) patch.rank = r.rank;
         // Fon künyesi ve günlük anlık görüntü (yatırımcı sayısı, büyüklük, pay adedi): günde bir
         if (/^[A-Z0-9]{3}$/.test(a.src || a.sym) && (want || !a.tf || now - Date.parse(a.tf.at) > 18 * 3600e3)) {
-          try { const inf = await tefasInfo(a.src || a.sym); if (inf) { patch.tf = inf; const d = rows.length ? rows[rows.length - 1][0] : new Date().toISOString().slice(0, 10); const H = (a.tfh || []).filter(x => x.d !== d); H.push({ d, inv: inf.inv, size: inf.size, pay: inf.pay, px: inf.px }); patch.tfh = H.sort((p, q) => p.d.localeCompare(q.d)).slice(-180); } } catch (e) { }
+          try { const inf = await tefasInfo(a.src || a.sym); if (inf) { patch.tf = inf; const d = rows.length ? rows[rows.length - 1][0] : new Date().toISOString().slice(0, 10); const H = (a.tfh || []).filter(x => x.d !== d); H.push({ d, inv: inf.inv, size: inf.size, pay: inf.pay, px: inf.px }); patch.tfh = H.sort((p, q) => p.d.localeCompare(q.d)).slice(-180);
+            // ücretler nadiren değişir: ayda bir ve hafif güncellemede değil
+            if (inf.kap && !lite && (!a.fee || Date.now() - Date.parse(a.fee.at || 0) > 30 * 864e5)) { try { const f = await kapFundFees(inf.kap); if (f) patch.fee = f; } catch (e) { } } } } catch (e) { }
         }
       }
       if (rows && rows.length && !patch.pxYedek && a.pxYedek) patch.pxYedek = null;
@@ -1195,4 +1221,4 @@ async function refreshAll(data, progress, only) {
   return { lite, patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap, subHold, etfHold, risk, mk, logos, health: healthSnap(), full: !want };
 }
 
-module.exports = { priceBackup, backupOk, bistBackup, usBackup, coinBackup, fxBackup, intraday18, brokerTargets, etfHoldings, recNorm, healthReset, healthSnap, evds, evdsTest, evdsMacro, marketView, MK_KIND, coinBase, headlineTargets, refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };
+module.exports = { parseFundFees, kapFundFees, fundFeesMany, priceBackup, backupOk, bistBackup, usBackup, coinBackup, fxBackup, intraday18, brokerTargets, etfHoldings, recNorm, healthReset, healthSnap, evds, evdsTest, evdsMacro, marketView, MK_KIND, coinBase, headlineTargets, refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };
