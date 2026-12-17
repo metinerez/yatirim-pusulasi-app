@@ -843,6 +843,48 @@ const C = (() => {
     const adet = {}; for (const k in hold) if (unit[k] > 0) adet[k] = hold[k] / unit[k];
     return { hold, pct, unit, adet, dk: [...dkSet], warn };
   }
+  // BES durumu: son fon dökümündeki pay adetleri + dökümden sonra girilen katkılar (yatırım oranına göre pay adedine çevrilir) × güncel TEFAS fiyatı.
+  // h: { oran: {KOD: %}, dkFon, kayit: {...}, katki: { id: { d, tutar, dk, oran?, dkFon? } } }; px: { KOD: [[tarih, fiyat]] }
+  function besState(h, px, asOf) {
+    const a = asOf || new Date().toISOString().slice(0, 10); px = px || {};
+    const D = Object.values(h.kayit || {}).filter(k => k.hold && Object.keys(k.hold).length && k.d <= a).sort((x, y) => x.d.localeCompare(y.d));
+    if (!D.length) return null;
+    const pAt = (k, d) => { const s = px[k]; return s && s.length && s[0][0] <= d ? atOrBefore(s, d) : null; };
+    const pBuy = (k, d) => { const s = px[k]; if (!s || !s.length) return null; const r = s.find(x => x[0] >= d); return r ? r[1] : s[s.length - 1][1]; };   // katkı, o günün ya da ilk sonraki işlem gününün fiyatıyla paya döner
+    const C = Object.entries(h.katki || {}).map(([id, c]) => ({ id, ...c })).filter(c => c.d <= a).sort((x, y) => x.d.localeCompare(y.d));
+    const ownW = (L, c) => { const w = (c && c.oran) || h.oran; if (w && Object.keys(w).length) return w; const o = {}; for (const [k, v] of Object.entries(L.hold)) if (!(L.dk || []).includes(k)) o[k] = +v; return o; };
+    // Bir dökümden başlayan dilim: pay adetleri ve sabit (fiyatsız) tutarlar
+    const seg = (L, cs) => {
+      const U = {}, F = { own: 0, dk: 0 }, dk = new Set(L.dk || []), add = (k, u, isDk) => { U[k] = U[k] || { u: 0, dk: isDk }; U[k].u += u; };
+      for (const [k, v] of Object.entries(L.hold)) { const u = L.adet && L.adet[k] > 0 ? L.adet[k] : (pAt(k, L.d) ? v / pAt(k, L.d) : null); if (u) add(k, u, dk.has(k)); else F[dk.has(k) ? 'dk' : 'own'] += +v; }
+      const steps = [];
+      for (const c of cs) {
+        const w = ownW(L, c), sw = Object.values(w).reduce((x, y) => x + +y, 0), st = { d: c.d, U: {}, F: { own: 0, dk: 0 } };
+        for (const [k, wk] of Object.entries(w)) { if (!sw || !(+wk > 0)) continue; const amt = (+c.tutar || 0) * wk / sw, p = pBuy(k, c.d); if (p) st.U[k] = { u: amt / p, dk: false }; else st.F.own += amt; }
+        const dkf = c.dkFon || h.dkFon || (L.dk || [])[0]; if (+c.dk > 0) { const p = dkf ? pBuy(dkf, c.d) : null; if (p) st.U[dkf] = { u: (st.U[dkf] ? st.U[dkf].u : 0) + c.dk / p, dk: true }; else st.F.dk += +c.dk; }
+        steps.push(st);
+      }
+      return { L, U, F, steps };
+    };
+    const segs = D.map((L, i) => seg(L, C.filter(c => c.d > L.d && (!D[i + 1] || c.d <= D[i + 1].d))));
+    const valAt = (S, t) => { let own = S.F.own, dkv = S.F.dk; const one = (U, k) => { const p = pAt(k, t) || pBuy(k, t); return p ? U[k].u * p : 0; };
+      for (const k in S.U) S.U[k].dk ? (dkv += one(S.U, k)) : (own += one(S.U, k));
+      for (const st of S.steps) if (st.d <= t) { own += st.F.own; dkv += st.F.dk; for (const k in st.U) st.U[k].dk ? (dkv += one(st.U, k)) : (own += one(st.U, k)); }
+      return { own, dkv }; };
+    const last = segs[segs.length - 1], now = valAt(last, a), cs = C.filter(c => c.d > last.L.d);
+    // Güncel pay adetleri (fon bazında)
+    const units = {}; for (const k in last.U) units[k] = { u: last.U[k].u, dk: last.U[k].dk }; for (const st of last.steps) for (const k in st.U) { units[k] = units[k] || { u: 0, dk: st.U[k].dk }; units[k].u += st.U[k].u; }
+    for (const k in units) { const p = pAt(k, a) || pBuy(k, a); units[k].p = p; units[k].v = p ? units[k].u * p : null; }
+    // Değer serisi: ilk dökümden bugüne (fiyat günleri)
+    const ks = new Set(); for (const S of segs) { for (const k in S.U) ks.add(k); for (const st of S.steps) for (const k in st.U) ks.add(k); }
+    const days = [...new Set([...ks].flatMap(k => (px[k] || []).map(x => x[0])).filter(d => d >= D[0].d && d <= a))].sort(); if (!days.includes(a)) days.push(a);
+    const paidBase = D[0].kp > 0 ? +D[0].kp : null;
+    const series = days.map(t => { let i = 0; while (i + 1 < segs.length && segs[i + 1].L.d <= t) i++; const S = segs[i], v = valAt(S, t);
+      const paid = S.L.kp > 0 ? +S.L.kp + C.filter(c => c.d > S.L.d && c.d <= t).reduce((x, c) => x + (+c.tutar || 0), 0) : null; return [t, v.own + v.dkv, paid, v.dkv]; });
+    const paidSince = cs.reduce((x, c) => x + (+c.tutar || 0), 0), dkSince = cs.reduce((x, c) => x + (+c.dk || 0), 0);
+    const kp = last.L.kp > 0 ? +last.L.kp + paidSince : null;
+    return { d: a, from: last.L.d, L: last.L, bv: now.own, dkv: now.dkv, total: now.own + now.dkv, kp, gain: kp ? now.own - kp : null, units, katki: cs, paidSince, dkSince, series, paidBase, est: a > last.L.d };
+  }
   function besEstimate(snap, px, asOf, monthly) {
     if (!snap || !snap.d) return null; const a = asOf || new Date().toISOString().slice(0, 10); px = px || {};
     const ratio = k => { const s = px[k]; if (!s || !s.length || s[0][0] > snap.d) return null; const p0 = atOrBefore(s, snap.d), p1 = atOrBefore(s, a); return p0 > 0 && p1 > 0 ? p1 / p0 : null; };
@@ -931,6 +973,6 @@ const C = (() => {
     for (const [hi, r] of T) { if (m <= lo) break; t += (Math.min(m, hi) - lo) * r; lo = hi; }
     return Math.max(0, t);
   }
-  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, proTest, riskStats, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions, finAvail, factorObs, factorExcess, bucketStats, KH, W0, weightsOf, rankIC, calibrate, componentIC, ccyOf, fxExposure, selectionAttr, monthEnds, atOrBefore, feeDrag, besVesting, besEstimate, besParse, besHold, besDkRate, monthsAfter };
+  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, proTest, riskStats, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions, finAvail, factorObs, factorExcess, bucketStats, KH, W0, weightsOf, rankIC, calibrate, componentIC, ccyOf, fxExposure, selectionAttr, monthEnds, atOrBefore, feeDrag, besVesting, besEstimate, besParse, besHold, besState, besDkRate, monthsAfter };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = C;

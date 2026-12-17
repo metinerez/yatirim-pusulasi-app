@@ -226,6 +226,10 @@ html.android #chLog{max-height:calc(100vh - 330px)}
 #hlBan.warn{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--card))}
 html.android .hlchip{width:44px;height:44px;min-height:44px;padding:0;justify-content:center;border-radius:14px}html.android .hlchip .hlt{display:none}html.android .hlchip i{width:12px;height:12px}
 html.android #hlPanel{position:fixed;left:auto;right:10px;top:calc(70px + env(safe-area-inset-top));width:calc(100vw - 20px)}
+.besAna{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;align-items:center;margin-top:10px}.besBig{font-size:clamp(26px,3vw,34px);font-weight:700}
+.besSpark{min-width:0}.besDue{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--soft);border:1px dashed var(--gold)}
+.besGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px;margin-top:18px}.besLg{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}.besLg i{width:12px;height:12px;border-radius:3px}.besLg .n{white-space:nowrap}
+.besCard{border-left:4px solid var(--gold)}@media(max-width:760px){.besAna{grid-template-columns:1fr}}
 </style>
 
 </head>
@@ -249,7 +253,6 @@ html.android #hlPanel{position:fixed;left:auto;right:10px;top:calc(70px + env(sa
 <section data-v="ana">
   <h2 class="sech">Portföy</h2>
   <div class="kpis" id="kpis"></div>
-  <p class="sm" id="anaBes" hidden style="margin:10px 2px 0"></p>
   <div class="anaTop">
   <div class="card anaTot">
     <div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Portföyün yekünü</h2>
@@ -263,6 +266,7 @@ html.android #hlPanel{position:fixed;left:auto;right:10px;top:calc(70px + env(sa
   </div>
   <div class="grid mini" id="clsMini" style="margin-top:20px"></div>
   <div id="distBox" style="margin-top:20px"></div>
+  <div class="card besCard" id="anaBes" hidden style="margin-top:20px"></div>
   <h2 class="sech">Analiz</h2>
   <div class="grid g2 anaAn">
     <div class="card" id="anSig"></div>

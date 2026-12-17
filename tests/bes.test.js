@@ -55,3 +55,24 @@ test('BES: ekrandan kopyalanan çok satırlı döküm (oran + tutar, devlet katk
   const e = C.besEstimate({ d: '2026-12-17', hold: h.hold, adet: h.adet, dk: h.dk }, px, '2026-12-18');
   assert.ok(Math.abs(e.bv - (49443 / .054903 * .06 + 45018 + 44084)) < 1e-3, 'bugünkü değer = pay adedi × güncel fiyat'); assert.ok(Math.abs(e.dkv - 36014) < 1e-6);
 });
+test('BES aylık katkı: yatırım oranına göre pay adedine dağıtılır, devlet katkısı kendi fonuna', () => {
+  const px = { A: [['2026-12-17', 1], ['2027-01-05', 1], ['2027-01-06', 2]], B: [['2026-12-17', 2], ['2027-01-06', 2]], DK: [['2026-12-17', .1], ['2027-01-06', .1]] };
+  const h = { oran: { A: 60, B: 40 }, kayit: { k1: { d: '2026-12-17', kp: 100000, hold: { A: 50000, B: 50000, DK: 20000 }, adet: { A: 50000, B: 25000, DK: 200000 }, dk: ['DK'] } },
+    katki: { c1: { d: '2027-01-05', tutar: 6500, dk: 1300 } } };
+  const s = C.besState(h, px, '2027-01-06');
+  assert.ok(Math.abs(s.units.A.u - (50000 + 3900)) < 1e-9, 'A: 6500×%60 / 1 TL'); assert.ok(Math.abs(s.units.B.u - (25000 + 1300)) < 1e-9, 'B: 6500×%40 / 2 TL');
+  assert.ok(Math.abs(s.units.DK.u - (200000 + 13000)) < 1e-9, 'devlet katkısı 1300 / 0,1');
+  assert.ok(Math.abs(s.bv - (53900 * 2 + 26300 * 2)) < 1e-6); assert.ok(Math.abs(s.dkv - 21300) < 1e-6);
+  assert.equal(s.kp, 106500); assert.equal(s.paidSince, 6500); assert.equal(s.dkSince, 1300);
+  const at = t => s.series.find(x => x[0] === t);
+  assert.ok(Math.abs(at('2027-01-05')[1] - (53900 + 52600 + 21300)) < 1e-6, 'katkı günü serisi'); assert.equal(at('2027-01-05')[2], 106500);
+  assert.equal(at('2026-12-17')[2], 100000);
+});
+test('BES: yatırım oranı girilmemişse dökümdeki birikim payları kullanılır; yeni döküm önceki katkıları sıfırlar', () => {
+  const px = { A: [['2026-12-01', 1]], B: [['2026-12-01', 1]] };
+  const h = { kayit: { k1: { d: '2026-12-01', hold: { A: 300, B: 100 }, dk: [] } }, katki: { c: { d: '2026-12-10', tutar: 400, dk: 0 } } };
+  const s = C.besState(h, px, '2026-12-20'); assert.ok(Math.abs(s.units.A.u - 600) < 1e-9 && Math.abs(s.units.B.u - 200) < 1e-9);
+  h.kayit.k2 = { d: '2026-12-15', hold: { A: 1000, B: 1000 }, dk: [] };
+  const s2 = C.besState(h, px, '2026-12-20'); assert.equal(s2.total, 2000); assert.equal(s2.katki.length, 0);
+  assert.equal(s2.series.find(x => x[0] === '2026-12-10') ? 1 : 0, 0, 'seri yalnız fiyat günlerinde');
+});
