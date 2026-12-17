@@ -45,7 +45,7 @@ function applyRefresh(data, res, why, only) {
 function makeApi(sources) {
   const C = {}, cache = (name, ms) => { const m = C[name] || (C[name] = new Map()); return { get: k => { const c = m.get(k); return c && Date.now() - c.t < ms ? c.v : undefined; }, set: (k, v) => m.set(k, { t: Date.now(), v }) }; };
   const okSym = s => typeof s === 'string' && /^[A-Za-z0-9.^=\-]{1,20}$/.test(s);
-  const det = cache('det', 864e5 * 365), mv = cache('mv', 6 * 3600e3), qc = cache('qc', 30 * 60e3), pr = cache('pr', 12 * 3600e3), hc = cache('hc', 10 * 60e3), lv = cache('lv', 10 * 60e3), it = cache('it', 10 * 60e3);
+  const det = cache('det', 864e5 * 365), mv = cache('mv', 6 * 3600e3), qc = cache('qc', 30 * 60e3), pr = cache('pr', 12 * 3600e3), hc = cache('hc', 10 * 60e3), lv = cache('lv', 10 * 60e3), it = cache('it', 10 * 60e3), fpc = cache('fpc', 6 * 3600e3);
   return {
     async detail(index) { index = parseInt(index, 10); if (!(index > 0)) throw new Error('geçersiz bildirim'); const c = det.get(index); if (c) return c; const d = await sources.kapDetail(index); det.set(index, d); return d; },
     async marketView(kinds, coins) {
@@ -60,6 +60,13 @@ function makeApi(sources) {
     async pressNews(sym, name) {
       if (typeof sym !== 'string' || !/^[A-Z0-9.]{2,12}$/.test(sym)) return []; const c = pr.get(sym); if (c) return c;
       try { const v = await sources.pressNews(sym, typeof name === 'string' ? name.slice(0, 80) : ''); pr.set(sym, v); return v; } catch (err) { return []; }
+    },
+    // BES/fon fiyat serileri (TEFAS, 5 yıl). Yalnız fon kodu (3 harf/rakam) kabul edilir.
+    async fundPrices(codes) {
+      if (!Array.isArray(codes)) return {}; codes = [...new Set(codes.filter(c => typeof c === 'string' && /^[A-Z0-9]{3}$/.test(c)))].slice(0, 20);
+      const out = {};
+      for (const c of codes) { const h = fpc.get(c); if (h) { out[c] = h; continue; } try { const r = await sources.tefas(c, 60); const v = { px: r.rows.map(x => [x[0], x[4]]), name: r.name || '' }; if (v.px.length) fpc.set(c, v); out[c] = v; } catch (err) { out[c] = { err: String(err.message || err) }; } }
+      return out;
     },
     async histCloses(syms) {
       if (!Array.isArray(syms)) return {}; syms = syms.filter(okSym).slice(0, 80);

@@ -249,6 +249,7 @@ html.android #hlPanel{position:fixed;left:auto;right:10px;top:calc(70px + env(sa
 <section data-v="ana">
   <h2 class="sech">Portföy</h2>
   <div class="kpis" id="kpis"></div>
+  <p class="sm" id="anaBes" hidden style="margin:10px 2px 0"></p>
   <div class="anaTop">
   <div class="card anaTot">
     <div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Portföyün yekünü</h2>
@@ -505,6 +506,11 @@ html.android #hlPanel{position:fixed;left:auto;right:10px;top:calc(70px + env(sa
         <label class="sm" for="chSym">Varlık verisi ekle</label><select id="chSym" style="max-width:220px"></select>
         <span style="flex:1"></span><button type="button" class="sm" id="chSend">Gönder</button></div></div></div>
   <p class="xs mut" style="margin-top:10px">Sohbet yalnızca bu cihazda saklanır. Gemini'ye yalnızca yazdığın ve eklemeyi seçtiğin herkese açık varlık verisi gider; adet, tutar, maliyet ve portföy dağılımın gönderilmez. Yapay zekâ yanılabilir; yatırım tavsiyesi değildir.</p>
+</section>
+<section data-v="bes">
+  <div class="row" style="justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Bireysel emeklilik (BES)</h2><span class="sm mut">Portföy toplamından, risk ve dengeleme hesaplarından ayrı tutulur</span></div>
+  <div id="besBody"></div>
+  <p class="xs mut" style="margin-top:14px">Tutarlar senin girdiğin dökümlerden ve emeklilik fonlarının TEFAS fiyatlarından tahmin edilir; şirketinin bildirdiği tutar esastır. Devlet katkısı 2026'dan itibaren katkı payının %20'si (önce %30), yıllık üst sınırı vardır. Bilgilendirme amaçlıdır; yatırım tavsiyesi değildir.</p>
 </section>
 <section data-v="karne">
   <div class="row" style="justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Yöntem karnesi</h2><span class="sm mut">Uygulamanın sinyal, adil değer ve rasyolarının geçmişte ve bundan sonra ne kadar isabetli olduğu</span></div>

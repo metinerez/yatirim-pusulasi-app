@@ -792,6 +792,37 @@ const C = (() => {
     return { from: prev.date, to: cur.date, added, removed, moved };
   }
 
+  /* ---------- BES (bireysel emeklilik) ---------- */
+  // Devlet katkısı oranı: 2026'dan itibaren %20 (önce %30). Hak ediş: sistemde 3 yıl %15, 6 yıl %35, 10 yıl %60; 10 yıl + 56 yaş %100.
+  const BES_STEPS = [[3, .15], [6, .35], [10, .6]];
+  const besDkRate = d => (d || '') < '2026-01-01' ? .3 : .2;
+  function fullYears(a, b) { if (!a || !b || b < a) return 0; let y = +b.slice(0, 4) - +a.slice(0, 4); if (b.slice(5) < a.slice(5)) y--; return Math.max(0, y); }
+  function addYears(d, n) { return String(+d.slice(0, 4) + n) + d.slice(4); }
+  function besVesting(start, birthYear, asOf) {
+    if (!start) return null; const a = asOf || new Date().toISOString().slice(0, 10), yrs = fullYears(start, a);
+    const age = birthYear > 1900 ? +a.slice(0, 4) - birthYear : null;   // doğum yılından; yıl içinde bir yaş sapabilir
+    let rate = 0; for (const [y, r] of BES_STEPS) if (yrs >= y) rate = r;
+    const full = yrs >= 10 && age != null && age >= 56; if (full) rate = 1;
+    const st = BES_STEPS.find(([y]) => yrs < y);
+    let next = st ? { rate: st[1], date: addYears(start, st[0]) } : null;
+    if (!st && !full) next = age != null ? { rate: 1, date: `${birthYear + 56}-12-31`, age: true } : { rate: 1, needAge: true };
+    return { yrs, age, rate, full, next };
+  }
+  function monthsAfter(a, b) { if (!a || !b || b <= a) return 0; let m = (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7)); if (b.slice(8) < a.slice(8)) m--; return Math.max(0, m); }
+  // Son girilen dökümden bugüne tahmini değer: fonların TEFAS fiyat değişimi ile (dağılım ağırlıklı); düzenli katkı girildiyse ödenen aylar eklenir
+  // snap: {d, kp: toplam ödenen katkı, bv: birikim (kendi katkın) değeri, dkv: devlet katkısı değeri, dag: {KOD: %}, dkFon: KOD}; px: {KOD: [[tarih, fiyat]]}
+  function besEstimate(snap, px, asOf, monthly) {
+    if (!snap || !snap.d) return null; const a = asOf || new Date().toISOString().slice(0, 10); px = px || {};
+    const ratio = k => { const s = px[k]; if (!s || !s.length || s[0][0] > snap.d) return null; const p0 = atOrBefore(s, snap.d), p1 = atOrBefore(s, a); return p0 > 0 && p1 > 0 ? p1 / p0 : null; };
+    const W = Object.entries(snap.dag || {}).filter(([, w]) => +w > 0); let sw = 0, kw = 0, g = 0;
+    for (const [k, w] of W) { sw += +w; const r = ratio(k); if (r != null) { kw += +w; g += +w * r; } else g += +w; }
+    const growth = sw ? g / sw : 1, cov = sw ? kw / sw : 0;
+    const dr = snap.dkFon ? ratio(snap.dkFon) : null, dkG = dr != null ? dr : 1;
+    monthly = +monthly > 0 ? +monthly : 0; const n = monthly ? monthsAfter(snap.d, a) : 0, add = n * monthly;
+    const bv = (+snap.bv || 0) * growth + add, dkv = (+snap.dkv || 0) * dkG + add * besDkRate(a), kp = (+snap.kp || 0) + add;
+    return { d: a, from: snap.d, bv, dkv, kp, total: bv + dkv, growth: growth - 1, dkGrowth: dr != null ? dr - 1 : null, cov, months: n, added: add, gain: bv - kp, est: a > snap.d && (cov > 0 || n > 0) };
+  }
+
   /* ---------- Enflasyon (TÜFE) ---------- */
   /* cpi: {'2026-10': 2.58, ...} aylık % değişim. Ayın 1-15'i arası alımda o ayın enflasyonu da sayılır. */
   function cpiMonths(cpi) { return Object.keys(cpi || {}).filter(k => /^\d{4}-\d{2}$/.test(k) && isFinite(cpi[k])).sort(); }
@@ -861,6 +892,6 @@ const C = (() => {
     for (const [hi, r] of T) { if (m <= lo) break; t += (Math.min(m, hi) - lo) * r; lo = hi; }
     return Math.max(0, t);
   }
-  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, proTest, riskStats, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions, finAvail, factorObs, factorExcess, bucketStats, KH, W0, weightsOf, rankIC, calibrate, componentIC, ccyOf, fxExposure, selectionAttr, monthEnds, atOrBefore, feeDrag };
+  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, proTest, riskStats, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions, finAvail, factorObs, factorExcess, bucketStats, KH, W0, weightsOf, rankIC, calibrate, componentIC, ccyOf, fxExposure, selectionAttr, monthEnds, atOrBefore, feeDrag, besVesting, besEstimate, besDkRate, monthsAfter };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = C;

@@ -55,6 +55,7 @@ jobs:
           if (!r.tema||!r.tema.side||!(r.tema.vl>0)) { console.error('arayüz çizilmedi', JSON.stringify(r.tema)); process.exit(1); }
           if (bad.length) { console.error('JS hatası:', JSON.stringify(bad.slice(0,5))); process.exit(1); }
           const g=r.geriYukleme, y=r.sifreliYedek; if (!y || !y.duzMetinYok || !(y.dogru && y.dogru.ok) || (y.yanlis && y.yanlis.ok)) { console.error('şifreli yedek testi geçmedi', JSON.stringify(y)); process.exit(1); }
+          if (typeof r.bes !== 'string' || !/Hak ediş/.test(r.bes)) { console.error('BES sayfası çizilmedi', String(r.bes).slice(0,300)); process.exit(1); }
           if (!g || !g.ok || !g.bellekAyni || !g.diskAyni || !g.oncesiKopya) { console.error('geri yükleme provası geçmedi', JSON.stringify(g)); process.exit(1); }
           console.log('test kapısı geçti');
           " 2>&1 | tee -a build.log

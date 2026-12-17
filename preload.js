@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('pusula', {
   refresh: only => ipcRenderer.invoke('refresh', only),
   detail: index => ipcRenderer.invoke('detail', index),
   histCloses: syms => ipcRenderer.invoke('hist-closes', syms),
+  fundPrices: codes => ipcRenderer.invoke('fund-prices', codes),
   liveMoves: syms => ipcRenderer.invoke('live-moves', syms),
   pressNews: (sym, name) => ipcRenderer.invoke('press-news', sym, name),
   quickChart: sym => ipcRenderer.invoke('quick-chart', sym),
