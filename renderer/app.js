@@ -3392,13 +3392,13 @@ let BPX = (() => { try { return JSON.parse(localStorage.getItem('besFiyat') || '
 const besHes = () => (S.settings.bes && S.settings.bes.hes) || {};
 const besList = () => Object.entries(besHes()).map(([id, h]) => ({ id, ...h })).sort((a, b) => (a.basla || '').localeCompare(b.basla || ''));
 const besKayit = h => Object.entries(h.kayit || {}).map(([id, k]) => ({ id, ...k })).sort((a, b) => a.d.localeCompare(b.d));
-const besCodes = () => [...new Set(besList().flatMap(h => { const K = besKayit(h), l = K[K.length - 1]; return l ? [...Object.keys(l.dag || {}), l.dkFon].filter(Boolean) : []; }))];
+const besCodes = () => [...new Set(besList().flatMap(h => { const K = besKayit(h), l = K[K.length - 1]; return l ? [...Object.keys(l.hold || l.dag || {}), l.dkFon].filter(Boolean) : []; }))];
 const besCat = k => { const r = fonRows().find(x => x.kod === k); return r ? { ad: r.ad, emk: r.tip === 'EMK' } : null; };
 const besName = k => (besCat(k) || {}).ad || (BPX.data[k] && BPX.data[k].name) || '';
 function besCalc(h) {
   const K = besKayit(h), last = K[K.length - 1], v = C.besVesting(h.basla, +h.dogum || null, today());
   if (!last) return { K, last: null, v };
-  const px = {}; for (const k of [...Object.keys(last.dag || {}), last.dkFon].filter(Boolean)) { const c = BPX.data[k]; if (c && c.px && c.px.length) px[k] = c.px; }
+  const px = {}; for (const k of [...Object.keys(last.hold || last.dag || {}), last.dkFon].filter(Boolean)) { const c = BPX.data[k]; if (c && c.px && c.px.length) px[k] = c.px; }
   const e = C.besEstimate(last, px, today(), +h.aylik || 0);
   return { K, last, e, v, px, age: Math.round((Date.parse(today()) - Date.parse(last.d)) / 864e5) };
 }
@@ -3417,27 +3417,46 @@ function besHesForm(h) {
   return `<div class="card" style="margin-top:16px;border-color:var(--gold)"><h3>${h ? 'Sözleşmeyi düzenle' : 'BES sözleşmesi ekle'}</h3>
     <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end">
       <div><label for="bsAd">Ad (ör. şirket ve plan)</label><input id="bsAd" maxlength="60" style="width:220px" value="${esc(h?.ad || '')}" placeholder="ör. Anadolu Hayat Plan 1"></div>
-      <div><label for="bsBas">Sisteme giriş tarihi</label><input id="bsBas" type="date" value="${esc(h?.basla || '')}"></div>
+      <div><label for="bsBas">Sisteme giriş tarihi (hak ediş için)</label><input id="bsBas" type="date" value="${esc(h?.basla || '')}"></div>
       <div><label for="bsDog">Doğum yılın (isteğe bağlı)</label><input id="bsDog" inputmode="numeric" maxlength="4" style="width:110px" value="${esc(h?.dogum || '')}" placeholder="ör. 1980"></div>
       <div><label for="bsAyl">Düzenli aylık katkı (TL, isteğe bağlı)</label><input id="bsAyl" inputmode="decimal" style="width:150px" value="${h?.aylik ? esc(String(h.aylik)) : ''}" placeholder="ör. 1500"></div>
       <button type="button" data-bes="hes-kaydet"${h ? ` data-id="${esc(h.id)}"` : ''}>Kaydet</button><button type="button" class="ghost" data-bes="vazgec">Vazgeç</button></div>
     <p class="xs mut" style="margin:10px 0 0">Giriş tarihi hak edişi belirler (sistemde 3 yıl %15, 6 yıl %35, 10 yıl %60; 10 yıl + 56 yaş %100). Doğum yılı yalnız %100 hak edişin tarihini göstermek için kullanılır. Aylık katkı girersen son dökümden sonraki aylar tahmine eklenir. Bu bilgiler yalnız bu cihazda ve kendi Dropbox klasöründe tutulur.</p></div>`;
 }
 function besKayitForm(h, k) {
-  const K = besKayit(h), prev = k || K[K.length - 1];
+  const tab = k && k.hold ? Object.entries(k.hold).map(([c, v]) => `${c}\t${k.unit && k.unit[c] ? String(k.unit[c]).replace('.', ',') + '\t' : ''}${String(Math.round(v * 100) / 100).replace('.', ',')}${(k.dk || []).includes(c) ? '\t(devlet katkısı)' : ''}`).join('\n') : '';
   return `<div class="bsf" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line)"><h3 style="margin-top:0">${k ? 'Dökümü düzenle' : 'Yeni döküm gir'}</h3>
-    <p class="sm mut" style="margin-top:0">Şirketinin uygulamasındaki ya da e-Devlet → EGM "BES bilgilerim" ekranındaki tutarları gir.</p>
-    <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end">
-      <div><label for="bkD">Tarih</label><input id="bkD" type="date" value="${esc(k?.d || today())}"></div>
-      <div><label for="bkKp">Ödediğin toplam katkı (TL)</label><input id="bkKp" inputmode="decimal" style="width:150px" value="${k ? esc(String(k.kp ?? '')) : ''}" placeholder="ör. 85000"></div>
-      <div><label for="bkBv">Birikim tutarı (TL)</label><input id="bkBv" inputmode="decimal" style="width:150px" value="${k ? esc(String(k.bv ?? '')) : ''}" placeholder="kendi katkın + getirisi"></div>
-      <div><label for="bkDk">Devlet katkısı tutarı (TL)</label><input id="bkDk" inputmode="decimal" style="width:150px" value="${k ? esc(String(k.dkv ?? '')) : ''}" placeholder="getirisi dahil"></div></div>
-    <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:10px">
-      <div style="flex:1;min-width:260px"><label for="bkDag">Fon dağılımın (fon kodu ve yüzde)</label><input id="bkDag" style="width:100%" value="${esc(besDagTxt(prev?.dag))}" placeholder="ör. AEA %40, AEH %35, AET %25"></div>
-      <div><label for="bkDkF">Devlet katkısı fonu kodu (isteğe bağlı)</label><input id="bkDkF" maxlength="3" style="width:110px;text-transform:uppercase" value="${esc(prev?.dkFon || '')}" placeholder="ör. AED"></div>
-      <button type="button" data-bes="kayit-kaydet" data-h="${esc(h.id)}"${k ? ` data-k="${esc(k.id)}"` : ''}>Kaydet</button><button type="button" class="ghost" data-bes="vazgec">Vazgeç</button></div>
-    <p class="xs mut" id="bkMsg" style="margin:8px 0 0">Fon kodlarını TEFAS'ta "Emeklilik fonları" listesinde ya da şirketinin uygulamasında görürsün. Dağılım, dökümler arasında tahmini değeri hesaplamak için kullanılır.</p></div>`;
+    <p class="sm mut" style="margin-top:0">Şirketinin uygulamasında <b>Fonlarım</b> ekranındaki fonları yapıştır ya da yaz: her satıra <b>fon kodu</b>, istersen <b>birim fiyat</b>, sonra <b>tutar (TL)</b>. Birim fiyatı yazmazsan TEFAS'tan alınır. Pay adedi = tutar ÷ birim fiyat olarak saklanır; sonra değer her gün pay adedi × güncel fiyatla hesaplanır.</p>
+    <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:1;min-width:260px"><label for="bkTab">Fonların</label><textarea id="bkTab" rows="6" style="width:100%;font-family:inherit" placeholder="YZD  0,054903  49443\nAMZ  0,630693  45018\nALR  2,095093  44084\nDevlet katkısı\nAMF  0,099173  36014">${esc(tab)}</textarea></div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div><label for="bkD">Döküm tarihi</label><input id="bkD" type="date" value="${esc(k?.d || today())}"></div>
+        <div><label for="bkMode">Son sütun</label><select id="bkMode"><option value="tutar"${k?.mode !== 'adet' ? ' selected' : ''}>Tutar (TL)</option><option value="adet"${k?.mode === 'adet' ? ' selected' : ''}>Pay adedi</option></select></div>
+        <div><label for="bkKp">Ödediğin toplam katkı (TL, isteğe bağlı)</label><input id="bkKp" inputmode="decimal" style="width:170px" value="${k?.kp ? esc(String(k.kp)) : ''}" placeholder="Birikimlerim ekranında"></div></div></div>
+    <div id="bkPrev" style="margin-top:10px"></div>
+    <div class="row" style="gap:8px;margin-top:10px"><button type="button" data-bes="kayit-kaydet" data-h="${esc(h.id)}"${k ? ` data-k="${esc(k.id)}"` : ''}>Kaydet</button><button type="button" class="ghost" data-bes="vazgec">Vazgeç</button></div>
+    <p class="xs mut" id="bkMsg" style="margin:8px 0 0">Devlet katkısı fonu adında "Katkı" geçen fondur (Allianz'da AMF). "Devlet katkısı" başlığının altındaki satırlar ya da adında "Katkı" geçen fonlar ayrı sayılır.</p></div>`;
 }
+// Formdaki tabloyu oku: TEFAS fiyatı ve adıyla eşleştir
+function besRead() {
+  const rows = C.besParse($('#bkTab')?.value || ''), d = $('#bkD')?.value || today(), mode = $('#bkMode')?.value || 'tutar';
+  const pAt = kk => { const c = BPX.data[kk]; return c && c.px && c.px.length && c.px[0][0] <= d ? C.atOrBefore(c.px, d) : null; };
+  const r = C.besHold(rows, mode, pAt); const dk = new Set(r.dk);
+  for (const kk of Object.keys(r.hold)) if (/KATKI/i.test(besName(kk).toLocaleUpperCase('tr-TR'))) dk.add(kk);
+  return { ...r, dk: [...dk], d, mode, codes: rows.map(x => x.kod) };
+}
+let besPrevT = null;
+function besPreview() {
+  const box = $('#bkPrev'); if (!box) return; const R = besRead(), K = Object.keys(R.hold);
+  const need = R.codes.filter(kk => !BPX.data[kk] || (!BPX.data[kk].px && !BPX.data[kk].err));
+  if (need.length && window.pusula.fundPrices) { clearTimeout(besPrevT); besPrevT = setTimeout(async () => { try { const r = await window.pusula.fundPrices(need); for (const [kk, v] of Object.entries(r || {})) BPX.data[kk] = v && v.px && v.px.length ? { px: v.px, name: v.name } : { err: (v && v.err) || 'yok' }; try { localStorage.setItem('besFiyat', JSON.stringify(BPX)); } catch (e) { } } catch (e) { } besPreview(); }, 500); }
+  if (!K.length) { box.innerHTML = Object.keys(R.pct).length ? '<p class="xs mut">Yalnız yüzde girilmiş; tutar da yazarsan pay adedi hesaplanır.</p>' : ''; return; }
+  let tb = 0, td = 0; for (const kk of K) (R.dk.includes(kk) ? (td += R.hold[kk]) : (tb += R.hold[kk]));
+  box.innerHTML = `<div class="scroll"><table><thead><tr><th>Fon</th><th>Tür</th><th class="n">Birim fiyat</th><th class="n">Pay adedi</th><th class="n">Tutar</th></tr></thead><tbody>${K.map(kk => `<tr><td><b>${esc(kk)}</b><div class="xs mut">${esc(besName(kk) || (BPX.data[kk] && BPX.data[kk].err ? 'TEFAS\'ta bulunamadı' : need.includes(kk) ? 'aranıyor…' : ''))}</div></td><td class="sm">${R.dk.includes(kk) ? 'Devlet katkısı' : 'Birikim'}</td><td class="n">${R.unit[kk] ? fmt(R.unit[kk], 6) : '—'}</td><td class="n">${R.adet[kk] ? fmt(R.adet[kk], 0) : '—'}</td><td class="n">${fm(R.hold[kk])}</td></tr>`).join('')}</tbody></table></div>
+    <p class="sm" style="margin:6px 0 0">Birikim <b>${fm(tb)}</b> · Devlet katkısı <b>${fm(td)}</b> · Toplam <b>${fm(tb + td)}</b></p>${R.warn.length ? `<p class="xs dn" style="margin:4px 0 0">${R.warn.map(esc).join('<br>')}</p>` : ''}`;
+}
+document.addEventListener('input', e => { if (e.target && (e.target.id === 'bkTab' || e.target.id === 'bkD' || e.target.id === 'bkMode')) { clearTimeout(besPrevT); besPrevT = setTimeout(besPreview, 250); } });
+document.addEventListener('change', e => { if (e.target && (e.target.id === 'bkMode' || e.target.id === 'bkD')) besPreview(); });
 function rBes() {
   const box = $('#besBody'); if (!box) return; const L = besList();
   if (besEdit === 'yeni' || !L.length && besEdit !== 'kapat') { box.innerHTML = (L.length ? '' : `<div class="card" style="margin-top:16px"><h3>Nasıl çalışır?</h3><p class="sm" style="margin:0">BES çok uzun vadeli olduğu için her gün izlenmesi gerekmez. Birkaç ayda bir şirketinin uygulamasından ya da e-Devlet'ten tutarları <b>döküm</b> olarak girersin; arada uygulama, seçtiğin emeklilik fonlarının TEFAS fiyatlarıyla bugünkü değeri tahmin eder. Devlet katkısı ve hak ediş oranın ayrı gösterilir. BES portföy toplamına, risk ve dengeleme hesaplarına katılmaz.</p></div>`) + besHesForm(null); return; }
@@ -3448,27 +3467,30 @@ function rBes() {
     const c = besCalc(h), e = c.e, v = c.v;
     if (besEdit === 'h:' + h.id) return besHesForm(h);
     const hakTxt = v ? `%${fmt(v.rate * 100, 0)}` : '—', hakSub = v ? (v.full ? '10 yıl + 56 yaş tamam' : `sistemde ${v.yrs} yıl`) : '';
-    const nextTxt = !v || !v.next ? '' : v.next.needAge ? 'Doğum yılını girersen %100 hak ediş tarihini gösteririm.' : v.next.age ? `56 yaşına girdiğin yıl (${v.next.date.slice(0, 4)}) %100 olur.` : `${dtr(v.next.date)} tarihinde %${fmt(v.next.rate * 100, 0)} olur.`;
+    const nextTxt = !v ? 'Sisteme giriş tarihini girersen hak ediş oranını gösteririm (Düzenle).' : !v.next ? '' : v.next.needAge ? 'Doğum yılını girersen %100 hak ediş tarihini gösteririm.' : v.next.age ? `56 yaşına girdiğin yıl (${v.next.date.slice(0, 4)}) %100 olur.` : `${dtr(v.next.date)} tarihinde %${fmt(v.next.rate * 100, 0)} olur.`;
     const head = `<div class="row" style="justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3 style="margin:0">${esc(h.ad || 'BES sözleşmesi')}</h3><span class="row" style="gap:6px"><button type="button" class="ghost sm" data-bes="kayit-yeni" data-h="${esc(h.id)}">Yeni döküm gir</button><button type="button" class="ghost sm" data-bes="hes-duzenle" data-h="${esc(h.id)}">Düzenle</button><button type="button" class="ghost sm" data-bes="hes-sil" data-h="${esc(h.id)}">Sil</button></span></div>`;
     if (!c.last) return `<div class="card" style="margin-top:16px">${head}<p class="sm mut">Henüz döküm yok. Hak ediş: ${hakTxt}. ${nextTxt}</p>${besFormK && besFormK.h === h.id ? besKayitForm(h, null) : `<button type="button" data-bes="kayit-yeni" data-h="${esc(h.id)}">İlk dökümü gir</button>`}</div>`;
     const hak = e.dkv * (v ? v.rate : 0), gainP = e.kp ? e.gain / e.kp : null, stale = c.age > 120;
     const dag = Object.entries(c.last.dag || {}).sort((a, b) => b[1] - a[1]), sw = dag.reduce((s, [, w]) => s + +w, 0);
     const rows = dag.map(([k, w]) => { const s = c.px[k], p0 = s ? C.atOrBefore(s, c.last.d) : null, p1 = s ? s[s.length - 1][1] : null, err = !s && BPX.data[k] && BPX.data[k].err, nm = besName(k);
       return `<tr><td><b>${esc(k)}</b>${nm ? `<div class="xs mut">${esc(nm)}</div>` : ''}</td><td class="n">%${fmt(+w, 0)}</td><td class="n ${p0 && p1 ? cls(p1 / p0 - 1) : ''}">${p0 && p1 && s[0][0] <= c.last.d ? fpct(p1 / p0 - 1) : `<span class="xs mut">${besBusy ? 'alınıyor…' : err ? 'fiyat alınamadı' : s ? 'döküm tarihinde fiyat yok' : '—'}</span>`}</td></tr>`; }).join('');
+    const HL = c.last.hold ? Object.entries(c.last.hold).sort((a, b) => b[1] - a[1]) : null;
+    const hrows = HL ? HL.map(([k, v0]) => { const s = c.px[k], ad = c.last.adet && c.last.adet[k], p1 = s ? s[s.length - 1][1] : null, p0 = s ? C.atOrBefore(s, c.last.d) : null, now = ad && p1 ? ad * p1 : p0 && p1 && s[0][0] <= c.last.d ? v0 * p1 / p0 : null, nm = besName(k), isDk = (c.last.dk || []).includes(k);
+      return `<tr><td><b>${esc(k)}</b>${isDk ? ' <span class="xs mut">devlet katkısı</span>' : ''}${nm ? `<div class="xs mut">${esc(nm)}</div>` : ''}</td><td class="n">${ad ? fmt(ad, 0) : '—'}</td><td class="n">${fm(v0)}</td><td class="n">${now != null ? `${fm(now)}<div class="xs ${cls(now - v0)}">${fpct(now / v0 - 1)}</div>` : `<span class="xs mut">${besBusy ? 'alınıyor…' : 'fiyat yok'}</span>`}</td></tr>`; }).join('') : '';
     const hist = c.K.slice().reverse().map((k, i, A) => { const t = (+k.bv || 0) + (+k.dkv || 0), p = A[i + 1], pt = p ? (+p.bv || 0) + (+p.dkv || 0) : null;
       return `<tr><td>${dtr(k.d)}</td><td class="n">${fm(k.kp)}</td><td class="n">${fm(k.bv)}</td><td class="n">${fm(k.dkv)}</td><td class="n"><b>${fm(t)}</b>${pt ? `<div class="xs ${cls(t - pt)}">${t - pt >= 0 ? '+' : '−'}${fm(Math.abs(t - pt))}</div>` : ''}</td><td class="n"><button type="button" class="ghost xs" data-bes="kayit-duzenle" data-h="${esc(h.id)}" data-k="${esc(k.id)}">Düzenle</button> <button type="button" class="ghost xs" data-bes="kayit-sil" data-h="${esc(h.id)}" data-k="${esc(k.id)}" aria-label="Dökümü sil">Sil</button></td></tr>`; }).join('');
     const estNote = !e.est ? `Bugün girilen döküm.` : `${dtr(c.last.d)} dökümünden bugüne tahmin: fonların TEFAS fiyat değişimi${e.cov < 1 ? ` (dağılımın %${fmt(e.cov * 100, 0)}'i için fiyat var; kalanı değişmemiş sayıldı)` : ''}${e.months ? `, ${e.months} aylık ${fm(+h.aylik)} katkı ve buna düşen devlet katkısı (%${fmt(C.besDkRate(today()) * 100, 0)}) eklendi` : ''}${c.last.dkFon ? (e.dkGrowth != null ? `; devlet katkısı ${esc(c.last.dkFon)} fonuyla` : `; ${esc(c.last.dkFon)} fiyatı alınamadı, devlet katkısı değişmemiş sayıldı`) : '; devlet katkısı fonu girilmediği için devlet katkısı değişmemiş sayıldı'}. Fon kesintileri fiyata zaten yansır; şirketin yönetim gider kesintisi ve vergi dahil değildir.`;
     return `<div class="card" style="margin-top:16px">${head}
       ${stale ? `<p class="sm dn" style="margin:8px 0 0">Son döküm ${Math.round(c.age / 30)} ay önce. Güncel tutarları girersen tahmin düzelir.</p>` : ''}
       <div class="kpis" style="margin-top:12px"><div class="kpi"><span class="sm mut">Tahmini toplam${e.est ? ' (bugün)' : ''}</span><b>${fm(e.total)}</b><span class="sm mut">kendi birikimin + devlet katkısı</span></div>
-        <div class="kpi"><span class="sm mut">Kendi birikimin</span><b>${fm(e.bv)}</b><span class="sm ${cls(e.gain)}">ödediğin ${fm(e.kp)} · ${e.gain >= 0 ? '+' : '−'}${fm(Math.abs(e.gain))} (${fpct(gainP)})</span></div>
+        <div class="kpi"><span class="sm mut">Kendi birikimin</span><b>${fm(e.bv)}</b>${e.gain == null || !e.kp ? '<span class="sm mut">ödediğin katkıyı girersen kazancı gösteririm</span>' : `<span class="sm ${cls(e.gain)}">ödediğin ${fm(e.kp)} · ${e.gain >= 0 ? '+' : '−'}${fm(Math.abs(e.gain))} (${fpct(gainP)})</span>`}</div>
         <div class="kpi"><span class="sm mut">Devlet katkısı</span><b>${fm(e.dkv)}</b><span class="sm mut">şu an hak ettiğin: ${fm(hak)}</span></div>
         <div class="kpi"><span class="sm mut">Hak ediş</span><b class="${v && v.full ? 'up' : ''}">${hakTxt}</b><span class="sm mut">${hakSub}${nextTxt ? '<br>' + nextTxt : ''}</span></div></div>
       <div class="meter" style="margin-top:14px" role="img" aria-label="Hak ediş yüzde ${v ? v.rate * 100 : 0}"><i style="left:${v ? v.rate * 100 : 0}%"></i></div>
       <div class="xs mut" style="position:relative;height:16px;margin-top:4px">${[[0, '0'], [15, '3 yıl %15'], [35, '6 yıl %35'], [60, '10 yıl %60'], [100, '+56 yaş %100']].map(([p, t]) => `<span style="position:absolute;left:${p}%;transform:translateX(${p === 0 ? 0 : p === 100 ? -100 : -50}%);white-space:nowrap">${t}</span>`).join('')}</div>
       <p class="xs mut" style="margin:10px 0 0">${estNote}</p>
       <div class="gr2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;margin-top:16px">
-        <div><h3 style="margin-top:0">Fon dağılımı <span class="xs mut">son dökümden beri</span></h3><div class="scroll"><table><thead><tr><th>Fon</th><th class="n">Pay</th><th class="n">Değişim</th></tr></thead><tbody>${rows || '<tr><td colspan="3" class="mut sm">Dağılım girilmemiş.</td></tr>'}</tbody></table></div>${Math.abs(sw - 100) > .5 && sw ? `<p class="xs dn" style="margin:6px 0 0">Dağılım toplamı %${fmt(sw, 0)}; tahmin oranlanarak yapılır.</p>` : ''}</div>
+        ${HL ? `<div><h3 style="margin-top:0">Fonların <span class="xs mut">pay adedi × güncel TEFAS fiyatı</span></h3><div class="scroll"><table><thead><tr><th>Fon</th><th class="n">Pay adedi</th><th class="n">Döküm</th><th class="n">Bugün</th></tr></thead><tbody>${hrows}</tbody></table></div></div>` : `<div><h3 style="margin-top:0">Fon dağılımı <span class="xs mut">son dökümden beri</span></h3><div class="scroll"><table><thead><tr><th>Fon</th><th class="n">Pay</th><th class="n">Değişim</th></tr></thead><tbody>${rows || '<tr><td colspan="3" class="mut sm">Dağılım girilmemiş.</td></tr>'}</tbody></table></div>${Math.abs(sw - 100) > .5 && sw ? `<p class="xs dn" style="margin:6px 0 0">Dağılım toplamı %${fmt(sw, 0)}; tahmin oranlanarak yapılır.</p>` : ''}</div>`}
         <div><h3 style="margin-top:0">Döküm geçmişi</h3><div class="scroll"><table><thead><tr><th>Tarih</th><th class="n">Ödenen</th><th class="n">Birikim</th><th class="n">Devlet k.</th><th class="n">Toplam</th><th></th></tr></thead><tbody>${hist}</tbody></table></div></div></div>
       ${besFormK && besFormK.h === h.id ? besKayitForm(h, besFormK.k ? c.K.find(x => x.id === besFormK.k) : null) : ''}</div>`;
   }).join('') + (besEdit === 'yeni' ? '' : `<p style="margin-top:16px"><button type="button" class="ghost sm" data-bes="hes-yeni">+ ${L.length ? 'Başka ' : ''}BES sözleşmesi ekle</button>${BPX.at ? ` <span class="xs mut">Fon fiyatları: ${new Date(BPX.at).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })} · <a href="#bes" data-bes="fiyat">yenile</a></span>` : ''}</p>`);
@@ -3480,28 +3502,27 @@ document.addEventListener('click', async e => {
   if (a === 'hes-yeni') { besEdit = 'yeni'; besFormK = null; return rBes(); }
   if (a === 'hes-duzenle') { besEdit = 'h:' + hid; return rBes(); }
   if (a === 'fiyat') { BPX.at = 0; besPrices(true); toast('Fon fiyatları alınıyor…'); return; }
-  if (a === 'kayit-yeni') { besFormK = { h: hid }; besEdit = null; rBes(); $('#bkKp')?.focus(); return; }
-  if (a === 'kayit-duzenle') { besFormK = { h: hid, k: kid }; besEdit = null; rBes(); $('#bkKp')?.focus(); return; }
+  if (a === 'kayit-yeni') { besFormK = { h: hid }; besEdit = null; rBes(); besPreview(); $('#bkTab')?.focus(); return; }
+  if (a === 'kayit-duzenle') { besFormK = { h: hid, k: kid }; besEdit = null; rBes(); besPreview(); $('#bkTab')?.focus(); return; }
   if (a === 'hes-sil') { const h = besHes()[hid]; if (!h || !confirm(`"${h.ad || 'BES sözleşmesi'}" ve tüm dökümleri silinsin mi?`)) return; delete bes()[hid]; S.settings.bes = { hes: { ...bes() } }; await putSettings(); besEdit = null; rBes(); rAnaBes(); return; }
   if (a === 'kayit-sil') { const h = besHes()[hid]; if (!h || !h.kayit || !h.kayit[kid] || !confirm(`${dtr(h.kayit[kid].d)} tarihli döküm silinsin mi?`)) return; const kk = { ...h.kayit }; delete kk[kid]; bes()[hid] = { ...h, kayit: kk }; await putSettings(); rBes(); rAnaBes(); return; }
   if (a === 'hes-kaydet') {
     const ad = $('#bsAd').value.trim().slice(0, 60), basla = $('#bsBas').value, dg = parseInt($('#bsDog').value, 10), ay = C.num($('#bsAyl').value);
-    if (!basla) { toast('Sisteme giriş tarihini gir.'); return; } if (basla > today()) { toast('Giriş tarihi gelecekte olamaz.'); return; }
+    if (basla && basla > today()) { toast('Giriş tarihi gelecekte olamaz.'); return; }
     if ($('#bsDog').value.trim() && !(dg > 1920 && dg < +today().slice(0, 4) - 10)) { toast('Doğum yılı geçersiz.'); return; }
     const id = b.dataset.id || newId(), old = besHes()[id] || {};
-    bes()[id] = { ...old, ad: ad || 'BES', basla, dogum: dg > 0 ? dg : null, aylik: ay > 0 ? ay : null, kayit: old.kayit || {} };
-    await putSettings(); besEdit = null; if (!b.dataset.id) besFormK = { h: id }; rBes(); rAnaBes(); toast('Kaydedildi'); return;
+    bes()[id] = { ...old, ad: ad || 'BES', basla: basla || null, dogum: dg > 0 ? dg : null, aylik: ay > 0 ? ay : null, kayit: old.kayit || {} };
+    await putSettings(); besEdit = null; if (!b.dataset.id) besFormK = { h: id }; rBes(); besPreview(); rAnaBes(); toast('Kaydedildi'); return;
   }
   if (a === 'kayit-kaydet') {
-    const h = besHes()[hid]; if (!h) return; const msg = $('#bkMsg');
-    const d = $('#bkD').value, kp = C.num($('#bkKp').value), bv = C.num($('#bkBv').value), dkv = C.num($('#bkDk').value), dag = besParseDag($('#bkDag').value), dkFon = $('#bkDkF').value.trim().toUpperCase();
-    const err = !d || d > today() ? 'Tarih geçersiz.' : !(bv >= 0) || !$('#bkBv').value.trim() ? 'Birikim tutarını gir.' : kp != null && kp < 0 ? 'Ödenen katkı geçersiz.' : dkFon && !/^[A-Z0-9]{3}$/.test(dkFon) ? 'Devlet katkısı fonu kodu 3 harf/rakam olmalı.' : null;
+    const h = besHes()[hid]; if (!h) return; const msg = $('#bkMsg'), R = besRead(), kp = C.num($('#bkKp').value), K = Object.keys(R.hold);
+    const err = !R.d || R.d > today() ? 'Tarih geçersiz.' : !K.length ? 'Fon tablosu okunamadı. Her satıra fon kodu ve tutarı yaz, ör. ALR 44084' : kp < 0 ? 'Ödenen katkı geçersiz.' : null;
     if (err) { msg.textContent = err; msg.className = 'xs dn'; return; }
-    const sw = Object.values(dag).reduce((s, w) => s + w, 0), notEmk = Object.keys(dag).filter(k => { const r = besCat(k); return r && !r.emk; });
-    if ($('#bkDag').value.trim() && !sw) { msg.textContent = 'Dağılım okunamadı. Örnek: AEA %40, AEH %60'; msg.className = 'xs dn'; return; }
-    const kid2 = kid || newId(); bes()[hid] = { ...h, kayit: { ...(h.kayit || {}), [kid2]: { d, kp: kp > 0 ? kp : 0, bv, dkv: dkv > 0 ? dkv : 0, dag, dkFon: dkFon || null } } };
+    let bv = 0, dkv = 0; for (const kk of K) R.dk.includes(kk) ? (dkv += R.hold[kk]) : (bv += R.hold[kk]);
+    const dag = {}; for (const kk of K) if (!R.dk.includes(kk) && bv) dag[kk] = Math.round(R.hold[kk] / bv * 1000) / 10;
+    const kid2 = kid || newId(); bes()[hid] = { ...h, kayit: { ...(h.kayit || {}), [kid2]: { d: R.d, kp: kp > 0 ? kp : 0, bv, dkv, hold: R.hold, unit: R.unit, adet: R.adet, dk: R.dk, mode: R.mode, dag, dkFon: R.dk[0] || null } } };
     await putSettings(); besFormK = null; BPX.at = 0; rBes(); rAnaBes(); besPrices(true);
-    toast(sw && Math.abs(sw - 100) > .5 ? `Kaydedildi. Dağılım toplamı %${fmt(sw, 0)}, kontrol et.` : notEmk.length ? `Kaydedildi. ${notEmk.join(', ')} emeklilik fonu görünmüyor, kodu kontrol et.` : 'Döküm kaydedildi'); return;
+    toast(R.warn.length ? `Kaydedildi. ${R.warn[0]}` : `Döküm kaydedildi: ${fm(bv + dkv)}`); return;
   }
 });
 window.addEventListener('hashchange', () => { const d = $('#dahaSheet'); if (d) d.hidden = true; const bp = $('#bellPanel'); if (bp) bp.hidden = true; }); window.addEventListener('hashchange', route); route();

@@ -811,9 +811,48 @@ const C = (() => {
   function monthsAfter(a, b) { if (!a || !b || b <= a) return 0; let m = (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7)); if (b.slice(8) < a.slice(8)) m--; return Math.max(0, m); }
   // Son girilen dökümden bugüne tahmini değer: fonların TEFAS fiyat değişimi ile (dağılım ağırlıklı); düzenli katkı girildiyse ödenen aylar eklenir
   // snap: {d, kp: toplam ödenen katkı, bv: birikim (kendi katkın) değeri, dkv: devlet katkısı değeri, dag: {KOD: %}, dkFon: KOD}; px: {KOD: [[tarih, fiyat]]}
+  // Şirket uygulamasından yapıştırılan fon tablosu: her satırda fon kodu ve sayılar (birim fiyat, pay adedi, tutar, ya da %)
+  function besParse(t) {
+    // Her satırda fon kodu (büyük harf) ve sayılar; kodun sayıları alt satırlarda olabilir (ekrandan kopyalama). "Devlet katkısı" başlığından sonraki fonlar devlet katkısı sayılır.
+    const out = []; let cur = null, dk = false;
+    for (const line of String(t || '').split(/\r?\n|[;,](?=\s*[A-ZÇĞİÖŞÜ]{3}\b)/)) {
+      if (/devlet\s*katk/i.test(line) && !/[A-Z][A-Z0-9]{2}\s/.test(line.replace(/\(.*\)/, ''))) dk = true; else if (/^\s*birikim/i.test(line)) dk = false;
+      const m = line.match(/(?:^|[^A-Za-z0-9ÇĞİÖŞÜçğıöşü])([A-Z][A-Z0-9]{2})(?![A-Za-z0-9ÇĞİÖŞÜçğıöşü])/);
+      const rest = m ? line.slice(m.index + m[0].length) : line, toks = rest.match(/%?\s*-?\d[\d.,]*\s*%?/g) || [];
+      const nums = toks.map(x => { const p = x.includes('%'), q = x.replace(/[%\s]/g, ''); return { v: /^\d{1,3}(\.\d{3})+$/.test(q) ? +q.replace(/\./g, '') : num(q), p }; }).filter(x => isFinite(x.v));
+      if (m) { cur = { kod: m[1], nums, dk }; out.push(cur); } else if (cur && nums.length && !/toplam/i.test(line)) cur.nums.push(...nums);
+    }
+    return out.filter(r => r.nums.length);
+  }
+  // Satırları tutara çevir. mode: 'tutar' (son sayı TL) ya da 'adet' (son sayı pay adedi). price(kod): TEFAS birim fiyatı (bilinmiyorsa null)
+  function besHold(rows, mode, price) {
+    const hold = {}, pct = {}, unit = {}, warn = [], dkSet = new Set();
+    for (const { kod, nums, dk } of rows) {
+      if (dk) dkSet.add(kod);
+      if (nums.every(n => n.p)) { pct[kod] = (pct[kod] || 0) + nums[0].v; continue; }
+      const P = price ? price(kod) : null, vs = nums.filter(n => !n.p).map(n => n.v); let pi = -1;
+      if (P > 0) pi = vs.findIndex(v => Math.abs(v / P - 1) < .05); else if (vs.length >= 2 && vs[0] < 50 && vs[vs.length - 1] > vs[0] * 20) pi = 0;
+      const pr = pi >= 0 ? vs[pi] : P > 0 ? P : null, other = vs.filter((_, i) => i !== pi);
+      if (!other.length) { warn.push(`${kod}: tutar bulunamadı`); continue; }
+      let val;
+      if (other.length >= 2 && pr) { const [a, b] = other.slice(-2); val = Math.abs(a * pr / b - 1) < .03 ? b : Math.abs(b * pr / a - 1) < .03 ? a : other[other.length - 1]; }
+      else { const x = other[other.length - 1]; if (mode === 'adet') { if (!pr) { warn.push(`${kod}: birim fiyat yok, pay adedinden tutar hesaplanamadı`); continue; } val = x * pr; } else val = x; }
+      if (P > 0 && pi < 0 && vs.length >= 2) warn.push(`${kod}: tablodaki fiyat TEFAS fiyatından (${P}) farklı, tarih doğru mu?`);
+      hold[kod] = (hold[kod] || 0) + val; if (pr) unit[kod] = pr;
+    }
+    const adet = {}; for (const k in hold) if (unit[k] > 0) adet[k] = hold[k] / unit[k];
+    return { hold, pct, unit, adet, dk: [...dkSet], warn };
+  }
   function besEstimate(snap, px, asOf, monthly) {
     if (!snap || !snap.d) return null; const a = asOf || new Date().toISOString().slice(0, 10); px = px || {};
     const ratio = k => { const s = px[k]; if (!s || !s.length || s[0][0] > snap.d) return null; const p0 = atOrBefore(s, snap.d), p1 = atOrBefore(s, a); return p0 > 0 && p1 > 0 ? p1 / p0 : null; };
+    if (snap.hold && Object.keys(snap.hold).length) {   // fon bazında tutar girilmiş döküm
+      const dk = new Set(snap.dk || []); let b0 = 0, d0 = 0, b1 = 0, d1 = 0, tw = 0, kw = 0;
+      const ad = snap.adet || {}, last = k => { const q = px[k]; return q && q.length ? atOrBefore(q, a) : null; };
+      for (const [k, v0] of Object.entries(snap.hold)) { const v = +v0 || 0, p1 = ad[k] > 0 ? last(k) : null, r = p1 ? null : ratio(k), x = p1 ? ad[k] * p1 : r != null ? v * r : v; if (p1) { tw += v; kw += v; if (dk.has(k)) { d0 += v; d1 += x; } else { b0 += v; b1 += x; } continue; } tw += v; if (r != null) kw += v; if (dk.has(k)) { d0 += v; d1 += x; } else { b0 += v; b1 += x; } }
+      monthly = +monthly > 0 ? +monthly : 0; const n = monthly ? monthsAfter(snap.d, a) : 0, add = n * monthly, kp = (+snap.kp || 0) + add;
+      return { d: a, from: snap.d, bv: b1 + add, dkv: d1 + add * besDkRate(a), kp, total: b1 + d1 + add + add * besDkRate(a), growth: b0 ? b1 / b0 - 1 : 0, dkGrowth: d0 ? d1 / d0 - 1 : null, cov: tw ? kw / tw : 0, months: n, added: add, gain: kp ? b1 + add - kp : null, est: a > snap.d && (kw > 0 || n > 0) };
+    }
     const W = Object.entries(snap.dag || {}).filter(([, w]) => +w > 0); let sw = 0, kw = 0, g = 0;
     for (const [k, w] of W) { sw += +w; const r = ratio(k); if (r != null) { kw += +w; g += +w * r; } else g += +w; }
     const growth = sw ? g / sw : 1, cov = sw ? kw / sw : 0;
@@ -892,6 +931,6 @@ const C = (() => {
     for (const [hi, r] of T) { if (m <= lo) break; t += (Math.min(m, hi) - lo) * r; lo = hi; }
     return Math.max(0, t);
   }
-  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, proTest, riskStats, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions, finAvail, factorObs, factorExcess, bucketStats, KH, W0, weightsOf, rankIC, calibrate, componentIC, ccyOf, fxExposure, selectionAttr, monthEnds, atOrBefore, feeDrag, besVesting, besEstimate, besDkRate, monthsAfter };
+  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, proTest, riskStats, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions, finAvail, factorObs, factorExcess, bucketStats, KH, W0, weightsOf, rankIC, calibrate, componentIC, ccyOf, fxExposure, selectionAttr, monthEnds, atOrBefore, feeDrag, besVesting, besEstimate, besParse, besHold, besDkRate, monthsAfter };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = C;
