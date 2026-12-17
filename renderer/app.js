@@ -3395,6 +3395,12 @@ const besKayit = h => Object.entries(h.kayit || {}).map(([id, k]) => ({ id, ...k
 const besCodes = () => [...new Set(besList().flatMap(h => { const K = besKayit(h), l = K[K.length - 1]; return l ? [...Object.keys(l.hold || l.dag || {}), l.dkFon].filter(Boolean) : []; }))];
 const besCat = k => { const r = fonRows().find(x => x.kod === k); return r ? { ad: r.ad, emk: r.tip === 'EMK' } : null; };
 const besName = k => (besCat(k) || {}).ad || (BPX.data[k] && BPX.data[k].name) || '';
+async function besPrices(force) {
+  const codes = besCodes(); if (!codes.length || besBusy || !DESK || !window.pusula.fundPrices) return;
+  const miss = codes.filter(k => !BPX.data[k] || !BPX.data[k].px); if (!force && Date.now() - BPX.at < (miss.length ? 15 * 60e3 : 12 * 3600e3)) return;
+  besBusy = true; try { const r = await window.pusula.fundPrices(codes); for (const [k, v] of Object.entries(r || {})) if (v && v.px && v.px.length) BPX.data[k] = { px: v.px, name: v.name }; else if (v && v.err) BPX.data[k] = { ...(BPX.data[k] || {}), err: v.err };
+    BPX.at = Date.now(); try { localStorage.setItem('besFiyat', JSON.stringify(BPX)); } catch (e) { } } catch (e) { } besBusy = false; if (view === 'bes') rBes(); else if (view === 'ana') rAnaBes();
+}
 const BES_COL = ['#c99a1e', '#2f6bd8', '#1f8a87', '#e8862a', '#8a5cc2', '#c2410c', '#0f766e', '#be185d'], BES_DKCOL = '#64748b';
 const besShort = k => { const n = besName(k); if (!n) return ''; const t = n.replace(/^.*?(EMEKLİLİK|HAYAT)[^A-ZÇĞİÖŞÜ]*A\.Ş\.\s*/i, '').replace(/\s*(EMEKLİLİK\s+)?YATIRIM\s+FONU\s*$/i, '').replace(/\s+FON\s+SEPETİ/i, ' fon sepeti').trim(); return t.toLocaleLowerCase('tr-TR').replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toLocaleUpperCase('tr-TR')); };
 const besPx = () => { const o = {}; for (const [k, v] of Object.entries(BPX.data)) if (v && v.px && v.px.length) o[k] = v.px; return o; };
