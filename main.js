@@ -5,10 +5,21 @@ const fs = require('fs');
 const sources = require('./sources');
 const core = require('./core'), api = core.makeApi(sources);
 // PC ↔ telefon eşitlemesi (Dropbox). Dropbox anahtarı işletim sisteminin şifreli deposunda (safeStorage) durur.
+// İşletim sisteminin şifreli deposu (Windows'ta DPAPI). Electron'un yeni (eşzamansız) işlevleri; eski sürümle şifrelenmiş veriyi de açar.
+// Açılamayan veri için null döner; çağıran taraf asla şifresiz yazmaya geri dönmez.
+const SEC = { avail: null };
+async function secAvail() { const { safeStorage } = require('electron'); if (SEC.avail == null) { try { SEC.avail = safeStorage.isAsyncEncryptionAvailable ? await safeStorage.isAsyncEncryptionAvailable() : safeStorage.isEncryptionAvailable(); } catch (e) { SEC.avail = false; } } return SEC.avail; }
+async function secEnc(str) { const { safeStorage } = require('electron'); if (!(await secAvail())) return null; return safeStorage.encryptStringAsync ? await safeStorage.encryptStringAsync(String(str)) : safeStorage.encryptString(String(str)); }
+async function secDec(buf, file) { const { safeStorage } = require('electron');
+  if (safeStorage.decryptStringAsync) { const r = await safeStorage.decryptStringAsync(buf); const v = typeof r === 'string' ? r : r && r.result; if (r && r.shouldReEncrypt && file && v != null) { try { const b = await secEnc(v); if (b) fs.writeFileSync(file, b, { mode: 0o600 }); } catch (e) { } } return v; }
+  return safeStorage.decryptString(buf); }
+// Anahtar dosyası: şifreli (ikili) ya da şifreleme yoksa {"k": ...} düz JSON
+async function keyRead(file) { try { const b = fs.readFileSync(file); if (b[0] === 0x7b) return JSON.parse(b.toString()).k; return await secDec(b, file); } catch (e) { return null; } }
+async function keyWrite(file, k) { const b = await secEnc(k); fs.writeFileSync(file, b || Buffer.from(JSON.stringify({ k })), { mode: 0o600 }); return !!b; }
 const SYNC_DIR = () => path.join(app.getPath('userData'), 'esitleme');
 const syncStore = {
-  async get(n) { try { const { safeStorage } = require('electron'), b = fs.readFileSync(path.join(SYNC_DIR(), n + '.json')); return JSON.parse(n === 'dropbox' && b[0] !== 0x7b ? safeStorage.decryptString(b) : b.toString()); } catch (e) { return null; } },
-  async set(n, v) { fs.mkdirSync(SYNC_DIR(), { recursive: true }); const { safeStorage } = require('electron'), s = JSON.stringify(v); fs.writeFileSync(path.join(SYNC_DIR(), n + '.json'), n === 'dropbox' && safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(s) : s); },
+  async get(n) { try { const f = path.join(SYNC_DIR(), n + '.json'), b = fs.readFileSync(f); return JSON.parse(n === 'dropbox' && b[0] !== 0x7b ? await secDec(b, f) : b.toString()); } catch (e) { return null; } },
+  async set(n, v) { fs.mkdirSync(SYNC_DIR(), { recursive: true }); const s = JSON.stringify(v), enc = n === 'dropbox' ? await secEnc(s) : null; fs.writeFileSync(path.join(SYNC_DIR(), n + '.json'), enc || s, { mode: 0o600 }); },
   async del(n) { try { fs.unlinkSync(path.join(SYNC_DIR(), n + '.json')); } catch (e) { } }
 };
 const syncer = require('./sync').makeSync({ store: syncStore, dev: 'pc', getData: () => data, openUrl: u => shell.openExternal(u),
@@ -63,6 +74,7 @@ function extBackup(force) {
     if (!force && Date.now() - extAt < 10 * 60e3) return; extAt = Date.now();
     const sub = subDir(dir); fs.mkdirSync(sub, { recursive: true });
     const K = bkKey();
+    if (!K && fs.existsSync(BK_F())) { console.error('yedek atlandı: şifreli yedek anahtarı henüz açılamadı (şifresiz yazılmaz)'); return; }
     if (K) { const enc = bkEncrypt(fs.readFileSync(DATA()), K); fs.writeFileSync(path.join(sub, 'pusula-veri.pyk'), enc); const day = path.join(sub, `pusula-${new Date().toISOString().slice(0, 10)}.pyk`); if (!fs.existsSync(day)) fs.writeFileSync(day, enc); }
     else { fs.copyFileSync(DATA(), path.join(sub, 'pusula-veri.json')); const day = path.join(sub, `pusula-${new Date().toISOString().slice(0, 10)}.json`); if (!fs.existsSync(day)) fs.copyFileSync(DATA(), day); }
     const all = fs.readdirSync(sub).filter(x => /^pusula-\d{4}/.test(x)).sort();
@@ -75,31 +87,26 @@ function extBackup(force) {
 const crypto = require('crypto');
 const BK_F = () => path.join(app.getPath('userData'), 'yedek-sifre.key'), BK_IT = 600000;
 let bkCache;
-function bkKey() {
-  if (bkCache !== undefined) return bkCache;
-  try { const { safeStorage } = require('electron'); const b = fs.readFileSync(BK_F()); const j = JSON.parse(b[0] === 0x7b ? b.toString() : safeStorage.decryptString(b)); bkCache = { salt: Buffer.from(j.salt, 'base64'), key: Buffer.from(j.key, 'base64'), it: j.it }; } catch (e) { bkCache = null; }
+// Yedek anahtarı açılışta (eşzamansız) belleğe alınır. bkKey(): yüklü değilse undefined, dosya yoksa null.
+async function bkLoad() {
+  if (!fs.existsSync(BK_F())) { bkCache = null; return null; }
+  try { const b = fs.readFileSync(BK_F()); const j = JSON.parse(b[0] === 0x7b ? b.toString() : await secDec(b, BK_F())); bkCache = { salt: Buffer.from(j.salt, 'base64'), key: Buffer.from(j.key, 'base64'), it: j.it }; }
+  catch (e) { bkCache = undefined; console.error('yedek anahtarı açılamadı', e && e.message); }
   return bkCache;
 }
-function bkEncrypt(buf, K) {
-  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', K.key, iv), ct = Buffer.concat([c.update(buf), c.final()]);
-  return JSON.stringify({ pusula: 'sifreli-yedek', v: 1, alg: 'AES-256-GCM', kdf: 'PBKDF2-SHA256', it: K.it, salt: K.salt.toString('base64'), iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), at: new Date().toISOString(), ct: ct.toString('base64') });
-}
-function bkDecrypt(j, pass) {
-  const key = crypto.pbkdf2Sync(String(pass), Buffer.from(j.salt, 'base64'), j.it || BK_IT, 32, 'sha256');
-  const d = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(j.iv, 'base64')); d.setAuthTag(Buffer.from(j.tag, 'base64'));
-  return Buffer.concat([d.update(Buffer.from(j.ct, 'base64')), d.final()]);
-}
+function bkKey() { return bkCache; }
+const { bkEncrypt, bkDecrypt: bkDecrypt0, bkDerive } = require('./yedek-node');
+const bkDecrypt = (j, pass) => bkDecrypt0(j, pass, BK_IT);
 function bkPlainFiles() { const dir = data && data.settings && data.settings.main && data.settings.main.backupDir; if (!dir || !fs.existsSync(dir)) return []; const sub = subDir(dir); try { return fs.readdirSync(sub).filter(x => /^pusula-(veri|\d{4}-\d{2}-\d{2})\.json$/.test(x)).map(x => path.join(sub, x)); } catch (e) { return []; } }
 ipcMain.handle('bk-pass-status', () => ({ on: !!bkKey(), plain: bkPlainFiles().length, dir: !!(data && data.settings && data.settings.main && data.settings.main.backupDir) }));
 ipcMain.handle('bk-pass-set', async (e, pass) => {
   pass = String(pass || ''); if (pass.length < 8) return { ok: false, err: 'Parola en az 8 karakter olmalı.' };
-  const { safeStorage } = require('electron'), salt = crypto.randomBytes(16);
-  const key = await new Promise((res, rej) => crypto.pbkdf2(pass, salt, BK_IT, 32, 'sha256', (er, k) => er ? rej(er) : res(k)));
+  const { salt, key } = await bkDerive(pass, BK_IT);
   const j = JSON.stringify({ salt: salt.toString('base64'), key: key.toString('base64'), it: BK_IT });
-  fs.writeFileSync(BK_F(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(j) : Buffer.from(j), { mode: 0o600 }); bkCache = undefined;
+  const encB = await secEnc(j); fs.writeFileSync(BK_F(), encB || Buffer.from(j), { mode: 0o600 }); bkCache = undefined; await bkLoad();
   // Kendi kendini doğrula: şifrele → aynı parolayla çöz
   try { const t = JSON.parse(bkEncrypt(Buffer.from('dogrulama'), bkKey())); if (bkDecrypt(t, pass).toString() !== 'dogrulama') throw new Error('doğrulama'); } catch (err) { try { fs.unlinkSync(BK_F()); } catch (x) { } bkCache = undefined; return { ok: false, err: 'Şifreleme doğrulanamadı: ' + err.message }; }
-  extBackup(true); return { ok: true, enc: safeStorage.isEncryptionAvailable(), plain: bkPlainFiles().length };
+  extBackup(true); return { ok: true, enc: !!encB, plain: bkPlainFiles().length };
 });
 ipcMain.handle('bk-pass-del', () => { try { fs.unlinkSync(BK_F()); } catch (e) { } bkCache = undefined; return true; });
 // Şifreli kopyalar yazıldıktan sonra bulut klasöründeki eski şifresiz kopyaları kaldır (yalnız kullanıcı isteyince)
@@ -209,46 +216,42 @@ ipcMain.handle('bulk-prices', async (e, syms) => {
 });
 // TCMB EVDS anahtarı: yalnızca bu bilgisayarda, işletim sisteminin şifreli deposuyla (yedeğe ve telefona gitmez)
 const EVDS_F = () => path.join(app.getPath('userData'), 'evds.key');
-function evdsKey() {
-  try { const b = fs.readFileSync(EVDS_F()); const { safeStorage } = require('electron'); return b[0] === 0x7b ? JSON.parse(b.toString()).k : (safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(b) : null); } catch (e) { return null; }
-}
+function evdsKey() { return keyRead(EVDS_F()); }
 ipcMain.handle('evds-key-set', async (e, k) => {
   if (typeof k !== 'string' || !/^[A-Za-z0-9]{6,80}$/.test(k.trim())) return { ok: false, err: 'Anahtar biçimi geçersiz (yalnız harf ve rakam).' };
-  const { safeStorage } = require('electron'); k = k.trim();
-  fs.writeFileSync(EVDS_F(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(k) : Buffer.from(JSON.stringify({ k })), { mode: 0o600 });
-  try { const t = await sources.evdsTest(k); return { ok: true, test: t, enc: safeStorage.isEncryptionAvailable() }; } catch (err) { return { ok: true, testErr: String(err.message || err), enc: safeStorage.isEncryptionAvailable() }; }
+  k = k.trim(); const enc = await keyWrite(EVDS_F(), k);
+  try { const t = await sources.evdsTest(k); return { ok: true, test: t, enc }; } catch (err) { return { ok: true, testErr: String(err.message || err), enc }; }
 });
-ipcMain.handle('evds-key-status', async () => { const k = evdsKey(); return k ? { set: true, masked: k.slice(0, 3) + '•••' + k.slice(-2) } : { set: false }; });
+ipcMain.handle('evds-key-status', async () => { const k = await evdsKey(); return k ? { set: true, masked: k.slice(0, 3) + '•••' + k.slice(-2) } : { set: false }; });
 ipcMain.handle('evds-key-del', async () => { try { fs.unlinkSync(EVDS_F()); } catch (e) { } return true; });
 ipcMain.handle('evds-macro', async (e, force) => {
-  const k = evdsKey(); if (!k) return null; const f = path.join(app.getPath('userData'), 'evds-makro.json');
+  const k = await evdsKey(); if (!k) return null; const f = path.join(app.getPath('userData'), 'evds-makro.json');
   try { const c = JSON.parse(fs.readFileSync(f, 'utf8')); if (!force && Date.now() - Date.parse(c.at) < 12 * 3600e3) return c; } catch (err) { }
   try { const v = await sources.evdsMacro(k); if (Object.keys(v.s).length) fs.writeFileSync(f, JSON.stringify(v)); return v; } catch (err) { return { err: String(err.message || err) }; }
 });
 // Google Gemini anahtarı: yalnızca bu bilgisayarda, işletim sisteminin şifreli deposunda
 const ai = require('./ai');
 const GEM_F = () => path.join(app.getPath('userData'), 'gemini.key');
-function gemKey() { try { const b = fs.readFileSync(GEM_F()); const { safeStorage } = require('electron'); return b[0] === 0x7b ? JSON.parse(b.toString()).k : (safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(b) : null); } catch (e) { return null; } }
+function gemKey() { return keyRead(GEM_F()); }
 ipcMain.handle('ai-key-set', async (e, k) => {
   k = ai.clean(k); if (!ai.keyOk(k)) return { ok: false, err: 'Anahtar biçimi tanınmadı. AI Studio\'daki anahtarın tamamını (AIza… ya da AQ.… ile başlayan) kopyalayıp yapıştır.' }; const t = await ai.test(k); if (!t.ok) return t;
-  const { safeStorage } = require('electron'); fs.writeFileSync(GEM_F(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(k) : Buffer.from(JSON.stringify({ k })), { mode: 0o600 });
-  return { ...t, enc: safeStorage.isEncryptionAvailable() };
+  const enc = await keyWrite(GEM_F(), k); return { ...t, enc };
 });
-ipcMain.handle('ai-key-status', async () => { const k = gemKey(); return k ? { set: true, masked: k.slice(0, 4) + '•••' + k.slice(-3) } : { set: false }; });
+ipcMain.handle('ai-key-status', async () => { const k = await gemKey(); return k ? { set: true, masked: k.slice(0, 4) + '•••' + k.slice(-3) } : { set: false }; });
 ipcMain.handle('ai-key-del', async () => { try { fs.unlinkSync(GEM_F()); } catch (e) { } return true; });
-ipcMain.handle('ai-test', async () => { const k = gemKey(); return k ? ai.test(k) : { ok: false, err: 'Anahtar kayıtlı değil.' }; });
+ipcMain.handle('ai-test', async () => { const k = await gemKey(); return k ? ai.test(k) : { ok: false, err: 'Anahtar kayıtlı değil.' }; });
 ipcMain.handle('fund-fees', async (e, codes) => { if (!Array.isArray(codes)) return {}; try { return await sources.fundFeesMany(codes.slice(0, 15)); } catch (err) { return { err: String(err.message || err) }; } });
 ipcMain.handle('ai-chat', async (e, q) => {
-  const k = gemKey(); if (!k) return { err: 'Gemini anahtarı kayıtlı değil. Ayarlar → Yapay zekâ.' };
+  const k = await gemKey(); if (!k) return { err: 'Gemini anahtarı kayıtlı değil. Ayarlar → Yapay zekâ.' };
   if (!q || typeof q.system !== 'string' || !Array.isArray(q.messages) || q.messages.length > 60 || JSON.stringify(q.messages).length > 200000) return { err: 'Geçersiz istek.' };
   try { return await ai.chat(k, { system: q.system, messages: q.messages, search: !!q.search }); } catch (err) { return { err: String(err.message || err) }; }
 });
 ipcMain.handle('ai-ask', async (e, q) => {
-  const k = gemKey(); if (!k) return { err: 'Gemini anahtarı kayıtlı değil. Ayarlar → Yapay zekâ.' };
+  const k = await gemKey(); if (!k) return { err: 'Gemini anahtarı kayıtlı değil. Ayarlar → Yapay zekâ.' };
   if (!q || typeof q.prompt !== 'string' || typeof q.system !== 'string' || q.prompt.length > 60000) return { err: 'Geçersiz istek.' };
   try { return await ai.ask(k, q); } catch (err) { return { err: String(err.message || err) }; }
 });
-ipcMain.handle('evds-test', async () => { const k = evdsKey(); if (!k) return { ok: false, err: 'Anahtar kayıtlı değil.' }; try { return await sources.evdsTest(k); } catch (err) { return { ok: false, err: String(err.message || err) }; } });
+ipcMain.handle('evds-test', async () => { const k = await evdsKey(); if (!k) return { ok: false, err: 'Anahtar kayıtlı değil.' }; try { return await sources.evdsTest(k); } catch (err) { return { ok: false, err: String(err.message || err) }; } });
 // Yedek doğrulama: en son günlük yedeği aç, sayıları bugünkü veriyle karşılaştır
 ipcMain.handle('backup-verify', async () => {
   try {
@@ -324,6 +327,7 @@ Menu.setApplicationMenu(null);
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
 app.whenReady().then(async () => {
+  try { await bkLoad(); } catch (e) { }
   load();
   createWindow();
   if (SELFTEST) return selftest();
@@ -452,12 +456,21 @@ async function selftest() {
     // Şifreli yedek: test bulut klasörü, parola belirle, .pyk yaz, yanlış/doğru parolayla aç
     try {
       const bd = path.join(app.getPath('userData'), 'bulut-test'); fs.mkdirSync(bd, { recursive: true }); data.settings.main = data.settings.main || {}; data.settings.main.backupDir = bd;
+      const fp = d => JSON.stringify({ a: Object.keys(d.assets || {}).sort(), t: d.txns || {}, g: (d.settings && d.settings.main && d.settings.main.targets) || null });
+      try { write(); } catch (e) { }   // diskteki veri bellektekiyle aynı olsun (yedek diskten alınır)
+      const before = fp(data);
       const r1 = await win.webContents.executeJavaScript("window.pusula.bkPassSet('test-parola-123')");
       const pyk = path.join(subDir(bd), 'pusula-veri.pyk'), has = fs.existsSync(pyk), raw = has ? fs.readFileSync(pyk, 'utf8') : '';
       const p1 = await win.webContents.executeJavaScript(`window.pusula.bkRestorePick(${JSON.stringify(pyk)})`);
       const bad = await win.webContents.executeJavaScript("window.pusula.bkRestoreUnlock('yanlis-parola')");
       const good = await win.webContents.executeJavaScript("window.pusula.bkRestoreUnlock('test-parola-123')");
       result.sifreliYedek = { set: r1, pykVar: has, boyut: raw.length, duzMetinYok: has && !raw.includes('"assets"'), secim: p1, yanlis: bad, dogru: good };
+      // Tam geri yükleme provası: yedekten geri yükle, veri birebir aynı mı, öncesi kopya alındı mı
+      const nPre = (() => { try { return fs.readdirSync(path.join(app.getPath('userData'), 'yedek')).filter(x => /^geri-yukleme-oncesi/.test(x)).length; } catch (e) { return 0; } })();
+      const rd = await win.webContents.executeJavaScript("window.pusula.bkRestoreDo()"); await wait(1500);
+      const nPost = (() => { try { return fs.readdirSync(path.join(app.getPath('userData'), 'yedek')).filter(x => /^geri-yukleme-oncesi/.test(x)).length; } catch (e) { return 0; } })();
+      const diskD = JSON.parse(fs.readFileSync(DATA(), 'utf8'));
+      result.geriYukleme = { ok: !!(rd && rd.ok), bellekAyni: fp(data) === before, diskAyni: fp(diskD) === before, oncesiKopya: nPost > nPre, varlik: Object.keys(data.assets || {}).length, islem: Object.keys(data.txns || {}).length };
       await win.webContents.executeJavaScript("location.hash='veri'"); await wait(1200);
       await win.webContents.executeJavaScript("document.querySelector('#bkPassBox')?.scrollIntoView()"); await wait(400); await shot('63-sifreli-yedek');
     } catch (err) { result.sifreliYedek = 'HATA ' + err.message; }

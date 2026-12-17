@@ -1,7 +1,7 @@
 {
   "name": "yatirim-pusulasi",
   "productName": "Yatirim Pusulasi",
-  "version": "1.33.1",
+  "version": "1.34.0",
   "description": "Kişisel yatırım pusulası: fon, hisse, emtia ve coin portföy takibi",
   "author": "metinerez",
   "main": "main.js",
@@ -27,6 +27,7 @@
       "core.js",
       "sync.js",
       "ai.js",
+      "yedek-node.js",
       "preload.js",
       "sources.js",
       "pdr.js",
@@ -67,6 +68,14 @@
         "repo": "yatirim-pusulasi-app",
         "releaseType": "release"
       }
-    ]
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    }
   }
 }
