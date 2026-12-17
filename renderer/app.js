@@ -3446,9 +3446,9 @@ function rAnaBes() {
   const L = besList(), T = besTotals(); b.hidden = !L.length; if (!L.length) return;
   if (!T) { b.innerHTML = `<div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="margin:0">Bireysel emeklilik</h3><a class="xs" href="#bes">BES →</a></div><p class="sm mut" style="margin:6px 0 0">Fon dökümünü girince burada görünür.</p>`; return; }
   const H = L.map(h => ({ h, c: besCalc(h) })), due = H.filter(x => besDue(x.h, x.c)), S = H.length === 1 && H[0].c.st ? H[0].c.st.series : null;
-  const d1 = S && S.length > 1 ? S[S.length - 1][1] - S[S.length - 2][1] : null;
+  const d1 = S && S.length > 1 && S[S.length - 2][0] >= H[0].c.last.d ? (S[S.length - 1][1] - S[S.length - 2][1]) - ((S[S.length - 1][4] || 0) - (S[S.length - 2][4] || 0)) : null;   // katkılar hariç fiyat değişimi
   b.innerHTML = `<div class="row" style="justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Bireysel emeklilik <span class="xs mut" style="font-weight:400">portföy yekününe dahil değil</span></h3><a class="xs" href="#bes">Ayrıntı →</a></div>
-    <div class="besAna"><div><b class="besBig">${fm(T.t)}</b>${d1 != null && Math.abs(d1) >= 1 ? ` <span class="sm ${cls(d1)}">${d1 >= 0 ? '+' : '−'}${fm(Math.abs(d1))} son gün</span>` : ''}
+    <div class="besAna"><div><b class="besBig">${fm(T.t)}</b>${d1 != null && Math.abs(d1) >= 1 ? ` <span class="sm ${cls(d1)}">${d1 >= 0 ? '+' : '−'}${fm(Math.abs(d1))} son gün, katkılar hariç</span>` : ''}
       <div class="row sm" style="gap:16px;flex-wrap:wrap;margin-top:6px"><span><span class="mut">Birikim</span> <b>${fm(T.b)}</b></span><span><span class="mut">Devlet katkısı</span> <b>${fm(T.d)}</b></span><span><span class="mut">Hak edilen</span> <b>${fm(T.hak)}</b></span></div>
       ${due.length ? due.map(x => `<div class="besDue"><span>${esc(trMonth())} katkısı girilmedi${H.length > 1 ? ` (${esc(x.h.ad)})` : ''}</span><button type="button" class="sm" data-bes="katki-hizli" data-h="${esc(x.h.id)}">${fm(+x.h.aylik)} + ${fm(besDkDef(x.h.aylik))} devlet katkısı ekle</button></div>`).join('') : ''}</div>
       ${S && S.length > 3 ? `<div class="besSpark">${besValChart(S, 110)}</div>` : ''}</div>`;

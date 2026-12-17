@@ -880,7 +880,7 @@ const C = (() => {
     const days = [...new Set([...ks].flatMap(k => (px[k] || []).map(x => x[0])).filter(d => d >= D[0].d && d <= a))].sort(); if (!days.includes(a)) days.push(a);
     const paidBase = D[0].kp > 0 ? +D[0].kp : null;
     const series = days.map(t => { let i = 0; while (i + 1 < segs.length && segs[i + 1].L.d <= t) i++; const S = segs[i], v = valAt(S, t);
-      const paid = S.L.kp > 0 ? +S.L.kp + C.filter(c => c.d > S.L.d && c.d <= t).reduce((x, c) => x + (+c.tutar || 0), 0) : null; return [t, v.own + v.dkv, paid, v.dkv]; });
+      const paid = S.L.kp > 0 ? +S.L.kp + C.filter(c => c.d > S.L.d && c.d <= t).reduce((x, c) => x + (+c.tutar || 0), 0) : null; const flow = C.filter(c => c.d <= t).reduce((x, c) => x + (+c.tutar || 0) + (+c.dk || 0), 0); return [t, v.own + v.dkv, paid, v.dkv, flow]; });
     const paidSince = cs.reduce((x, c) => x + (+c.tutar || 0), 0), dkSince = cs.reduce((x, c) => x + (+c.dk || 0), 0);
     const kp = last.L.kp > 0 ? +last.L.kp + paidSince : null;
     return { d: a, from: last.L.d, L: last.L, bv: now.own, dkv: now.dkv, total: now.own + now.dkv, kp, gain: kp ? now.own - kp : null, units, katki: cs, paidSince, dkSince, series, paidBase, est: a > last.L.d };

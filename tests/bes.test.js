@@ -76,3 +76,8 @@ test('BES: yatırım oranı girilmemişse dökümdeki birikim payları kullanıl
   const s2 = C.besState(h, px, '2026-12-20'); assert.equal(s2.total, 2000); assert.equal(s2.katki.length, 0);
   assert.equal(s2.series.find(x => x[0] === '2026-12-10') ? 1 : 0, 0, 'seri yalnız fiyat günlerinde');
 });
+test('BES serisi: katkı akışı ayrı tutulur (günlük değişimden katkı çıkarılabilsin)', () => {
+  const px = { A: [['2026-12-01', 1], ['2026-12-02', 1]] };
+  const s = C.besState({ oran: { A: 100 }, kayit: { k: { d: '2026-12-01', hold: { A: 1000 }, dk: [] } }, katki: { c: { d: '2026-12-02', tutar: 500, dk: 100 } } }, px, '2026-12-02');
+  const [a, b] = s.series; assert.equal(b[1] - a[1], 600, 'DK fonu yokken devlet katkısı sabit tutar olarak eklenir'); assert.equal(b[4] - a[4], 600);
+});
