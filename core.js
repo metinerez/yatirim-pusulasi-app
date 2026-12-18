@@ -45,7 +45,7 @@ function applyRefresh(data, res, why, only) {
 function makeApi(sources) {
   const C = {}, cache = (name, ms) => { const m = C[name] || (C[name] = new Map()); return { get: k => { const c = m.get(k); return c && Date.now() - c.t < ms ? c.v : undefined; }, set: (k, v) => m.set(k, { t: Date.now(), v }) }; };
   const okSym = s => typeof s === 'string' && /^[A-Za-z0-9.^=\-]{1,20}$/.test(s);
-  const det = cache('det', 864e5 * 365), mv = cache('mv', 6 * 3600e3), qc = cache('qc', 30 * 60e3), pr = cache('pr', 12 * 3600e3), hc = cache('hc', 10 * 60e3), lv = cache('lv', 10 * 60e3), it = cache('it', 10 * 60e3), fpc = cache('fpc', 6 * 3600e3);
+  const det = cache('det', 864e5 * 365), mv = cache('mv', 6 * 3600e3), qc = cache('qc', 30 * 60e3), pr = cache('pr', 12 * 3600e3), hc = cache('hc', 10 * 60e3), lv = cache('lv', 10 * 60e3), it = cache('it', 10 * 60e3), ig = cache('ig', 10 * 60e3), fpc = cache('fpc', 6 * 3600e3);
   return {
     async detail(index) { index = parseInt(index, 10); if (!(index > 0)) throw new Error('geçersiz bildirim'); const c = det.get(index); if (c) return c; const d = await sources.kapDetail(index); det.set(index, d); return d; },
     async marketView(kinds, coins) {
@@ -81,6 +81,14 @@ function makeApi(sources) {
       const out = {}, todo = []; let k = 0;
       for (const s of syms) { const c = it.get(s); if (c) out[s] = c; else todo.push(s); }
       const worker = async () => { while (k < todo.length) { const s = todo[k++]; try { const v = await sources.intraday18(s); it.set(s, v); out[s] = v; } catch (err) { } } };
+      await Promise.all([worker(), worker(), worker(), worker()]); return out;
+    },
+    // Değerleme anı ızgarası (5 dk): fonların değerlendiği saati bulmak ve o saatteki fiyatla tahmin için
+    async intradayGrid(syms) {
+      if (!Array.isArray(syms)) return {}; syms = syms.filter(okSym).slice(0, 60);
+      const out = {}, todo = []; let k = 0;
+      for (const s of syms) { const c = ig.get(s); if (c) out[s] = c; else todo.push(s); }
+      const worker = async () => { while (k < todo.length) { const s = todo[k++]; try { const v = await sources.intradayGrid(s); ig.set(s, v); out[s] = v; } catch (err) { } } };
       await Promise.all([worker(), worker(), worker(), worker()]); return out;
     },
     async liveMoves(syms) {

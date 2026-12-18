@@ -268,6 +268,7 @@ ipcMain.handle('fund-prices', (e, codes) => api.fundPrices(codes));
 ipcMain.handle('hist-closes', (e, syms) => api.histCloses(syms));
 ipcMain.handle('live-moves', (e, syms) => api.liveMoves(syms));
 ipcMain.handle('intraday', (e, syms) => api.intraday(syms));
+ipcMain.handle('intraday-grid', (e, syms) => api.intradayGrid(syms));
 // Yalnızca programın kendi dosyalarına (ve indirilen ek klasörüne) gidilebilir
 const appFileUrl = url => { try { const u = new URL(url); if (u.protocol !== 'file:') return false; const f = path.resolve(require('url').fileURLToPath(u)).toLowerCase(); return [__dirname, path.join(app.getPath('userData'), 'ekler')].some(d => f.startsWith(path.resolve(d).toLowerCase() + path.sep)); } catch (e) { return false; } };
 // Genel güvenlik: hiçbir pencere uzak sayfaya gitmesin, yeni pencere açmasın, izin (kamera, konum…) istemesin

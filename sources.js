@@ -599,6 +599,23 @@ async function intraday18(sym) {
   const m = x.meta || {}, now = m.regularMarketPrice > 0 ? [new Date((m.regularMarketTime || Date.now() / 1000) * 1000).toISOString(), m.regularMarketPrice] : null;
   return { t18: Object.entries(d18).sort((a, b) => a[0].localeCompare(b[0])), now };
 }
+// Değerleme anı ızgarası: 5 dk çubuklardan her günün belirli saatlerindeki fiyatı (UTC dakika). Tam o anda başlayan çubuk varsa açılış fiyatı (ör. ABD açılışı), yoksa o ana kadarki son kapanış.
+const IG_T = (() => { const t = []; for (let m = 5 * 60; m < 11 * 60; m += 30) t.push(m); for (let m = 11 * 60; m <= 16 * 60 + 30; m += 5) t.push(m); for (let m = 17 * 60; m <= 21 * 60; m += 30) t.push(m); return t; })();
+async function intradayGrid(sym) {
+  const j = await getJSON(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=5m&range=60d`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+  const x = j && j.chart && j.chart.result && j.chart.result[0]; if (!x) throw new Error('gün içi veri yok'); return gridFromChart(x);
+}
+function gridFromChart(x) {
+  const T = x.timestamp || [], q = (x.indicators && x.indicators.quote && x.indicators.quote[0]) || {}, O = q.open || [], C = q.close || [];
+  const B = []; T.forEach((t, i) => { if (C[i] != null) B.push([t * 1000, O[i] != null ? O[i] : C[i], C[i]]); }); if (!B.length) throw new Error('gün içi veri yok');
+  const starts = new Map(B.map(b => [b[0], b[1]])), days = [...new Set(B.map(b => new Date(b[0]).toISOString().slice(0, 10)))].sort();
+  const r6 = v => v == null ? null : +v.toPrecision(7); let k = 0; const g = [];
+  for (const d of days) { const base = Date.parse(d + 'T00:00:00Z'), row = [];
+    for (const m of IG_T) { const t = base + m * 60e3; if (starts.has(t)) { row.push(r6(starts.get(t))); continue; } while (k + 1 < B.length && B[k + 1][0] + 300e3 <= t) k++; row.push(B[k][0] + 300e3 <= t ? r6(B[k][2]) : null); }
+    g.push([d, row]); }
+  const m = x.meta || {}, now = m.regularMarketPrice > 0 ? [new Date((m.regularMarketTime || Date.now() / 1000) * 1000).toISOString(), m.regularMarketPrice] : null;
+  return { ts: IG_T, g, now };
+}
 // Aracı kurum hedefleri — BIST: hedeffiyat.com.tr (robots.txt erişime açık; kurum, hedef, tavsiye, tarih), ABD: Yahoo not/hedef değişiklik geçmişi
 const HF_UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36' };
 let hfMap = null, hfAt = 0;
@@ -1223,4 +1240,4 @@ async function refreshAll(data, progress, only) {
   return { lite, patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap, subHold, etfHold, risk, mk, logos, health: healthSnap(), full: !want };
 }
 
-module.exports = { parseFundFees, kapFundFees, fundFeesMany, priceBackup, backupOk, bistBackup, usBackup, coinBackup, fxBackup, intraday18, brokerTargets, etfHoldings, recNorm, healthReset, healthSnap, evds, evdsTest, evdsMacro, marketView, MK_KIND, coinBase, headlineTargets, refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };
+module.exports = { intradayGrid, gridFromChart, IG_T, parseFundFees, kapFundFees, fundFeesMany, priceBackup, backupOk, bistBackup, usBackup, coinBackup, fxBackup, intraday18, brokerTargets, etfHoldings, recNorm, healthReset, healthSnap, evds, evdsTest, evdsMacro, marketView, MK_KIND, coinBase, headlineTargets, refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };

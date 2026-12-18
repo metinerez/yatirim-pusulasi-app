@@ -2813,7 +2813,7 @@ async function fundBT(a, opts) {
   const syms = [...new Set([...F.items.map(x => x.y), 'USDTRY=X', 'XU100.IS'])].slice(0, 60); const H = await window.pusula.histCloses(syms);
   const T = {}, eqS = [...new Set(F.items.filter(x => x.fx && x.y !== 'GC=F' && x.y !== 'SI=F').map(x => x.y)), 'USDTRY=X'].slice(0, 50);
   try { const I = await window.pusula.intraday(eqS); for (const sy of eqS) { const v = I[sy]; if (v && (v.t18 || []).length) T[sy] = v.t18; } } catch (e) { }
-  const V = [[1, 0], [0, 0], [1, 1], [0, 1], [2, 0], [2, 1], [1, 2], [0, 2], [2, 2]], W = opts.win || 60, NT = opts.test || 40, out = { cov: +F.cov.toFixed(2), n: F.items.length, hold: F.date };
+  const V = [[1, 0], [0, 0], [1, 1], [0, 1], [2, 0], [2, 1], [1, 2], [0, 2], [2, 2]], W = opts.win || 60, NT = opts.test || 20, out = { cov: +F.cov.toFixed(2), n: F.items.length, hold: F.date };
   const feats = {}; for (const [L, Fl] of V) for (const fx18 of [0, 1]) feats[L + '' + Fl + fx18] = fundFeat(a, H, F, T, L, Fl, fx18);
   const base = feats['000']; const testDays = base.slice(-NT).map(r => r.d);
   for (const [mk, M] of Object.entries(FM)) for (const fx18 of (mk === 'm0' ? [0, 1] : [0, 1])) {
@@ -2831,8 +2831,89 @@ async function fundBT(a, opts) {
     const my = err.reduce((s, [, g]) => s + g, 0) / n, sst = err.reduce((s, [, g]) => s + (g - my) ** 2, 0), sse = err.reduce((s, [p, g]) => s + (p - g) ** 2, 0);
     out[mk + (fx18 ? 'f' : '')] = { n, maeBp: +(mae * 1e4).toFixed(1), rmseBp: +(rm * 1e4).toFixed(1), yon: +(nz.filter(([p, g]) => Math.sign(p) === Math.sign(g)).length / Math.max(1, nz.length)).toFixed(2), r2: +(1 - sse / sst).toFixed(2), sec: pick };
   }
+  // v3: değerleme saati ölçülür (her test günü yalnız o güne kadarki veriyle)
+  try {
+    const G = await window.pusula.intradayGrid([...new Set([...F.items.filter(x => x.fx).map(x => x.y), 'USDTRY=X'])].slice(0, 60)), I = v3Grp(F), errs = [], cals = {};
+    for (const d of testDays) { const cal = v3Cal(a, H, G, I, d); if (!cal) continue; const R = v3Rows(a, H, G, I, cal), i = R.findIndex(r => r.d === d); if (i < 0) continue;
+      const tr = R.slice(0, i).filter(r => r.ok).slice(-60); if (tr.length < 15) continue; const f = v3Fit(tr); if (!f) continue; errs.push([f.p(R[i]), R[i].y]); const k = `L${cal.L} hisse ${hhmm(cal.te)} maden ${hhmm(cal.tm)}`; cals[k] = (cals[k] || 0) + 1; }
+    if (errs.length) { const n = errs.length, my = errs.reduce((s, [, g]) => s + g, 0) / n, sst = errs.reduce((s, [, g]) => s + (g - my) ** 2, 0), sse = errs.reduce((s, [p, g]) => s + (p - g) ** 2, 0), nz = errs.filter(([, g]) => Math.abs(g) > 1e-5);
+      out.v3 = { n, maeBp: +(errs.reduce((s, [p, g]) => s + Math.abs(p - g), 0) / n * 1e4).toFixed(1), rmseBp: +(Math.sqrt(sse / n) * 1e4).toFixed(1), yon: +(nz.filter(([p, g]) => Math.sign(p) === Math.sign(g)).length / Math.max(1, nz.length)).toFixed(2), r2: +(1 - sse / sst).toFixed(2), sec: cals }; }
+    else out.v3 = 'tahmin yok (ızgara ' + Object.keys(G).length + ')';
+    const full = fundFit3(a, H, G, F); out.v3simdi = full ? { L: full.cal.L, hisse: hhmm(full.cal.te), maden: hhmm(full.cal.tm), r2: +full.cal.r2.toFixed(3), tahmin: full.now ? +(full.now.e * 100).toFixed(2) : null, hedef: full.now?.target, canli: full.now?.live } : null;
+  } catch (e) { out.v3 = 'HATA ' + e.message; }
   const gm = base.slice(-NT).map(r => Math.abs(r.y)); out.ortHareketBp = +(gm.reduce((s, v) => s + v, 0) / gm.length * 1e4).toFixed(1);
   return out;
+}
+/* ---- Fon fiyat tahmini v3: değerleme saati her fon için ölçülür ----
+   Ölçüm (Aralık 2026): yabancı hisse fonları önceki iş günü TSİ 17:30 (ABD açılışı) fiyatıyla, kıymetli maden fonları fona göre 15:25–18:00 arası,
+   yurt içi hisse fonları önceki günün BIST kapanışıyla değerleniyor. Bu yüzden her gün zamanlama tahmin etmek yerine saat 5 dk ızgaradan bir kez ölçülür. */
+const bizBack = (d, k) => { const t = new Date(d + 'T12:00:00Z'); while (k > 0) { t.setUTCDate(t.getUTCDate() - 1); if (![0, 6].includes(t.getUTCDay())) k--; } return t.toISOString().slice(0, 10); };
+const bizNext = d => { const t = new Date(d + 'T12:00:00Z'); do { t.setUTCDate(t.getUTCDate() + 1); } while ([0, 6].includes(t.getUTCDay())); return t.toISOString().slice(0, 10); };
+const hhmm = m => `${String(Math.floor((m + 180) / 60) % 24).padStart(2, '0')}:${String((m + 180) % 60).padStart(2, '0')}`;   // UTC dakika → TSİ
+function v3Grp(F) { return F.items.map(x => ({ ...x, g: x.y === 'GC=F' || x.y === 'SI=F' ? 'mt' : x.fx ? 'eq' : 'dom' })); }
+function v3Px(H, G) {
+  const closeAt = (ser, d, strict) => { let v = null; for (const r of ser || []) { if (strict ? r[0] >= d : r[0] > d) break; v = r[1]; } return v; };
+  const gridAt = (sym, d, ti) => { const R = G[sym] && G[sym].g; if (!R || ti < 0) return null; let lo = 0, hi = R.length - 1, k = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (R[m][0] <= d) { k = m; lo = m + 1; } else hi = m - 1; } for (let i = k; i >= 0 && i > k - 6; i--) { const v = R[i][1][ti]; if (v != null) return v; } return null; };
+  return { closeAt, gridAt, has: (sym, d) => !!(G[sym] && G[sym].g.length && G[sym].g[0][0] <= d) };
+}
+// Fon tarihi D'nin değerleme günü v = D'den L iş günü önce. Satır: grup katkıları (ağırlık × TL getiri) ve faiz kısmı
+function v3Rows(a, H, G, I, c) {
+  const px = (a.px || []).map(r => [r[0], r[4]]).filter(r => r[1] > 0), P = v3Px(H, G), fxS = H['USDTRY=X'] || [], ts = (Object.values(G)[0] || {}).ts || [];
+  const rate = ((S.macro?.ppk || []).slice(-1)[0]?.[1] || 40) / 100, carryD = n => (1 + rate) ** (n / 365) - 1, tiOf = m => ts.indexOf(m), out = [];
+  const pAt = (x, v) => { if (x.g === 'dom') return P.closeAt(H[x.y], v); const ti = tiOf(x.g === 'eq' ? c.te : c.tm); if (P.has(x.y, v)) { const p = P.gridAt(x.y, v, ti); if (p) return { p, fx: P.gridAt('USDTRY=X', v, ti) || P.closeAt(fxS, v), ok: true }; } const p = P.closeAt(H[x.y], v, x.g === 'eq'); return p ? { p, fx: P.closeAt(fxS, v), ok: false } : null; };
+  for (let j = 1; j < px.length; j++) {
+    const v0 = bizBack(px[j - 1][0], c.L), v1 = bizBack(px[j][0], c.L); if (!(v1 > v0)) continue;
+    const X = { dom: 0, eq: 0, mt: 0 }; let cw = 0, ok = true, n = 0;
+    for (const x of I) { const q0 = pAt(x, v0), q1 = pAt(x, v1); if (!q0 || !q1) continue; let r;
+      if (x.g === 'dom') r = q1 / q0 - 1; else { r = (q1.p / q0.p) * (q1.fx && q0.fx ? q1.fx / q0.fx : 1) - 1; if (!q0.ok || !q1.ok) ok = false; }
+      X[x.g] += x.w * r; cw += x.w; n++; }
+    if (I.length && !n) continue;
+    out.push({ d: px[j][0], v0, v1, y: px[j][1] / px[j - 1][1] - 1, X, c: (1 - cw) * carryD(Math.round((Date.parse(v1) - Date.parse(v0)) / 864e5)), cw, ok });
+  }
+  return out;
+}
+const v3Tot = r => r.X.dom + r.X.eq + r.X.mt + r.c;
+function v3R2(rows) { const n = rows.length; if (n < 12) return -1; const xs = rows.map(v3Tot), ys = rows.map(r => r.y), mx = xs.reduce((s, v) => s + v, 0) / n, my = ys.reduce((s, v) => s + v, 0) / n; let sxy = 0, sxx = 0, syy = 0; for (let i = 0; i < n; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sxx += (xs[i] - mx) ** 2; syy += (ys[i] - my) ** 2; } return sxx > 0 && syy > 0 && sxy > 0 ? sxy * sxy / (sxx * syy) : 0; }
+// Saat ve gecikme ölçümü: önce gecikme (L), sonra yabancı hisse saati, sonra maden saati (koordinat arama). before: bu tarihten önceki satırlar (geriye dönük test için)
+function v3Cal(a, H, G, I, before) {
+  const ts = (Object.values(G)[0] || {}).ts || []; if (!ts.length) return null;
+  const wEq = I.filter(x => x.g === 'eq').reduce((s, x) => s + x.w, 0), wMt = I.filter(x => x.g === 'mt').reduce((s, x) => s + x.w, 0);
+  const sc = c => { const R = v3Rows(a, H, G, I, c).filter(r => (!before || r.d < before) && r.ok).slice(-60); return v3R2(R); };
+  let c = { L: 1, te: 14 * 60 + 30, tm: 15 * 60 }, best = sc(c);
+  const tryK = (k, vals) => { for (const v of vals) { const c2 = { ...c, [k]: v }, s = sc(c2); if (s > best + 1e-4) { best = s; c = c2; } } };
+  tryK('L', [0, 1, 2]); if (wEq > .03) tryK('te', ts); if (wMt > .03) tryK('tm', ts); tryK('L', [0, 1, 2]);
+  return { ...c, r2: best, wEq, wMt };
+}
+function v3Fit(rows) {   // grup başına ölçek, önsel 1'e doğru (ridge), sabit terim fon giderini yakalar
+  const keys = ['dom', 'eq', 'mt', 'c'], R = rows.map(r => ({ x: { dom: r.X.dom, eq: r.X.eq, mt: r.X.mt, c: r.c }, y: r.y })), used = keys.filter(k => R.some(r => Math.abs(r.x[k]) > 1e-9));
+  const f = ridgeFit(R, used, { dom: 1, eq: 1, mt: 1, c: 1 }, .5); if (!f) return null; return { ...f, used, p: r => f.a + used.reduce((s, k) => s + f.b[k] * (k === 'c' ? r.c : r.X[k]), 0) };
+}
+function fundFit3(a, H, G, F) {
+  const I = v3Grp(F), cal = v3Cal(a, H, G, I); if (!cal || cal.r2 < 0) return null;
+  const all = v3Rows(a, H, G, I, cal), tr = all.filter(r => r.ok).slice(-60); if (tr.length < 15) return null;
+  const f = v3Fit(tr); if (!f) return null;
+  const fit = tr.map(r => ({ d: r.d, f: f.p(r), g: r.y, raw: v3Tot(r) })), n = fit.length;
+  const m = { L: cal.L, Fl: 3, te: cal.te, tm: cal.tm, wEq: cal.wEq, wMt: cal.wMt, a: f.a, b: f.b.eq ?? f.b.mt ?? f.b.dom ?? 1, bb: f.b, r2: (() => { const my = fit.reduce((s, p) => s + p.g, 0) / n, sst = fit.reduce((s, p) => s + (p.g - my) ** 2, 0); return sst ? 1 - fit.reduce((s, p) => s + (p.g - p.f) ** 2, 0) / sst : 0; })(), n,
+    mae: fit.reduce((s, p) => s + Math.abs(p.g - p.f), 0) / n, maeRaw: fit.reduce((s, p) => s + Math.abs(p.g - p.raw), 0) / n, hit: fit.filter(p => Math.abs(p.g) > 1e-5 && Math.sign(p.g) === Math.sign(p.f)).length / Math.max(1, fit.filter(p => Math.abs(p.g) > 1e-5).length), fit };
+  // Bugün: son TEFAS fiyatının değerleme anından şu ana (ya da bugünün değerleme saatine) kadar
+  const px = (a.px || []).map(r => [r[0], r[4]]).filter(r => r[1] > 0), tLast = px[px.length - 1][0], v0 = bizBack(tLast, cal.L);
+  const nowUTC = new Date(), td = nowUTC.toISOString().slice(0, 10), wk = ![0, 6].includes(nowUTC.getUTCDay()), vNow = wk ? td : bizBack(td, 1), mins = nowUTC.getUTCHours() * 60 + nowUTC.getUTCMinutes();
+  let now = null;
+  if (vNow > v0) {
+    const P = v3Px(H, G), ts = (Object.values(G)[0] || {}).ts || [], fxS = H['USDTRY=X'] || [], con = []; let X = { dom: 0, eq: 0, mt: 0 }, cw = 0, live = false;
+    const fxNow = (fxS[fxS.length - 1] || [])[1];
+    for (const x of I) { let r = null;
+      if (x.g === 'dom') { const p0 = P.closeAt(H[x.y], v0), s = H[x.y] || [], p1 = s.length ? s[s.length - 1][1] : null; if (p0 && p1) r = p1 / p0 - 1; }
+      else { const tm = x.g === 'eq' ? cal.te : cal.tm, ti = ts.indexOf(tm), p0 = P.gridAt(x.y, v0, ti), f0 = P.gridAt('USDTRY=X', v0, ti) || P.closeAt(fxS, v0);
+        let p1 = null, f1 = null; if (vNow === td && mins >= tm && wk) { const R = G[x.y] && G[x.y].g, last = R && R[R.length - 1]; if (last && last[0] === td && last[1][ti] != null) { p1 = last[1][ti]; f1 = P.gridAt('USDTRY=X', td, ti); } }
+        if (p1 == null) { p1 = G[x.y] && G[x.y].now ? G[x.y].now[1] : ((H[x.y] || []).slice(-1)[0] || [])[1]; f1 = fxNow; live = true; }
+        if (p0 && p1) r = (p1 / p0) * (f0 && f1 ? f1 / f0 : 1) - 1; }
+      if (r == null) continue; X[x.g] += x.w * r; cw += x.w; con.push({ n: x.n, w: x.w, r, c: x.w * r }); }
+    const row = { X, c: (1 - cw) * (((1 + (((S.macro?.ppk || []).slice(-1)[0]?.[1] || 40) / 100)) ** (Math.round((Date.parse(vNow) - Date.parse(v0)) / 864e5) / 365)) - 1) };
+    const target = cal.L === 2 ? bizNext(bizNext(vNow)) : cal.L ? bizNext(vNow) : vNow;
+    now = { raw: v3Tot(row), e: f.p(row), cw, con: con.sort((p, q) => Math.abs(q.c) - Math.abs(p.c)), v0, v1: vNow, target, live };
+  }
+  return { m, all: [], now, tLast, cal };
 }
 window.__fundBT = code => S.assets[code] ? fundBT(S.assets[code]) : Promise.resolve("yok");
 var fmCache = new Map();
@@ -2844,12 +2925,15 @@ async function fundEst(a) {
   // Yabancı hisse ve ETF'ler için her günün TSİ 18:00 fiyatı; bugün henüz 18:00 olmadıysa son fiyat
   const T = {}, eqS = [...new Set(F.items.filter(x => x.fx && x.y !== 'GC=F' && x.y !== 'SI=F').map(x => x.y))].slice(0, 50);
   if (eqS.length && window.pusula.intraday) { try { const I = await window.pusula.intraday(eqS), td = today(); for (const sy of eqS) { const v = I[sy]; if (!v || !(v.t18 || []).length) continue; const ser = v.t18.slice(); if (v.now && !ser.some(r => r[0] === td)) ser.push([td, v.now[1]]); T[sy] = ser; } } catch (e) { } }
-  const R = fundFit(a, H, F, T); if (!R) return { err: 'Tahmin için yeterli fiyat geçmişi yok (en az 25 gün).' };
+  let R = null, G = {};
+  if (window.pusula.intradayGrid && F.items.some(x => x.fx)) { try { G = await window.pusula.intradayGrid([...new Set([...F.items.filter(x => x.fx).map(x => x.y), 'USDTRY=X'])].slice(0, 60)); if (Object.keys(G).length) R = fundFit3(a, H, G, F); } catch (e) { } }
+  if (!R && window.pusula.intradayGrid && !F.items.some(x => x.fx)) { try { R = fundFit3(a, H, { 'USDTRY=X': { ts: [0], g: [] } }, F); } catch (e) { } }
+  if (!R) R = fundFit(a, H, F, T); if (!R) return { err: 'Tahmin için yeterli fiyat geçmişi yok (en az 25 gün).' };
   const { m, now } = R, px = (a.px || []).map(r => [r[0], r[4]]), gOf = t => { const i = px.findIndex(r => r[0] === t); return i > 0 ? px[i][1] / px[i - 1][1] - 1 : null; };
   if (now) { const rec = { t: now.target, e: +now.e.toFixed(5) }, prev = (a.lest || []).find(x => x.t === rec.t); if (!prev || Math.abs((prev.e ?? 0) - rec.e) > 1e-4) { a.lest = [...(a.lest || []).filter(x => x.t !== rec.t), rec].sort((p, q) => p.t.localeCompare(q.t)).slice(-40); putAsset(a).catch(() => { }); } }
   const done = (a.lest || []).map(x => ({ ...x, g: gOf(x.t) })).filter(x => x.g != null).slice(-10);
   const aE = done.length >= 3 ? { mae: done.reduce((s, x) => s + Math.abs(x.g - x.e), 0) / done.length, dir: done.filter(x => Math.sign(x.g) === Math.sign(x.e)).length, n: done.length } : null;
-  const M = now ? { e: now.e, raw: now.raw, cov: F.cov, cw: now.cw, con: now.con, d: now.v1 } : null;
+  const M = now ? { e: now.e, raw: now.raw, cov: F.cov, cw: now.cw, con: now.con, d: now.v1, live: now.live } : null;
   const v = { t18n: Object.keys(T).length, eqN: eqS.length, F, m, M, A: M, target: now?.target, actual: now ? gOf(now.target) : null, done, aE, tLast: R.tLast, noHold: F.noHold };
   fmCache.set(ck, { t: Date.now(), v }); return v;
 }
@@ -2858,15 +2942,15 @@ async function fundLiveFill(a) {
   const R = await fundEst(a);
   if (selA !== a.sym || !$('#fLive')) return;
   if (R.err) { $('#fLive').textContent = R.err; return; }
-  const { F, m, M, target, actual, done, aE, t18n, eqN } = R, varAd = `${m.L === 2 ? 'piyasadaki hareket fon fiyatına iki iş günü sonra yansıyor' : m.L ? 'piyasadaki hareket fon fiyatına ertesi iş günü yansıyor' : 'fon fiyatı aynı günün piyasa kapanışıyla hesaplanıyor'}${m.Fl === 2 ? '; yabancı hisseler değerleme günü Türkiye saatiyle 18:00 fiyatıyla (ABD açılışından yarım saat sonra) hesaplanıyor' : m.Fl ? '; yabancı hisseler bir gün gecikmeli' : ''}`;
+  const { F, m, M, target, actual, done, aE, t18n, eqN } = R, varAd = m.Fl === 3 ? `${m.L === 2 ? 'fon fiyatı iki iş günü önceki' : m.L ? 'fon fiyatı bir önceki iş günündeki' : 'fon fiyatı aynı günkü'} değerlemeyi yansıtıyor; yurt içi hisseler kapanış fiyatıyla${m.wEq > .03 ? `, yabancı hisseler Türkiye saatiyle ${hhmm(m.te)} fiyatıyla` : ''}${m.wMt > .03 ? `, altın/gümüş ${hhmm(m.tm)} fiyatıyla` : ''} (saatler fonun son iki ayındaki fiyatlarından ölçüldü)` : `${m.L === 2 ? 'piyasadaki hareket fon fiyatına iki iş günü sonra yansıyor' : m.L ? 'piyasadaki hareket fon fiyatına ertesi iş günü yansıyor' : 'fon fiyatı aynı günün piyasa kapanışıyla hesaplanıyor'}${m.Fl === 2 ? '; yabancı hisseler değerleme günü Türkiye saatiyle 18:00 fiyatıyla (ABD açılışından yarım saat sonra) hesaplanıyor' : m.Fl ? '; yabancı hisseler bir gün gecikmeli' : ''}`;
   $('#fLive').classList.remove('mut');
   $('#fLive').innerHTML = `${M ? `<p style="margin:0 0 4px;font-size:17px">${actual == null ? `<b>${dtr(target)}</b> fiyatına beklenen değişim` : `${dtr(target)} fiyatı için tahmin`}: <b class="${cls(M.e)}">${fpct(M.e)}</b>${actual != null ? ` · gerçekleşen <b class="${cls(actual)}">${fpct(actual)}</b>` : ''}</p>
-    <p class="xs mut" style="margin:0 0 8px">${dtr(M.d)} itibarıyla piyasa fiyatlarıyla; fonun %${fmt(M.cw * 100, 0)}'i piyasa fiyatından, kalanı (tahvil, mevduat, repo, raporda olmayan) faiz getirisiyle hesaplandı.${m.Fl === 2 ? (new Date().getUTCHours() >= 15 && ![0, 6].includes(new Date().getDay()) ? ' Yabancı hisselerin bugünkü 18:00 fiyatları kesinleşti; bundan sonraki ABD hareketi bir sonraki fiyata yansır.' : ' Yabancı hisseler için şu anki fiyat kullanıldı; Türkiye saatiyle 18:00\'de kesinleşir.') : ''}${F.noHold ? ' Fonun KAP portföy raporu yok; tahmin fonun kendi geçmiş davranışına dayanıyor.' : ''}</p>` : `<p class="sm" style="margin:0 0 8px">TEFAS fiyatı (${dtr(R.tLast)}) piyasadaki son günü zaten yansıtıyor; yeni tahmin bir sonraki işlem gününde.</p>`}
+    <p class="xs mut" style="margin:0 0 8px">${dtr(M.d)} itibarıyla piyasa fiyatlarıyla; fonun %${fmt(M.cw * 100, 0)}'i piyasa fiyatından, kalanı (tahvil, mevduat, repo, raporda olmayan) faiz getirisiyle hesaplandı.${m.Fl === 3 && (m.wEq > .03 || m.wMt > .03) ? (M.live ? ` Yabancı varlıklar için şu anki fiyat kullanıldı; değerleme saatinde (${[m.wEq > .03 ? 'hisse ' + hhmm(m.te) : '', m.wMt > .03 ? 'maden ' + hhmm(m.tm) : ''].filter(Boolean).join(', ')}) kesinleşir.` : ' Bugünün değerleme saati fiyatları kesinleşti; bundan sonraki hareket bir sonraki fiyata yansır.') : ''}${m.Fl === 2 ? (new Date().getUTCHours() >= 15 && ![0, 6].includes(new Date().getDay()) ? ' Yabancı hisselerin bugünkü 18:00 fiyatları kesinleşti; bundan sonraki ABD hareketi bir sonraki fiyata yansır.' : ' Yabancı hisseler için şu anki fiyat kullanıldı; Türkiye saatiyle 18:00\'de kesinleşir.') : ''}${F.noHold ? ' Fonun KAP portföy raporu yok; tahmin fonun kendi geçmiş davranışına dayanıyor.' : ''}</p>` : `<p class="sm" style="margin:0 0 8px">TEFAS fiyatı (${dtr(R.tLast)}) piyasadaki son günü zaten yansıtıyor; yeni tahmin bir sonraki işlem gününde.</p>`}
     <div class="lv" style="margin-bottom:8px"><span>Model doğruluğu (son ${m.n} gün) <span class="hap" tabindex="0" title="Aynı model son günlerde her gün uygulandı ve TEFAS'ta gerçekleşen değişimle karşılaştırıldı. Ayarlı model: fonun içeriğe göre beklenen hareketinin ne kadarını gerçekte yansıttığı (ölçek) ve fon giderleri geçmişten öğrenildi.">?</span></span><span>ortalama sapma <b>${fmt(m.mae * 100, 2)} puan</b> · yön isabeti <b>%${fmt(m.hit * 100, 0)}</b> · açıklama gücü %${fmt(m.r2 * 100, 0)}</span>
-      ${eqN ? `<span>Yabancı varlıklar</span><span class="sm">${t18n}/${eqN} için Türkiye saatiyle 18:00 fiyatı alındı</span>` : ''}<span>Ayarsız hesaba göre</span><span>ortalama sapma ${fmt(m.maeRaw * 100, 2)} puandı; ölçek ${fmt(m.b, 2)}</span><span>Zamanlama</span><span class="sm">${esc(varAd)}</span></div>
+      ${eqN && m.Fl !== 3 ? `<span>Yabancı varlıklar</span><span class="sm">${t18n}/${eqN} için Türkiye saatiyle 18:00 fiyatı alındı</span>` : ''}<span>Ayarsız hesaba göre</span><span>ortalama sapma ${fmt(m.maeRaw * 100, 2)} puandı; ölçek ${fmt(m.b, 2)}</span><span>Zamanlama</span><span class="sm">${esc(varAd)}</span></div>
     ${M && M.con.length ? `<div class="lv">${M.con.slice(0, 8).map(c => `<span>${esc(c.n)} <span class="xs mut">%${fmt(c.w * 100, 1)}</span></span><span><span class="${cls(c.r)}">${fpct(c.r)}</span> <span class="xs mut">→ ${c.c >= 0 ? '+' : '−'}${fmt(Math.abs(c.c) * 100, 2)} puan</span></span>`).join('')}</div>` : ''}
     ${done.length ? `<h4 style="margin:14px 0 4px">Önceki tahminler ve gerçekleşen</h4><div class="lv">${done.slice().reverse().map(x => `<span>${dtr(x.t)}</span><span>tahmin <span class="${cls(x.e)}">${fpct(x.e)}</span> · gerçekleşen <b class="${cls(x.g)}">${fpct(x.g)}</b></span>`).join('')}</div>${aE ? `<p class="xs" style="margin:6px 0 0">Kayıtlı tahminlerde ortalama sapma ${fmt(aE.mae * 100, 2)} puan, yön ${aE.dir}/${aE.n}.</p>` : ''}` : ''}
-    <p class="xs mut" style="margin:8px 0 0">Fikir vermesi için tahmin. Rapor tarihinden bu yana fonun içeriği değişmiş olabilir; model her açılışta son 60 günle yeniden ayarlanır.</p>`;
+    <p class="xs mut" style="margin:8px 0 0">Fikir vermesi için tahmin. Rapor tarihinden bu yana fonun içeriği değişmiş olabilir; model her açılışta son 60 günle yeniden ayarlanır; değerleme saati 5 dakikalık fiyatlardan ölçülür.</p>`;
 }
 
 /* ================= Telefon için özet dosyası (pusula-mobil.json) ================= */
