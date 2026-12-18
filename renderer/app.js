@@ -2763,6 +2763,78 @@ function fundFit(a, H, F, T) {
   let now = null; if (vNow > vLast) { const E = est(vLast, vNow, m.Fl); if (E) now = { raw: E.e, e: m.a + m.b * E.e, cw: E.cw, con: E.con.sort((p, q) => Math.abs(q.c) - Math.abs(p.c)), v0: vLast, v1: vNow, target: m.L === 2 ? nextBiz(nextBiz(vNow)) : m.L ? nextBiz(vNow) : vNow }; }
   return { m, all: res, now, tLast };
 }
+/* ---- Fon tahmini geriye dönük test: her gün yalnız o güne kadar bilinenle tahmin, gerçek TEFAS getirisiyle karşılaştırma ---- */
+function fundFeat(a, H, F, T, L, Fl, fx18) {
+  const px = (a.px || []).map(r => [r[0], r[4]]).filter(r => r[1] > 0), fxS = H['USDTRY=X'] || [], days = fxS.map(r => r[0]);
+  const fxT = fx18 && T['USDTRY=X'] ? T['USDTRY=X'] : null;
+  const at = (ser, d, strict) => { let v = null; for (const r of ser || []) { if (strict ? r[0] >= d : r[0] > d) break; v = r[1]; } return v; };
+  const shift = (d, k) => { if (!k) return d; let i = days.findIndex(x => x >= d); if (i < 0) i = days.length; return days[Math.max(0, i - k)] || d; };
+  const rate = ((S.macro?.ppk || []).slice(-1)[0]?.[1] || 40) / 100, carryD = n => (1 + rate) ** (n / 365) - 1;
+  const rr = (s, v0, v1) => { const p0 = at(s, v0), p1 = at(s, v1); return p0 && p1 ? p1 / p0 - 1 : 0; };
+  const out = [];
+  for (let j = 1; j < px.length; j++) {
+    const v0 = shift(px[j - 1][0], L), v1 = shift(px[j][0], L); if (!(v1 > v0)) continue;
+    const X = { dom: 0, for: 0, gold: 0 }; let cw = 0, n = 0;
+    for (const x of F.items) {
+      const gold = x.y === 'GC=F' || x.y === 'SI=F', eqF = x.fx && !gold, Ts = Fl === 2 && eqF ? T[x.y] : null, t18 = !!(Ts && Ts.some(r => r[0] === v0) && Ts.some(r => r[0] === v1));
+      const s = t18 ? Ts : H[x.y]; if (!s) continue; const st = (Fl === 1 || Fl === 2) && eqF && !t18, p0 = at(s, v0, st), p1 = at(s, v1, st); if (!p0 || !p1) continue;
+      let r = p1 / p0 - 1; if (x.fx) { const fs = fxT && fxT.some(q => q[0] === v0) && fxT.some(q => q[0] === v1) ? fxT : fxS, f0 = at(fs, v0), f1 = at(fs, v1); if (f0 && f1) r = (1 + r) * (f1 / f0) - 1; }
+      X[gold ? 'gold' : eqF ? 'for' : 'dom'] += x.w * r; cw += x.w; n++;
+    }
+    if (!n && F.items.length) continue;
+    const cd = Math.round((Date.parse(v1) - Date.parse(v0)) / 864e5);
+    out.push({ d: px[j][0], y: px[j][1] / px[j - 1][1] - 1, X, c: (1 - cw) * carryD(cd), xu: rr(H['XU100.IS'], v0, v1), usd: rr(fxS, v0, v1) });
+  }
+  return out;
+}
+// Ağırlıklı ridge: y ≈ a + Σ β_k x_k, β önsel değere (b0) doğru çekilir; sabit terim cezasız
+function ridgeFit(rows, keys, b0, kap, hl) {
+  const k = keys.length + 1, A = Array.from({ length: k }, () => new Array(k).fill(0)), B = new Array(k).fill(0), n = rows.length;
+  rows.forEach((r, i) => { const w = hl ? Math.pow(.5, (n - 1 - i) / hl) : 1, v = [1, ...keys.map(q => r.x[q])]; for (let p = 0; p < k; p++) { B[p] += w * v[p] * r.y; for (let q = 0; q < k; q++) A[p][q] += w * v[p] * v[q]; } });
+  const sc = keys.reduce((s, _, i) => s + A[i + 1][i + 1], 0) / Math.max(1, keys.length) || 1e-8;
+  keys.forEach((q, i) => { A[i + 1][i + 1] += kap * sc; B[i + 1] += kap * sc * (b0[q] ?? 0); });
+  // Gauss
+  for (let c = 0; c < k; c++) { let p = c; for (let r = c + 1; r < k; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c], A[p]] = [A[p], A[c]]; [B[c], B[p]] = [B[p], B[c]]; if (Math.abs(A[c][c]) < 1e-14) return null;
+    for (let r = 0; r < k; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let q = c; q < k; q++) A[r][q] -= f * A[c][q]; B[r] -= f * B[c]; } }
+  const s = B.map((v, i) => v / A[i][i]); return { a: s[0], b: Object.fromEntries(keys.map((q, i) => [q, s[i + 1]])) };
+}
+const FM = {   // yöntemler: satır → özellikler, önsel, ceza, yarı ömür
+  m0: { k: ['tot'], f: r => ({ tot: r.X.dom + r.X.for + r.X.gold + r.c }), b0: { tot: 1 }, kap: 0, clip: [0, 1.5] },                         // bugünkü: tek ölçek
+  m1: { k: ['dom', 'for', 'gold', 'c'], f: r => ({ dom: r.X.dom, for: r.X.for, gold: r.X.gold, c: r.c }), b0: { dom: 1, for: 1, gold: 1, c: 1 }, kap: .5 },   // varlık grubu başına ölçek
+  m2: { k: ['dom', 'for', 'gold', 'c', 'xu', 'usd'], f: r => ({ dom: r.X.dom, for: r.X.for, gold: r.X.gold, c: r.c, xu: r.xu, usd: r.usd }), b0: { dom: 1, for: 1, gold: 1, c: 1, xu: 0, usd: 0 }, kap: .5 },   // + bilinmeyen kısım için BIST 100 ve dolar
+  m3: { k: ['dom', 'for', 'gold', 'c', 'xu', 'usd'], f: r => ({ dom: r.X.dom, for: r.X.for, gold: r.X.gold, c: r.c, xu: r.xu, usd: r.usd }), b0: { dom: 1, for: 1, gold: 1, c: 1, xu: 0, usd: 0 }, kap: .5, hl: 20 },   // m2, yakın günler ağır
+  m4: { k: ['dom', 'for', 'gold', 'c', 'xu', 'usd'], f: r => ({ dom: r.X.dom, for: r.X.for, gold: r.X.gold, c: r.c, xu: r.xu, usd: r.usd }), b0: { dom: 1, for: 1, gold: 1, c: 1, xu: 0, usd: 0 }, kap: 2 },   // m2, önsele daha sıkı
+};
+function fmFit(M, tr) { const rows = tr.map(q => ({ x: M.f(q), y: q.y })); let fit = M.kap === 0 ? null : ridgeFit(rows, M.k, M.b0, M.kap, M.hl);
+  if (M.kap === 0) { const n = rows.length, xs = rows.map(q => q.x.tot), mx = xs.reduce((s, v) => s + v, 0) / n, my = rows.reduce((s, q) => s + q.y, 0) / n; let sxy = 0, sxx = 0; rows.forEach((q, i) => { sxy += (xs[i] - mx) * (q.y - my); sxx += (xs[i] - mx) ** 2; }); let b = sxx > 1e-12 ? sxy / sxx : 0; b = Math.max(M.clip[0], Math.min(M.clip[1], b)); fit = { a: my - b * mx, b: { tot: b } }; }
+  if (!fit) return null; return r => { const x = M.f(r); return fit.a + M.k.reduce((s, q) => s + fit.b[q] * x[q], 0); }; }
+async function fundBT(a, opts) {
+  opts = opts || {}; const F = fundItems(a); if (!F.items.length && !opts.noHoldOk) return { err: 'içerik yok' };
+  const syms = [...new Set([...F.items.map(x => x.y), 'USDTRY=X', 'XU100.IS'])].slice(0, 60); const H = await window.pusula.histCloses(syms);
+  const T = {}, eqS = [...new Set(F.items.filter(x => x.fx && x.y !== 'GC=F' && x.y !== 'SI=F').map(x => x.y)), 'USDTRY=X'].slice(0, 50);
+  try { const I = await window.pusula.intraday(eqS); for (const sy of eqS) { const v = I[sy]; if (v && (v.t18 || []).length) T[sy] = v.t18; } } catch (e) { }
+  const V = [[1, 0], [0, 0], [1, 1], [0, 1], [2, 0], [2, 1], [1, 2], [0, 2], [2, 2]], W = opts.win || 60, NT = opts.test || 40, out = { cov: +F.cov.toFixed(2), n: F.items.length, hold: F.date };
+  const feats = {}; for (const [L, Fl] of V) for (const fx18 of [0, 1]) feats[L + '' + Fl + fx18] = fundFeat(a, H, F, T, L, Fl, fx18);
+  const base = feats['000']; const testDays = base.slice(-NT).map(r => r.d);
+  for (const [mk, M] of Object.entries(FM)) for (const fx18 of (mk === 'm0' ? [0, 1] : [0, 1])) {
+    const err = []; let pick = {};
+    for (const d of testDays) {
+      // zamanlama seçimi: test gününden önceki W gün içinde örneklem içi en iyi (bugünkü uygulama gibi)
+      let best = null;
+      for (const [L, Fl] of V) { const R = feats[L + '' + Fl + fx18], i = R.findIndex(r => r.d === d); if (i < 25) continue; const tr = R.slice(Math.max(0, i - W), i), r = R[i];
+        // örneklem içi R²: son W günde tek adımlı uyum
+        const P = fmFit(M, tr); if (!P) continue; const ys = tr.map(q => q.y), fs = tr.map(P); const my = ys.reduce((s, v) => s + v, 0) / ys.length, sse = ys.reduce((s, v, k) => s + (v - fs[k]) ** 2, 0), sst = ys.reduce((s, v) => s + (v - my) ** 2, 0), r2 = sst ? 1 - sse / sst : 0;
+        if (!best || r2 > best.r2) best = { r2, p: P(r), g: r.y, L, Fl }; }
+      if (best && best.p != null) { err.push([best.p, best.g]); pick[best.L + '' + best.Fl] = (pick[best.L + '' + best.Fl] || 0) + 1; }
+    }
+    if (!err.length) continue; const n = err.length, mae = err.reduce((s, [p, g]) => s + Math.abs(p - g), 0) / n, rm = Math.sqrt(err.reduce((s, [p, g]) => s + (p - g) ** 2, 0) / n), nz = err.filter(([, g]) => Math.abs(g) > 1e-5);
+    const my = err.reduce((s, [, g]) => s + g, 0) / n, sst = err.reduce((s, [, g]) => s + (g - my) ** 2, 0), sse = err.reduce((s, [p, g]) => s + (p - g) ** 2, 0);
+    out[mk + (fx18 ? 'f' : '')] = { n, maeBp: +(mae * 1e4).toFixed(1), rmseBp: +(rm * 1e4).toFixed(1), yon: +(nz.filter(([p, g]) => Math.sign(p) === Math.sign(g)).length / Math.max(1, nz.length)).toFixed(2), r2: +(1 - sse / sst).toFixed(2), sec: pick };
+  }
+  const gm = base.slice(-NT).map(r => Math.abs(r.y)); out.ortHareketBp = +(gm.reduce((s, v) => s + v, 0) / gm.length * 1e4).toFixed(1);
+  return out;
+}
+window.__fundBT = code => S.assets[code] ? fundBT(S.assets[code]) : Promise.resolve("yok");
 var fmCache = new Map();
 async function fundEst(a) {
   if (!DESK) return { err: 'Masaüstü uygulamasında hesaplanır.' };
