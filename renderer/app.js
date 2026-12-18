@@ -3585,7 +3585,7 @@ document.addEventListener('click', async e => {
     const h = besHes()[hid]; if (!h) return; const quick = a === 'katki-hizli';
     const d = quick ? today() : $('#bcD').value, t = quick ? +h.aylik : C.num($('#bcT').value), dk = quick ? besDkDef(h.aylik) : C.num($('#bcDk').value);
     if (!d || d > today()) { toast('Tarih geçersiz.'); return; } if (!(t > 0)) { toast('Katkı tutarını gir.'); return; }
-    const id = newId(); bes()[hid] = { ...h, katki: { ...(h.katki || {}), [id]: { d, tutar: t, dk: dk > 0 ? dk : 0 } } };
+    const id = newId(); bes()[hid] = { ...h, katki: { ...(h.katki || {}), [id]: { d, tutar: t, dk: dk > 0 ? dk : 0, ...(h.oran ? { oran: { ...h.oran } } : {}), ...(h.dkFon ? { dkFon: h.dkFon } : {}) } } };   // o günkü oran katkıyla saklanır; oran sonra değişirse eski katkılar etkilenmez
     await putSettings(); besFormK = null; rBes(); rAnaBes(); toast(`Katkı eklendi: ${fm(t, 2)} + ${fm(dk > 0 ? dk : 0, 2)} devlet katkısı`); return;
   }
   if (a === 'katki-sil') { const h = besHes()[hid]; if (!h || !h.katki || !h.katki[kid] || !confirm(`${dtr(h.katki[kid].d)} tarihli katkı silinsin mi?`)) return; const kk = { ...h.katki }; delete kk[kid]; bes()[hid] = { ...h, katki: kk }; await putSettings(); rBes(); rAnaBes(); return; }

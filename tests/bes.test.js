@@ -81,3 +81,8 @@ test('BES serisi: katkı akışı ayrı tutulur (günlük değişimden katkı ç
   const s = C.besState({ oran: { A: 100 }, kayit: { k: { d: '2026-12-01', hold: { A: 1000 }, dk: [] } }, katki: { c: { d: '2026-12-02', tutar: 500, dk: 100 } } }, px, '2026-12-02');
   const [a, b] = s.series; assert.equal(b[1] - a[1], 600, 'DK fonu yokken devlet katkısı sabit tutar olarak eklenir'); assert.equal(b[4] - a[4], 600);
 });
+test('BES: katkıyla saklanan oran, sözleşmenin sonraki oranından önce gelir', () => {
+  const px = { A: [['2026-12-01', 1]], B: [['2026-12-01', 1]] };
+  const s = C.besState({ oran: { A: 0, B: 100 }, kayit: { k: { d: '2026-12-01', hold: { A: 100, B: 100 }, dk: [] } }, katki: { c: { d: '2026-12-02', tutar: 1000, dk: 0, oran: { A: 35, B: 65 } } } }, px, '2026-12-03');
+  assert.ok(Math.abs(s.units.A.u - 450) < 1e-9 && Math.abs(s.units.B.u - 750) < 1e-9);
+});
