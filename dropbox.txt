@@ -1,0 +1,1 @@
+12-18 14:19:50.726  3245  3245 I Capacitor/Console: File: https://localhost/pusula-android.js - Line 6928 - Msg: PUSULA_DBX hata code doesn't exist or has expired

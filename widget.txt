@@ -1,0 +1,1 @@
+  [28] provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.metinerez.yatirimpusulasi/com.metinerez.yatirimpusulasi.PusulaWidget}}

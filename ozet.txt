@@ -1,0 +1,14 @@
+PUSULA_LOAD 0 varlık, 0 işlem
+PUSULA_LOAD 0 varlık, 0 işlem
+PUSULA_WIDGET yenilendi 54
+PUSULA_EMIT 6 varlık, 0 işlem
+PUSULA_OZET {"why":"yeni varlık","varlik":6,"fiyatli":6,"icerikli":0,"hata":[],"guncellenen":6}
+PUSULA_EMIT 14 varlık, 10 işlem
+PUSULA_WIDGET yenilendi 70
+PUSULA_EMIT 14 varlık, 10 işlem
+PUSULA_OZET {"why":"uygulama açıldı","varlik":14,"fiyatli":6,"icerikli":0,"hata":[],"guncellenen":8}
+PUSULA_WIDGET yenilendi 70
+PUSULA_EMIT 14 varlık, 10 işlem
+PUSULA_OZET {"why":"uygulama açıldı","varlik":14,"fiyatli":14,"icerikli":8,"hata":[],"guncellenen":23}
+PUSULA_WIDGET yenilendi 69
+PUSULA_DBX hata code doesn't exist or has expired

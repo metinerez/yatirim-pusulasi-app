@@ -1,0 +1,8 @@
+    topResumedActivity=ActivityRecord{8a19f4b u0 com.google.android.packageinstaller/com.android.packageinstaller.PackageInstallerActivity t8}
+  ResumedActivity: ActivityRecord{8a19f4b u0 com.google.android.packageinstaller/com.android.packageinstaller.PackageInstallerActivity t8}
+12-18 14:05:02.880  3245  3245 D Capacitor: Registering plugin instance: FileOpener
+12-18 14:05:03.994  3245  3245 D Capacitor: Registering plugin instance: FileOpener
+12-18 14:20:11.782  3245  3245 I Capacitor/Console: File: https://localhost/pusula-android.js - Line 6916 - Msg: GUNCELLEME_TEST {"state":"ready","version":"1.38.0","url":"https://github.com/metinerez/yatirim-pusulasi-app/releases/download/android/YatirimPusulasi.apk","mb":13.1,"net":"wifi","percent":100,"path":"/data/user/0/com.metinerez.yatirimpusulasi/cache/guncelleme.apk"}
+12-18 14:20:11.783  3245  3245 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 19840975, pluginId: FileOpener, methodName: openFile
+12-18 14:20:11.783  3245  3245 V Capacitor: callback: 19840975, pluginId: FileOpener, methodName: openFile, methodData: {"path":"\/data\/user\/0\/com.metinerez.yatirimpusulasi\/cache\/guncelleme.apk","mimeType":"application\/vnd.android.package-archive"}
+12-18 14:20:11.980  3245  3245 I Capacitor/Console: File: https://localhost/pusula-android.js - Line 6919 - Msg: GUNCELLEME_TEST kurulum açıldı true
