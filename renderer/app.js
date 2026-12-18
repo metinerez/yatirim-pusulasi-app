@@ -2860,6 +2860,7 @@ async function fundBT(a, opts) {
     else out.v3 = 'tahmin yok (ızgara ' + Object.keys(G).length + ')';
     const full = fundFit3(a, H, G, F); out.v3simdi = full ? { L: full.cal.L, hisse: hhmm(full.cal.te), maden: hhmm(full.cal.tm) + (full.cal.ms ? ' GLDTR' : ''), r2: +full.cal.r2.toFixed(3), tahmin: full.now ? +(full.now.e * 100).toFixed(2) : null, hedef: full.now?.target, canli: full.now?.live } : null;
   } catch (e) { out.v3 = 'HATA ' + e.message; }
+  out.uygulama = F.items.filter(x => x.fx).reduce((t, x) => t + x.w, 0) >= .15 ? 'v3' : 'm0';
   const gm = base.slice(-NT).map(r => Math.abs(r.y)); out.ortHareketBp = +(gm.reduce((s, v) => s + v, 0) / gm.length * 1e4).toFixed(1);
   return out;
 }
@@ -2947,8 +2948,9 @@ async function fundEst(a) {
   const T = {}, eqS = [...new Set(F.items.filter(x => x.fx && x.y !== 'GC=F' && x.y !== 'SI=F').map(x => x.y))].slice(0, 50);
   if (eqS.length && window.pusula.intraday) { try { const I = await window.pusula.intraday(eqS), td = today(); for (const sy of eqS) { const v = I[sy]; if (!v || !(v.t18 || []).length) continue; const ser = v.t18.slice(); if (v.now && !ser.some(r => r[0] === td)) ser.push([td, v.now[1]]); T[sy] = ser; } } catch (e) { } }
   let R = null, G = {};
-  if (window.pusula.intradayGrid && F.items.some(x => x.fx)) { try { G = await window.pusula.intradayGrid([...new Set([...F.items.filter(x => x.fx).map(x => x.y), 'USDTRY=X', ...(F.items.some(x => x.y === 'GC=F') ? ['GLDTR.IS'] : [])])].slice(0, 60)); if (Object.keys(G).length) R = fundFit3(a, H, G, F); } catch (e) { } }
-  if (!R && window.pusula.intradayGrid && !F.items.some(x => x.fx)) { try { R = fundFit3(a, H, { 'USDTRY=X': { ts: [0], g: [] } }, F); } catch (e) { } }
+  // v3 (değerleme saati ölçümü) yabancı hisse ya da madenin en az %15 olduğu fonlarda; yurt içi fonlarda eski yöntem daha iyi ölçüldü (Aralık 2026 geriye dönük test)
+  const wFx = F.items.filter(x => x.fx).reduce((t, x) => t + x.w, 0);
+  if (window.pusula.intradayGrid && wFx >= .15) { try { G = await window.pusula.intradayGrid([...new Set([...F.items.filter(x => x.fx).map(x => x.y), 'USDTRY=X', ...(F.items.some(x => x.y === 'GC=F') ? ['GLDTR.IS'] : [])])].slice(0, 60)); if (Object.keys(G).length) R = fundFit3(a, H, G, F); } catch (e) { } }
   if (!R) R = fundFit(a, H, F, T); if (!R) return { err: 'Tahmin için yeterli fiyat geçmişi yok (en az 25 gün).' };
   const { m, now } = R, px = (a.px || []).map(r => [r[0], r[4]]), gOf = t => { const i = px.findIndex(r => r[0] === t); return i > 0 ? px[i][1] / px[i - 1][1] - 1 : null; };
   if (now) { const rec = { t: now.target, e: +now.e.toFixed(5) }, prev = (a.lest || []).find(x => x.t === rec.t); if (!prev || Math.abs((prev.e ?? 0) - rec.e) > 1e-4) { a.lest = [...(a.lest || []).filter(x => x.t !== rec.t), rec].sort((p, q) => p.t.localeCompare(q.t)).slice(-40); putAsset(a).catch(() => { }); } }
