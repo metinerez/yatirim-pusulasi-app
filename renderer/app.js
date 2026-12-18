@@ -2741,7 +2741,8 @@ function fundItems(a) {
     const w = r.total; if (!(w > 0) || r.key === 'DIGER') continue; let y = null, fx = false;
     if (/^Hisse/.test(r.cat) || r.cat === 'Fon / BYF') { y = ySymOf(r); if (!y && r.cat === 'Fon / BYF') y = S.secmap?.map?.[r.key]?.s || null; fx = !!y && !/\.IS$/.test(y); }
     // fon sepeti: alt fonun kendi TEFAS fiyatı ya da türüne göre vekil (hisse fonu → BIST 100, yabancı → QQQ, altın → ons)
-    if (!y && r.cat === 'Fon / BYF') { const it = rawBy.get(r.key), q = it ? C.fofProxy(it, known.size ? known : null) : null; if (q && q.code && q.code !== a.sym) { y = 'TEFAS:' + q.code; fx = false; } else if (q && q.proxy) { y = q.proxy; fx = q.proxy !== 'XU100.IS'; } }
+    const rw = rawBy.get(r.key);
+    if (!y && (r.cat === 'Fon / BYF' || (rw && /fon|fund|byf/i.test(`${rw.t || ''} ${rw.name || ''}`)) || (rw && !rw.code && /^Hisse( · Türkiye)?$/.test(r.cat)))) { const it = rawBy.get(r.key), q = it ? C.fofProxy(it, known.size ? known : null) : null; if (q && q.code && q.code !== a.sym) { y = 'TEFAS:' + q.code; fx = false; } else if (q && q.proxy) { y = q.proxy; fx = q.proxy !== 'XU100.IS'; } }
     else if (r.cat === 'Altın / kıymetli maden') { y = /gumus|gümüş|silver|xag/i.test((r.name || '') + ' ' + r.key) ? 'SI=F' : 'GC=F'; fx = true; }
     if (y) out.push({ y, fx, w, n: r.name || r.key });
   }
@@ -2901,12 +2902,12 @@ function v3Cal(a, H, G, I, before) {
   const sc = c => { const R = v3Rows(a, H, G, I, c).filter(r => (!before || r.d < before) && r.ok).slice(-60); return v3R2(R); };
   let c = { L: 1, te: 14 * 60 + 30, tm: 15 * 60, ms: null }, best = sc(c);
   const tryK = (k, vals) => { for (const v of vals) { const c2 = { ...c, [k]: v }, s = sc(c2); if (s > best + 1e-4) { best = s; c = c2; } } };
-  tryK('L', [0, 1, 2]); if (wEq > .03) tryK('te', ts); if (wMt > .03) { tryK('tm', ts); if (G['GLDTR.IS'] && I.some(x => x.y === 'GC=F')) { tryK('ms', ['GLDTR.IS']); if (c.ms) tryK('tm', ts); } } tryK('L', [0, 1, 2]);
+  tryK('L', [0, 1, 2]); if (wEq > .15) tryK('te', ts); if (wMt > .15) { tryK('tm', ts); if (G['GLDTR.IS'] && I.some(x => x.y === 'GC=F')) { tryK('ms', ['GLDTR.IS']); if (c.ms) tryK('tm', ts); } } tryK('L', [0, 1, 2]);
   return { ...c, r2: best, wEq, wMt };
 }
 function v3Fit(rows) {   // grup başına ölçek, önsel 1'e doğru (ridge), sabit terim fon giderini yakalar
   const keys = ['dom', 'eq', 'mt', 'c'], R = rows.map(r => ({ x: { dom: r.X.dom, eq: r.X.eq, mt: r.X.mt, c: r.c }, y: r.y })), used = keys.filter(k => R.some(r => Math.abs(r.x[k]) > 1e-9));
-  const f = ridgeFit(R, used, { dom: 1, eq: 1, mt: 1, c: 1 }, .5); if (!f) return null; return { ...f, used, p: r => f.a + used.reduce((s, k) => s + f.b[k] * (k === 'c' ? r.c : r.X[k]), 0) };
+  const f = ridgeFit(R, used, { dom: 1, eq: 1, mt: 1, c: 1 }, .5); if (!f) return null; for (const k of used) f.b[k] = Math.max(0, Math.min(2, f.b[k]));   /* aşırı ölçeklere karşı (az sinyalli fonlar) */ return { ...f, used, p: r => f.a + used.reduce((s, k) => s + f.b[k] * (k === 'c' ? r.c : r.X[k]), 0) };
 }
 function fundFit3(a, H, G, F) {
   const I = v3Grp(F), cal = v3Cal(a, H, G, I); if (!cal || cal.r2 < 0) return null;
@@ -2962,7 +2963,7 @@ async function fundLiveFill(a) {
   const R = await fundEst(a);
   if (selA !== a.sym || !$('#fLive')) return;
   if (R.err) { $('#fLive').textContent = R.err; return; }
-  const { F, m, M, target, actual, done, aE, t18n, eqN } = R, varAd = m.Fl === 3 ? `${m.L === 2 ? 'fon fiyatı iki iş günü önceki' : m.L ? 'fon fiyatı bir önceki iş günündeki' : 'fon fiyatı aynı günkü'} değerlemeyi yansıtıyor; yurt içi hisseler kapanış fiyatıyla${m.wEq > .03 ? `, yabancı hisseler Türkiye saatiyle ${hhmm(m.te)} fiyatıyla` : ''}${m.wMt > .03 ? `, altın/gümüş ${hhmm(m.tm)} fiyatıyla${m.ms ? ' (altın için Borsa İstanbul\'daki altın fonu GLDTR, yurt içi gram altını izliyor)' : ''}` : ''} (saatler fonun son iki ayındaki fiyatlarından ölçüldü)` : `${m.L === 2 ? 'piyasadaki hareket fon fiyatına iki iş günü sonra yansıyor' : m.L ? 'piyasadaki hareket fon fiyatına ertesi iş günü yansıyor' : 'fon fiyatı aynı günün piyasa kapanışıyla hesaplanıyor'}${m.Fl === 2 ? '; yabancı hisseler değerleme günü Türkiye saatiyle 18:00 fiyatıyla (ABD açılışından yarım saat sonra) hesaplanıyor' : m.Fl ? '; yabancı hisseler bir gün gecikmeli' : ''}`;
+  const { F, m, M, target, actual, done, aE, t18n, eqN } = R, varAd = m.Fl === 3 ? `${m.L === 2 ? 'fon fiyatı iki iş günü önceki' : m.L ? 'fon fiyatı bir önceki iş günündeki' : 'fon fiyatı aynı günkü'} değerlemeyi yansıtıyor; yurt içi hisseler kapanış fiyatıyla${m.wEq > .15 ? `, yabancı hisseler Türkiye saatiyle ${hhmm(m.te)} fiyatıyla` : ''}${m.wMt > .15 ? `, altın/gümüş ${hhmm(m.tm)} fiyatıyla${m.ms ? ' (altın için Borsa İstanbul\'daki altın fonu GLDTR, yurt içi gram altını izliyor)' : ''}` : ''} (saatler fonun son iki ayındaki fiyatlarından ölçüldü)` : `${m.L === 2 ? 'piyasadaki hareket fon fiyatına iki iş günü sonra yansıyor' : m.L ? 'piyasadaki hareket fon fiyatına ertesi iş günü yansıyor' : 'fon fiyatı aynı günün piyasa kapanışıyla hesaplanıyor'}${m.Fl === 2 ? '; yabancı hisseler değerleme günü Türkiye saatiyle 18:00 fiyatıyla (ABD açılışından yarım saat sonra) hesaplanıyor' : m.Fl ? '; yabancı hisseler bir gün gecikmeli' : ''}`;
   $('#fLive').classList.remove('mut');
   $('#fLive').innerHTML = `${M ? `<p style="margin:0 0 4px;font-size:17px">${actual == null ? `<b>${dtr(target)}</b> fiyatına beklenen değişim` : `${dtr(target)} fiyatı için tahmin`}: <b class="${cls(M.e)}">${fpct(M.e)}</b>${actual != null ? ` · gerçekleşen <b class="${cls(actual)}">${fpct(actual)}</b>` : ''}</p>
     <p class="xs mut" style="margin:0 0 8px">${dtr(M.d)} itibarıyla piyasa fiyatlarıyla; fonun %${fmt(M.cw * 100, 0)}'i piyasa fiyatından, kalanı (tahvil, mevduat, repo, raporda olmayan) faiz getirisiyle hesaplandı.${m.Fl === 3 && (m.wEq > .03 || m.wMt > .03) ? (M.live ? ` Yabancı varlıklar için şu anki fiyat kullanıldı; değerleme saatinde (${[m.wEq > .03 ? 'hisse ' + hhmm(m.te) : '', m.wMt > .03 ? 'maden ' + hhmm(m.tm) : ''].filter(Boolean).join(', ')}) kesinleşir.` : ' Bugünün değerleme saati fiyatları kesinleşti; bundan sonraki hareket bir sonraki fiyata yansır.') : ''}${m.Fl === 2 ? (new Date().getUTCHours() >= 15 && ![0, 6].includes(new Date().getDay()) ? ' Yabancı hisselerin bugünkü 18:00 fiyatları kesinleşti; bundan sonraki ABD hareketi bir sonraki fiyata yansır.' : ' Yabancı hisseler için şu anki fiyat kullanıldı; Türkiye saatiyle 18:00\'de kesinleşir.') : ''}${F.noHold ? ' Fonun KAP portföy raporu yok; tahmin fonun kendi geçmiş davranışına dayanıyor.' : ''}</p>` : `<p class="sm" style="margin:0 0 8px">TEFAS fiyatı (${dtr(R.tLast)}) piyasadaki son günü zaten yansıtıyor; yeni tahmin bir sonraki işlem gününde.</p>`}
