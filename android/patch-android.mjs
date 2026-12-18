@@ -22,4 +22,23 @@ if (!m.includes('android:allowBackup')) m = m.replace('<application', '<applicat
 if (!m.includes('android:fullBackupContent')) m = m.replace('<application', '<application android:fullBackupContent="false"');
 if (!m.includes('usesCleartextTraffic')) m = m.replace('<application', '<application android:usesCleartextTraffic="false"');
 fs.writeFileSync(M, m);
+// Ana ekran widget'ı: yerel sınıflar, görünüm ve kaynaklar (android/native/widget)
+{
+  const W = R('native/widget'), PK = R('android/app/src/main/java/com/metinerez/yatirimpusulasi'), RES = R('android/app/src/main/res');
+  for (const d of ['layout', 'drawable', 'xml', 'values']) fs.mkdirSync(path.join(RES, d), { recursive: true });
+  fs.copyFileSync(path.join(W, 'PusulaWidget.java'), path.join(PK, 'PusulaWidget.java'));
+  fs.copyFileSync(path.join(W, 'WidgetBridge.java'), path.join(PK, 'WidgetBridge.java'));
+  fs.copyFileSync(path.join(W, 'pusula_widget.xml'), path.join(RES, 'layout', 'pusula_widget.xml'));
+  fs.copyFileSync(path.join(W, 'pusula_widget_bg.xml'), path.join(RES, 'drawable', 'pusula_widget_bg.xml'));
+  fs.copyFileSync(path.join(W, 'pusula_widget_info.xml'), path.join(RES, 'xml', 'pusula_widget_info.xml'));
+  fs.copyFileSync(R('../build/icon.png'), path.join(RES, 'drawable', 'pusula_widget_ikon.png'));
+  fs.writeFileSync(path.join(RES, 'values', 'pusula_widget.xml'), '<?xml version="1.0" encoding="utf-8"?>\n<resources><string name="pusula_widget_ad">Portföy değeri, bugünkü değişim ve BES</string></resources>\n');
+  const MA = path.join(PK, 'MainActivity.java'); let ma = fs.readFileSync(MA, 'utf8');
+  if (!ma.includes('WidgetBridge')) ma = ma.replace(/public class MainActivity extends BridgeActivity \{\s*\}/, 'public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(WidgetBridge.class);\n        super.onCreate(savedInstanceState);\n    }\n}');
+  if (!ma.includes('WidgetBridge')) throw new Error('MainActivity uyarlanamadı');
+  fs.writeFileSync(MA, ma);
+  let m2 = fs.readFileSync(M, 'utf8');
+  if (!m2.includes('PusulaWidget')) m2 = m2.replace('</application>', `    <receiver android:name=".PusulaWidget" android:exported="false" android:label="Yatırım Pusulası">\n            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/pusula_widget_info" />\n        </receiver>\n    </application>`);
+  fs.writeFileSync(M, m2);
+}
 console.log('Android projesi uyarlandı:', ver, code, process.env.KS_FILE ? 'imzalı' : 'imzasız');

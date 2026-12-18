@@ -19,6 +19,8 @@ adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/fonla
 for k in 1 2 3; do adb shell input swipe 540 1700 540 500 400; sleep 2; adb exec-out screencap -p > emu/21-fonlar-$k.png; done
 for s in THYAO KUT BTC; do adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://analiz/$s" $P; sleep 8; adb exec-out screencap -p > emu/30-$s-0.png
   for k in 1 2 3; do adb shell input swipe 540 1700 540 500 400; sleep 2; adb exec-out screencap -p > emu/30-$s-$k.png; done; done
+# Ana ekran widget'ı: sağlayıcı kayıtlı mı
+adb shell dumpsys appwidget | grep -iE 'PusulaWidget|provider' | head -10 > emu/widget.txt
 # Arka plan bildirimleri: özet gönderilsin, görevi elle tetikle, bildirimleri topla
 adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/ana" $P; sleep 15
 adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://bgtest?k=$TEST_TOKEN" $P; sleep 45

@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { merge3 } = require('../sync.js');
 const ai = require('../ai.js');
+const C = require('../renderer/calc.js');
 
 test('eşitleme: yalnız bir taraf değiştiyse o değişiklik alınır', () => {
   const B = { a: { q: 1 }, b: { q: 2 } };
@@ -62,4 +63,15 @@ test('kaynak sağlığı: 404 "bulunamadı" kaynak hatası sayılmaz, 500 sayıl
     status = 500; await S.fxBackup('USD', 10).catch(() => { });
     h = Object.values(S.healthSnap())[0]; assert.equal(h.fail, 1);
   } finally { globalThis.fetch = real; delete require.cache[path]; }
+});
+
+test('fon sepeti: alt fon kodu rapor metninden bulunur, yoksa türüne göre vekil', () => {
+  const known = new Set(['AK3', 'AFT', 'FYD', 'GL1']);
+  assert.deepEqual(C.fofProxy({ name: 'AK3- TRMAK3WWWW', t: 'Y.HISSE FONU' }, known), { code: 'AK3' });
+  assert.deepEqual(C.fofProxy({ name: 'AFT-AK', t: 'DİĞER Y.Fonu Türk' }, known), { code: 'AFT' });
+  assert.deepEqual(C.fofProxy({ name: 'FYD-QNB', t: 'PARA PİYASASI' }, known), { code: 'FYD' });
+  assert.deepEqual(C.fofProxy({ name: 'HSBC', t: '(HİSSE SENEDİ YOĞUN FON)' }, known), { proxy: 'XU100.IS' });
+  assert.deepEqual(C.fofProxy({ name: 'A1', t: 'PORTFÖY ALTIN CAPİTAL FONU' }, known), { proxy: 'GC=F' });
+  assert.equal(C.fofProxy({ name: 'ZİRAAT', t: 'PARA PİYASASI (TL) YÖNETİMİ FONU' }, known), null, 'para piyasası faiz gibi');
+  assert.deepEqual(C.fofProxy({ name: 'XYZ-AK', t: 'HİSSE' }, known), { proxy: 'XU100.IS' }, 'bilinmeyen kod kabul edilmez');
 });

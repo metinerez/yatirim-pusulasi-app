@@ -608,6 +608,9 @@ html.android #hlPanel{position:fixed;left:auto;right:10px;top:calc(70px + env(sa
         <div><label for="infl">Yıllık enflasyon %</label><input id="infl" inputmode="decimal" placeholder="teknik analizde reel getiri için"></div>
       </div>
       <p class="xs mut">Sharpe ve Sortino oranları risksiz faize göre, reel getiri enflasyona göre hesaplanır. Boş bırakırsan 0 kabul edilir.</p>
+      <div id="wSet" hidden><h3 style="margin-top:18px">Ana ekran widget'ı</h3>
+        <label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="wTutar"> Widget'ta tutarları göster</label>
+        <p class="xs mut" style="margin:6px 0 0">Telefonun ana ekranına uzun basıp Widget'lar → Yatırım Pusulası ile eklenir. Kapatırsan yalnız bugünkü yüzde değişim görünür; tutarlar "₺ ••••" olur.</p></div>
       <h3 style="margin-top:18px">Yedek</h3>
       <div class="row"><button class="ghost" id="bkCopy">Tüm veriyi JSON olarak kopyala</button><button class="ghost" id="bkLoad">Yapıştırılan yedeği yükle</button></div>
       <textarea id="bkTxt" style="margin-top:10px;min-height:80px" placeholder="Yedek JSON'u buraya yapıştır"></textarea>

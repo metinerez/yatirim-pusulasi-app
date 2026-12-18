@@ -11,6 +11,8 @@ import { Network } from '@capacitor/network';
 import { FileOpener } from '@capawesome-team/capacitor-file-opener';
 import { BackgroundRunner } from '@capacitor/background-runner';
 import { Browser } from '@capacitor/browser';
+import { registerPlugin } from '@capacitor/core';
+const WidgetBridge = registerPlugin('WidgetBridge');   // yerel: ana ekran widget'ını hemen yeniler
 const BG = 'com.metinerez.yatirimpusulasi.arkaplan';
 // pdf.js: KAP portföy raporları için; uygulamanın içinden yüklenir
 globalThis.__pdfjs = async () => { const m = await import('/pdfjs/pdf.min.mjs'); m.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs'; return m; };
@@ -138,6 +140,8 @@ Network.addListener('networkStatusChange', st => {
 const notSup = async () => null;
 window.pusula = {
   platform: 'android',
+  // Ana ekran widget'ı için özet (yalnız biçimlenmiş metinler; adet ve maliyet yok)
+  widget: async o => { if (!o || typeof o !== 'object') return false; const v = JSON.stringify({ v: String(o.v || '').slice(0, 24), d: String(o.d || '').slice(0, 24), p: String(o.p || '').slice(0, 12), up: o.up == null ? null : !!o.up, b: String(o.b || '').slice(0, 24), at: String(o.at || '').slice(0, 16) }); await Preferences.set({ key: 'widget', value: v }); let ok = 'yenilendi'; try { await WidgetBridge.refresh(); } catch (e) { ok = 'köprü yok: ' + (e && e.message); } console.log('PUSULA_WIDGET ' + ok + ' ' + v.length); return true; },
   load: async () => { if (!data) await load(); return data; },
   save: async d => { if (d && typeof d === 'object') { data = d; await write(); syncSoon(15000); } return true; },
   syncStatus: () => syncer.status(), syncAuth: () => syncer.authUrl(), syncConnect: async c => { try { return await syncer.connect(c); } catch (e) { return { err: String(e.message || e) }; } }, syncNow: () => syncer.sync('elle'), syncDisconnect: () => syncer.disconnect(), onSync: cb => cbSync.push(cb),

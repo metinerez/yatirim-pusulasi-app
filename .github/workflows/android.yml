@@ -2,7 +2,7 @@ name: android
 on:
   push:
     branches: [main]
-    paths: ['android/**', 'renderer/**', 'sources.js', 'core.js', 'sync.js', 'ai.js', 'yedek-web.js', 'tests/**', 'pdr.js', 'package.json', 'data/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'renderer/**', 'sources.js', 'core.js', 'sync.js', 'ai.js', 'yedek-web.js', 'tests/**', 'pdr.js', 'package.json', 'data/**', 'build/icon.png', 'build/icon-fg.png', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -55,8 +55,11 @@ jobs:
           node patch-android.mjs
           npx cap sync android
           # Uygulama simgesi: masaüstü simgesinden
-          RES=android/app/src/main/res; rm -rf $RES/mipmap-anydpi-v26
-          for n in mdpi hdpi xhdpi xxhdpi xxxhdpi; do cp ../build/icon.png $RES/mipmap-$n/ic_launcher.png; cp ../build/icon.png $RES/mipmap-$n/ic_launcher_round.png; rm -f $RES/mipmap-$n/ic_launcher_foreground.png; done
+          RES=android/app/src/main/res; rm -rf $RES/mipmap-anydpi-v26; mkdir -p $RES/mipmap-anydpi-v26
+          for n in mdpi hdpi xhdpi xxhdpi xxxhdpi; do cp ../build/icon.png $RES/mipmap-$n/ic_launcher.png; cp ../build/icon.png $RES/mipmap-$n/ic_launcher_round.png; cp ../build/icon-fg.png $RES/mipmap-$n/ic_launcher_foreground.png; done
+          # Android 8+: uyarlanabilir simge (koyu zemin + para)
+          for f in ic_launcher ic_launcher_round; do printf '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n  <background android:drawable="@color/pusula_ikon_zemin"/>\n  <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n</adaptive-icon>\n' > $RES/mipmap-anydpi-v26/$f.xml; done
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources><color name="pusula_ikon_zemin">#1F2430</color></resources>\n' > $RES/values/pusula_ikon.xml
       - name: Derle
         working-directory: android/android
         run: |

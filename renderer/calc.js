@@ -696,6 +696,16 @@ const C = (() => {
     if (/borclanma|kirasertifika|tahvil|bono|eurobond|sukuk|bond|treasury/.test(s)) return 'Borçlanma araçları';
     return null;
   }
+  // Fon sepeti kalemi: rapordaki metinden alt fonun TEFAS kodunu bul ("AK3-", "AFT-AK", "FYD-QNB"); bulunamazsa türüne göre vekil
+  // known: geçerli TEFAS kodları (Set). Dönüş: {code} | {proxy: 'XU100.IS' | 'QQQ' | 'GC=F'} | null (faiz gibi say)
+  function fofProxy(it, known) {
+    const raw = `${it.name || ''} ${it.t || ''} ${it.code || ''}`, s = norm(raw);
+    for (const m of raw.matchAll(/(?:^|[\s(])([A-Z][A-Z0-9]{2})\s?-/g)) if (!known || known.has(m[1])) return { code: m[1] };
+    if (/^[A-Z][A-Z0-9]{2}$/.test(String(it.code || '')) && (!known || known.has(it.code))) return { code: it.code };
+    if (/altin|kiymetli|gumus|gold/.test(s)) return { proxy: 'GC=F' };
+    if (/hisse|endeks|bist|equity/.test(s)) return { proxy: /yabanci|global|teknoloji|abd|amerika|nasdaq|dunya/.test(s) ? 'QQQ' : 'XU100.IS' };
+    return null;
+  }
   function lookThrough(pos, assets, ext) {
     const R = new Map(); let total = 0, covered = 0;
     const syms = new Set(Object.keys(assets).map(s => s.toUpperCase()));
@@ -973,6 +983,6 @@ const C = (() => {
     for (const [hi, r] of T) { if (m <= lo) break; t += (Math.min(m, hi) - lo) * r; lo = hi; }
     return Math.max(0, t);
   }
-  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, proTest, riskStats, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions, finAvail, factorObs, factorExcess, bucketStats, KH, W0, weightsOf, rankIC, calibrate, componentIC, ccyOf, fxExposure, selectionAttr, monthEnds, atOrBefore, feeDrag, besVesting, besEstimate, besParse, besHold, besState, besDkRate, monthsAfter };
+  return { cpiMonths, cpiFactor, cpiGap, realPositions, ULKE, region, ISIN, ccOf, catOf, holdKey, fofProxy, normWeights, latestHold, lookThrough, overlap, holdChange, norm, num, toISO, parseDates, sma, ema, rsi, macd, boll, atr, levels, stats, technical, sigHistory, backtest, proTest, riskStats, coreProfit, histMultiples, bankRatios, fairValue, FIN, FIN_ALIAS, parsePeriod, pkey, finSorted, ttm, yoy, ratios, piotroski, ufeFactor, taxFifo, incomeTax, TARIFE, fundScore, RULES, label, combined, positions, finAvail, factorObs, factorExcess, bucketStats, KH, W0, weightsOf, rankIC, calibrate, componentIC, ccyOf, fxExposure, selectionAttr, monthEnds, atOrBefore, feeDrag, besVesting, besEstimate, besParse, besHold, besState, besDkRate, monthsAfter };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = C;
