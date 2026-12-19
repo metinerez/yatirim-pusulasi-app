@@ -2927,7 +2927,7 @@ function fundFit3(a, H, G, F) {
     for (const x of I) { let r = null;
       if (x.g === 'dom') { const p0 = P.closeAt(H[x.y], v0), s = H[x.y] || [], p1 = s.length ? s[s.length - 1][1] : null; if (p0 && p1) r = p1 / p0 - 1; }
       else { const tm = x.g === 'eq' ? cal.te : cal.tm, ti = ts.indexOf(tm), sy = v3Sym(x, cal), tl = sy === 'GLDTR.IS', p0 = P.gridAt(sy, v0, ti), f0 = tl ? 1 : P.gridAt('USDTRY=X', v0, ti) || P.closeAt(fxS, v0);
-        let p1 = null, f1 = null; if (vNow === td && mins >= tm && wk) { const R = G[sy] && G[sy].g, last = R && R[R.length - 1]; if (last && last[0] === td && last[1][ti] != null) { p1 = last[1][ti]; f1 = tl ? 1 : P.gridAt('USDTRY=X', td, ti); } }
+        let p1 = null, f1 = null; if (vNow < td || mins >= tm) { const R = G[sy] && G[sy].g, row = R && R.find(r => r[0] === vNow); if (row && row[1][ti] != null) { p1 = row[1][ti]; f1 = tl ? 1 : P.gridAt('USDTRY=X', vNow, ti); } }   // değerleme anı geçtiyse (hafta sonu ve gece yarısından sonra da) o anın fiyatı; geçmediyse anlık fiyat
         if (p1 == null) { p1 = G[sy] && G[sy].now ? G[sy].now[1] : tl ? null : ((H[x.y] || []).slice(-1)[0] || [])[1]; f1 = tl ? 1 : fxNow; live = true; }
         if (p0 && p1) r = (p1 / p0) * (f0 && f1 ? f1 / f0 : 1) - 1; }
       if (r == null) continue; X[x.g] += x.w * r; cw += x.w; con.push({ n: x.n, w: x.w, r, c: x.w * r }); }
