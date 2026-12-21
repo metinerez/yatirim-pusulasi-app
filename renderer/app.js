@@ -971,7 +971,7 @@ let PC = null, PCsym = null;
 function mountPro(fig, a, t, txns, hist) {
   if (!(window.ProChart && window.ProChart.ok)) return false; const o = chOpt();
   try { if (PC) PC.destroy(); } catch (e) { } PC = null;
-  const mob = ANDROID || innerWidth < 700, h = window.ProChart.mount(fig, { rows: a.px, series: t.series, calc: C, type: o.type, tf: o.tf, log: o.log, layers: o.l, range, sup: t.sup, res: t.res, stop: t.stop, t1: t.t1, ev: hist ? hist.ev : [], tx: txns, title: a.sym, height: mob ? 300 : 420, subHeight: mob ? 90 : 110 });
+  const mob = ANDROID || innerWidth < 700, h = window.ProChart.mount(fig, { rows: a.px, series: t.series, calc: C, type: o.type, tf: o.tf, log: o.log, layers: o.l, range, sup: t.sup, res: t.res, stop: t.stop, t1: t.t1, ev: hist ? hist.ev : [], tx: txns, title: a.sym, height: mob ? 300 : 420, subHeight: mob ? 90 : 110, compact: mob });
   if (!h) return false; PC = h; PCsym = a.sym; const prev = AIC.get(a.sym + '|' + o.tf); if (prev && prev.levels) PC.setAiLevels(prev.levels); return true;
 }
 // Gemini grafik yorumu: grafiğin resmi (kendi işlemlerin çıkarılmış) + sayısal özet. Adet, maliyet, portföy payı gönderilmez.

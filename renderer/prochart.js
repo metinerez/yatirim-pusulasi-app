@@ -38,7 +38,7 @@
       : (() => { const bb = C.boll(closes); return { s20: C.sma(closes, 20), s50: C.sma(closes, 50), s200: C.sma(closes, 200), up: bb.up, lo: bb.lo }; })();
     const rsi = C.rsi(closes), md = C.macd(closes);
     const candle = o.type === 'candle' && rows.slice(-30).some(r => r[2] != null && r[3] != null && r[2] !== r[3]);
-    const pf = p => (p >= 1000 ? p.toLocaleString('tr-TR', { maximumFractionDigits: 2 }) : p >= 1 ? p.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : p.toLocaleString('tr-TR', { maximumSignificantDigits: 4 }));
+    const pf = p => (p >= 100000 ? p.toLocaleString('tr-TR', { maximumFractionDigits: 0 }) : p >= 1000 ? p.toLocaleString('tr-TR', { maximumFractionDigits: 2 }) : p >= 1 ? p.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : p.toLocaleString('tr-TR', { maximumSignificantDigits: 4 }));
     el.innerHTML = ''; el.style.position = 'relative';
     const showRsi = Lay.rsi !== 0, showMacd = Lay.macd !== 0, mainH = o.height || 420, subH = o.subHeight || 110;
     el.style.height = (mainH + (showRsi ? subH : 0) + (showMacd ? subH : 0)) + 'px';
@@ -71,8 +71,8 @@
     if (Lay.s20) line(S.s20, alpha(up, .85), 1, '20 ' + per);
     // Seviyeler: destek/direnç, stop ve hedef
     const plines = [];
-    const pl = (price, color, title, style) => { if (!(price > 0)) return; plines.push(main.createPriceLine({ price, color, lineWidth: 1, lineStyle: style, axisLabelVisible: true, title })); };
-    if (Lay.lv) { (o.sup || []).slice(0, 3).forEach((x, k) => pl(x.v, up, 'D' + (k + 1), LW.LineStyle.Dotted)); (o.res || []).slice(0, 3).forEach((x, k) => pl(x.v, dn, 'R' + (k + 1), LW.LineStyle.Dotted)); }
+    const pl = (price, color, title, style, lab = true) => { if (!(price > 0)) return; plines.push(main.createPriceLine({ price, color, lineWidth: 1, lineStyle: style, axisLabelVisible: lab, title: lab ? title : '' })); };
+    if (Lay.lv) { (o.sup || []).slice(0, 2).forEach((x, k) => pl(x.v, up, 'D' + (k + 1), LW.LineStyle.Dotted, !o.compact)); (o.res || []).slice(0, 2).forEach((x, k) => pl(x.v, dn, 'R' + (k + 1), LW.LineStyle.Dotted, !o.compact)); }
     if (o.stop) pl(o.stop, dn, 'Stop', LW.LineStyle.Dashed);
     if (o.t1) pl(o.t1, up, 'Hedef', LW.LineStyle.Dashed);
     // İşaretler: al/sat sinyalleri ve kendi işlemlerin (kişisel; Gemini'ye gönderilen resimden çıkarılır)
@@ -96,7 +96,8 @@
       const m1 = chart.addSeries(LW.LineSeries, { color: T.blue, lineWidth: 2, priceLineVisible: false, lastValueVisible: false }, pane); m1.setData(md.m.map((y, i) => y == null ? { time: times[i] } : { time: times[i], value: y }));
       const m2 = chart.addSeries(LW.LineSeries, { color: T.gold, lineWidth: 1, priceLineVisible: false, lastValueVisible: false }, pane); m2.setData(md.s.map((y, i) => y == null ? { time: times[i] } : { time: times[i], value: y }));
     }
-    try { const P = chart.panes(); P[0].setHeight(mainH); for (let k = 1; k < P.length; k++) P[k].setHeight(subH); } catch (x) { }
+    const heights = () => { try { const P = chart.panes(); P[0].setHeight(mainH); for (let k = 1; k < P.length; k++) P[k].setHeight(subH); } catch (x) { } };
+    heights(); requestAnimationFrame(heights); setTimeout(heights, 300);   // ilk yerleşimden sonra yeniden (telefonda paneller ince kalıyordu)
     // Görünen aralık: seçili gün sayısı kadar mum
     const setRange = days => { const k = tf === 'D' ? days : tf === 'W' ? Math.ceil(days / 5) : Math.ceil(days / 21), from = Math.max(0, n - Math.min(n, k)); chart.timeScale().setVisibleLogicalRange({ from: from - .5, to: n - .5 + 4 }); };
     setRange(o.range || 260);
