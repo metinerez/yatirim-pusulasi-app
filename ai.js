@@ -35,7 +35,7 @@ async function test(key) {
   catch (e) { return { ok: false, err: e.status === 400 || e.status === 401 || e.status === 403 ? 'Anahtar geçersiz ya da bu projede Gemini API kapalı (' + String(e.message || '').slice(0, 120) + ')' : String(e.message || e) }; }
 }
 // Bir soru sor; JSON yanıt bekle. Model bulunamazsa sıradakini dener; kota dolarsa açık mesaj döner.
-async function ask(key, { system, prompt, maxTokens = 2048 }) {
+async function ask(key, { system, prompt, maxTokens = 2048, image }) {   // image: PNG base64 (isteğe bağlı; grafik yorumu için)
   key = clean(key); if (!keyOk(key)) throw new Error('Gemini anahtarı kayıtlı değil.');
   let L;
   try { L = (await models(key)).slice(0, 4); }
@@ -45,7 +45,7 @@ async function ask(key, { system, prompt, maxTokens = 2048 }) {
     try {
       const j = await call(key, `${BASE}/models/${encodeURIComponent(m)}:generateContent`, {
         systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        contents: [{ role: 'user', parts: [{ text: prompt }, ...(image ? [{ inline_data: { mime_type: 'image/png', data: image } }] : [])] }],
         generationConfig: { temperature: 0.3, maxOutputTokens: maxTokens, responseMimeType: 'application/json' }
       });
       const c = j.candidates && j.candidates[0], text = c && c.content && (c.content.parts || []).map(p => p.text || '').join('');

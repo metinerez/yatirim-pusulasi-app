@@ -345,7 +345,7 @@ function widgetPush(P) {
 function rAna() {
   try { rAnaSig(); } catch (e) { console.error(e); }
   try { rAnaRisk(); } catch (e) { console.error(e); }
-  try { rAnaBes(); } catch (e) { console.error(e); }
+  try { if (!rAnaBes.r) { rAnaBes.r = 1; besRemind(); } besPrices(); } catch (e) { console.error(e); }   // BES Varlıklar'da; burada yalnız hatırlatma ve widget için fiyat
   setTimeout(() => { try { rDist(); } catch (e) { console.error(e); } try { rNewsBrief(); } catch (e) { console.error(e); } rLive(); bgSync(); }, 0);
   clearRO();
   const P = portfolio(), open = P.pos.filter(p => p.qty > 0);
@@ -948,18 +948,62 @@ function frame(a, t) {
   return { n, st, idx: Array.from({ length: n - st }, (_, k) => k + st) };
 }
 // Grafik seçenekleri (Ayarlar'da saklanır): çizgi/mum ve katmanlar
-const CH_DEF = { type: 'line', l: { s20: 0, s50: 1, s200: 1, bb: 1, lv: 1, sg: 1, tx: 1, vol: 1 } };
-const chOpt = () => { const c = S.settings.chart || {}; return { type: c.type || CH_DEF.type, l: { ...CH_DEF.l, ...(c.l || {}) } }; };
+const CH_DEF = { type: 'candle', tf: 'D', log: 0, l: { s20: 0, s50: 1, s200: 1, bb: 1, lv: 1, sg: 1, tx: 1, vol: 1, rsi: 1, macd: 1 } };
+const chOpt = () => { const c = S.settings.chart || {}; return { type: c.type || CH_DEF.type, tf: c.tf || 'D', log: c.log ? 1 : 0, l: { ...CH_DEF.l, ...(c.l || {}) } }; };
 let HOV = [];
 function chartBar(a) {
   const o = chOpt(), ohlc = (a.px || []).slice(-30).some(r => r[2] != null && r[3] != null && r[2] !== r[3]), vol = (a.px || []).slice(-30).some(r => r[5] > 0);
   const L = [['s20', '20 gün', 'var(--up)'], ['s50', '50 gün', 'var(--blue)'], ['s200', '200 gün', 'var(--cpi)'], ['bb', 'Bollinger', 'var(--mut)'], ['lv', 'Destek/direnç', 'var(--mut)'], ['sg', 'Al/sat sinyalleri', 'var(--up)'], ['tx', 'İşlemlerim', 'var(--ink)']].concat(vol ? [['vol', 'Hacim', 'var(--mut)']] : []);
+  const pro = window.ProChart && window.ProChart.ok, L2 = pro ? L.concat([['rsi', 'RSI', 'var(--cpi)'], ['macd', 'MACD', 'var(--blue)']]) : L;
   return `<div class="row sm chbar" style="gap:10px;margin-bottom:8px;flex-wrap:wrap;align-items:center">
+    ${pro ? `<div class="seg" role="group" aria-label="Zaman dilimi">${[['D', 'Gün'], ['W', 'Hafta'], ['M', 'Ay']].map(([k, l]) => `<button type="button" data-chtf="${k}" class="${o.tf === k ? 'on' : ''}">${l}</button>`).join('')}</div><label class="chk-l"><input type="checkbox" data-chlog${o.log ? ' checked' : ''}>Log ölçek</label>` : ''}
     ${ohlc ? `<div class="seg" role="group" aria-label="Grafik türü"><button type="button" data-cht="line" class="${o.type !== 'candle' ? 'on' : ''}">Çizgi</button><button type="button" data-cht="candle" class="${o.type === 'candle' ? 'on' : ''}">Mum</button></div>` : ''}
-    ${L.map(([k, l, c]) => `<label class="chk-l"><input type="checkbox" data-chl="${k}"${o.l[k] ? ' checked' : ''}><i class="lg" style="background:${c}"></i>${l}</label>`).join('')}
+    ${L2.map(([k, l, c]) => `<label class="chk-l"><input type="checkbox" data-chl="${k}"${o.l[k] ? ' checked' : ''}><i class="lg" style="background:${c}"></i>${l}</label>`).join('')}
+    ${pro ? `<button type="button" class="sm" data-chai style="margin-left:auto">✦ Gemini ile analiz et</button>` : ''}
   </div>`;
 }
 document.addEventListener('click', async e => { const b = e.target.closest('[data-cht]'); if (!b) return; S.settings.chart = { ...chOpt(), type: b.dataset.cht }; await putSettings(); render(); });
+document.addEventListener('click', async e => { const b = e.target.closest('[data-chtf]'); if (!b) return; S.settings.chart = { ...chOpt(), tf: b.dataset.chtf }; await putSettings(); render(); });
+document.addEventListener('change', async e => { if (!e.target.matches || !e.target.matches('[data-chlog]')) return; S.settings.chart = { ...chOpt(), log: e.target.checked ? 1 : 0 }; await putSettings(); render(); });
+document.addEventListener('click', e => { if (e.target.closest('[data-chai]')) chartAI(); });
+// Profesyonel grafik (Lightweight Charts): Analiz sayfasındaki ana grafik
+let PC = null, PCsym = null;
+function mountPro(fig, a, t, txns, hist) {
+  if (!(window.ProChart && window.ProChart.ok)) return false; const o = chOpt();
+  try { if (PC) PC.destroy(); } catch (e) { } PC = null;
+  const mob = ANDROID || innerWidth < 700, h = window.ProChart.mount(fig, { rows: a.px, series: t.series, calc: C, type: o.type, tf: o.tf, log: o.log, layers: o.l, range, sup: t.sup, res: t.res, stop: t.stop, t1: t.t1, ev: hist ? hist.ev : [], tx: txns, title: a.sym, height: mob ? 300 : 420, subHeight: mob ? 90 : 110 });
+  if (!h) return false; PC = h; PCsym = a.sym; const prev = AIC.get(a.sym + '|' + o.tf); if (prev && prev.levels) PC.setAiLevels(prev.levels); return true;
+}
+// Gemini grafik yorumu: grafiğin resmi (kendi işlemlerin çıkarılmış) + sayısal özet. Adet, maliyet, portföy payı gönderilmez.
+const AIC = new Map();
+const CHART_SYS = `Sen deneyimli bir teknik analistsin. Kullanıcı sana bir varlığın fiyat grafiğinin resmini ve aynı grafiğin sayısal özetini veriyor. Türkçe, sade ve dürüst yaz; emin olmadığın formasyonu uydurma, yoksa "belirgin formasyon yok" de. Yatırım tavsiyesi verme; senaryolar koşullu olsun. Yalnız şu JSON'u döndür:
+{"ozet": "2-3 cümle", "trend": {"yon": "yükseliş|düşüş|yatay", "guc": "güçlü|orta|zayıf", "aciklama": "1 cümle"}, "formasyonlar": [{"ad": "", "aciklama": ""}], "destekler": [sayı], "direncler": [sayı], "gostergeler": ["RSI, MACD, hacim, ortalamalar ve Bollinger hakkında kısa maddeler"], "senaryolar": {"yukari": "hangi seviye aşılırsa ne beklenir", "asagi": "hangi seviye kırılırsa ne beklenir"}, "izlenecek": ["kısa maddeler"], "riskler": ["kısa maddeler"], "gorus": "olumlu|nötr|olumsuz", "guven": 0-100}`;
+async function chartAI() {
+  const a = S.assets[selA], box = $('#aiChartBox'); if (!a || !PC || !box) return;
+  const o = chOpt(), key = a.sym + '|' + o.tf; box.hidden = false;
+  if (!window.pusula.aiAsk) { box.innerHTML = '<p class="sm mut">Bu sürümde kullanılamıyor.</p>'; return; }
+  box.innerHTML = `<h3>✦ Gemini grafik yorumu · ${esc(a.sym)}</h3><p class="sm mut">Grafik ve göstergeler Gemini'ye gönderildi, yanıt bekleniyor…</p>`;
+  const img = PC.shot(), data = PC.summary(80);
+  const prompt = `Varlık: ${a.sym}${a.name ? ' (' + a.name + ')' : ''} · tür: ${CLS_AD[a.type] || a.type}${a.mkt ? ' · piyasa: ' + a.mkt : ''}\nGrafik: ${data.zamanDilimi} mumlar${o.log ? ', logaritmik ölçek' : ''}. Uygulamanın kendi teknik sinyali: ${String(sig(a).comb?.label || '—').replace(/<[^>]+>/g, '')} (skor ${sig(a).comb?.score ?? '—'}/100).\nSayısal özet (JSON; mumlar: tarih, açılış, yüksek, düşük, kapanış, hacim):\n${JSON.stringify(data)}\nEkteki resim aynı grafiğin şu anki görünümü. Formasyonları ve trendi resimden, kesin değerleri sayısal özetten al.`;
+  const r = await window.pusula.aiAsk({ system: CHART_SYS, prompt, image: img ? img.split(',')[1] : undefined, maxTokens: 3000 });
+  if (!r || r.err) { box.innerHTML = `<h3>✦ Gemini grafik yorumu</h3><p class="sm dn">${esc(r ? r.err : 'Yanıt alınamadı.')}</p>${/anahtar/i.test(r?.err || '') ? '<p class="sm"><a href="#veri">Ayarlar → Yapay zekâ</a> bölümünden ücretsiz Gemini anahtarını ekleyebilirsin.</p>' : ''}`; return; }
+  let j; try { j = JSON.parse(String(r.text).replace(/^```json\s*|```\s*$/g, '')); } catch (e) { box.innerHTML = `<h3>✦ Gemini grafik yorumu</h3><p class="sm dn">Yanıt okunamadı, yeniden dene.</p>`; return; }
+  const lv = [...(j.destekler || []).map(v => ({ v: +v, t: 'AI destek' })), ...(j.direncler || []).map(v => ({ v: +v, t: 'AI direnç' }))].filter(x => x.v > 0);
+  AIC.set(key, { j, levels: lv, at: new Date(), model: r.model }); if (PCsym === a.sym) PC.setAiLevels(lv); rChartAI();
+}
+function rChartAI() {
+  const a = S.assets[selA], box = $('#aiChartBox'); if (!a || !box) return; const c = AIC.get(a.sym + '|' + chOpt().tf); if (!c) { box.hidden = true; return; }
+  const j = c.j, li = arr => (arr || []).filter(Boolean).map(x => `<li>${esc(typeof x === 'string' ? x : x.ad ? `${x.ad}: ${x.aciklama || ''}` : JSON.stringify(x))}</li>`).join(''), gc = j.gorus === 'olumlu' ? 'up' : j.gorus === 'olumsuz' ? 'dn' : '';
+  box.hidden = false;
+  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3 style="margin:0">✦ Gemini grafik yorumu · ${esc(a.sym)}</h3><span class="xs mut">${esc(c.model || '')} · ${c.at.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} · <a href="#analiz" data-chai>yenile</a></span></div>
+    <p style="margin:10px 0">${esc(j.ozet || '')}</p>
+    <div class="grid g3" style="gap:16px">
+      <div><div class="lv"><span>Trend</span><span><b>${esc(j.trend?.yon || '—')}</b> · ${esc(j.trend?.guc || '')}</span><span>Görüş</span><span class="${gc}"><b>${esc(j.gorus || '—')}</b>${j.guven != null ? ` · güven %${esc(String(j.guven))}` : ''}</span><span>Destek</span><span>${(j.destekler || []).map(v => esc(fp(+v))).join(' · ') || '—'}</span><span>Direnç</span><span>${(j.direncler || []).map(v => esc(fp(+v))).join(' · ') || '—'}</span></div><p class="xs mut" style="margin:8px 0 0">${esc(j.trend?.aciklama || '')}</p></div>
+      <div><b class="sm">Formasyonlar</b><ul class="sm">${li(j.formasyonlar) || '<li>Belirgin formasyon yok</li>'}</ul><b class="sm">Göstergeler</b><ul class="sm">${li(j.gostergeler)}</ul></div>
+      <div><b class="sm">Senaryolar</b><ul class="sm">${j.senaryolar?.yukari ? `<li class="up">${esc(j.senaryolar.yukari)}</li>` : ''}${j.senaryolar?.asagi ? `<li class="dn">${esc(j.senaryolar.asagi)}</li>` : ''}</ul><b class="sm">İzlenecek</b><ul class="sm">${li(j.izlenecek)}</ul><b class="sm">Riskler</b><ul class="sm">${li(j.riskler)}</ul></div>
+    </div>
+    <p class="xs mut" style="margin:10px 0 0">Gemini'nin seviyeleri grafikte mor noktalı çizgiyle gösterilir. Gemini'ye yalnız grafiğin resmi (kendi işlemlerin çıkarılarak) ve herkese açık fiyat/gösterge verisi gider; adet, maliyet ve portföy payı gitmez. Yapay zekâ yanılabilir; yatırım tavsiyesi değildir.</p>`;
+}
 document.addEventListener('change', async e => { const c = e.target.closest('[data-chl]'); if (!c) return; const o = chOpt(); o.l[c.dataset.chl] = c.checked ? 1 : 0; S.settings.chart = o; await putSettings(); render(); });
 function drawPrice(fig, a, t, txns, hist) {
   const svg = fig.querySelector('svg'), tip = fig.querySelector('.tip'), px = a.px, { n, st, idx } = frame(a, t), { s20, s50, s200, B } = t.series, o = chOpt();
@@ -1099,6 +1143,7 @@ function rAnaliz0() {
     <div class="fig s" id="fR"><svg role="img" aria-label="RSI"></svg></div>
     <div class="fig s" id="fM"><svg role="img" aria-label="MACD"></svg></div>
   </div>
+  <div class="card aiChart" id="aiChartBox" hidden style="margin-top:16px"></div>
   <div class="grid g2" style="margin-top:24px">
     <div class="card"><h3>Sinyalin gerekçeleri</h3><ul class="why">${t.why.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <table style="margin-top:14px"><thead><tr><th>Bileşen</th><th class="n">Ağırlık</th><th class="n">Katkı</th></tr></thead><tbody>${t.parts.map(p => `<tr><td>${p.k}</td><td class="n">%${p.w}</td><td class="n ${cls(p.v)}">${p.v * p.w > 0 ? '+' : ''}${fmt(p.v * p.w, 0)}</td></tr>`).join('')}</tbody></table></div>
@@ -1118,7 +1163,8 @@ function rAnaliz0() {
   if (a.type === 'fon') fundLiveFill(a);
   if (a.type === 'hisse') pressFill(a);
   if (a.type === 'emtia' || a.type === 'coin') macroFill(a);
-  drawPrice($('#fP'), a, t, tx, hist); drawSub($('#fS svg'), a, t, 'score', hist); drawSub($('#fR svg'), a, t, 'rsi'); drawSub($('#fM svg'), a, t, 'macd');
+  if (mountPro($('#fP'), a, t, tx, hist)) { $('#fP').classList.add('pcWrap'); $('#fR').hidden = true; $('#fM').hidden = true; drawSub($('#fS svg'), a, t, 'score', hist); try { rChartAI(); } catch (e) { } }
+  else { drawPrice($('#fP'), a, t, tx, hist); drawSub($('#fS svg'), a, t, 'score', hist); drawSub($('#fR svg'), a, t, 'rsi'); drawSub($('#fM svg'), a, t, 'macd'); }
 }
 $('#aSel').addEventListener('change', e => { selA = e.target.value; render(); });
 $('#rng').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { range = +b.dataset.r; render(); } });
@@ -1412,7 +1458,9 @@ function rVarlik() {
   const P = portfolio(), held = new Map(P.pos.filter(p => p.qty > 0).map(p => [p.sym, p])), q = ($('#vlQ').value || '').trim().toLocaleUpperCase('tr-TR');
   const all = Object.values(S.assets).filter(a => !a.risky).map(a => ({ a, p: held.get(a.sym), s: sig(a) }));
   const cnt = t => all.filter(x => t === 'all' || x.a.type === t).length;
-  $('#vlF').innerHTML = [['all', 'Tümü'], ['fon', 'Fon'], ['hisse', 'Hisse'], ['emtia', 'Emtia'], ['coin', 'Kripto']].map(([t, l]) => `<button type="button" data-vlf="${t}" class="${vlF === t ? 'on' : ''}">${l} ${cnt(t)}</button>`).join('');
+  const nB = besList().length;
+  $('#vlF').innerHTML = [['all', 'Tümü'], ['fon', 'Fon'], ['hisse', 'Hisse'], ['emtia', 'Emtia'], ['coin', 'Kripto']].map(([t, l]) => `<button type="button" data-vlf="${t}" class="${vlF === t ? 'on' : ''}">${l} ${cnt(t)}</button>`).join('') + (nB ? `<button type="button" data-vlf="bes" class="${vlF === 'bes' ? 'on' : ''}">BES</button>` : '');
+  try { rAnaBes(); } catch (e) { console.error(e); } $('#vlList').hidden = vlF === 'bes'; if (vlF === 'bes') return;
   const dayCh = a => { const px = a.px || [], lo = lastOf(a), pv = px.length > 1 ? px[px.length - 2][4] : null; return lo.v && pv ? lo.v / pv - 1 : -1e9; };
   const SK = { val: x => x.p?.value || 0, gun: x => dayCh(x.a), ay: x => x.s.st?.r1m ?? -1e9, rsi: x => x.s.comb?.t?.rsi ?? -1e9, skor: x => x.s.comb?.score ?? -1e9 };
   const L = all.filter(x => (vlF === 'all' || x.a.type === vlF) && (!q || x.a.sym.includes(q) || String(x.a.name || '').toLocaleUpperCase('tr-TR').includes(q)))
@@ -3578,7 +3626,7 @@ async function besPrices(force) {
   const codes = besCodes(); if (!codes.length || besBusy || !DESK || !window.pusula.fundPrices) return;
   const miss = codes.filter(k => !BPX.data[k] || !BPX.data[k].px); if (!force && Date.now() - BPX.at < (miss.length ? 15 * 60e3 : 12 * 3600e3)) return;
   besBusy = true; try { const r = await window.pusula.fundPrices(codes); for (const [k, v] of Object.entries(r || {})) if (v && v.px && v.px.length) BPX.data[k] = { px: v.px, name: v.name }; else if (v && v.err) BPX.data[k] = { ...(BPX.data[k] || {}), err: v.err };
-    BPX.at = Date.now(); try { localStorage.setItem('besFiyat', JSON.stringify(BPX)); } catch (e) { } } catch (e) { } besBusy = false; if (view === 'bes') rBes(); else if (view === 'ana') rAnaBes();
+    BPX.at = Date.now(); try { localStorage.setItem('besFiyat', JSON.stringify(BPX)); } catch (e) { } } catch (e) { } besBusy = false; if (view === 'bes') rBes(); else if (view === 'varliklar') rAnaBes(); else if (view === 'ana') { try { widgetKey = ''; widgetPush(portfolio()); } catch (e) { } }
 }
 const BES_COL = ['#c99a1e', '#2f6bd8', '#1f8a87', '#e8862a', '#8a5cc2', '#c2410c', '#0f766e', '#be185d'], BES_DKCOL = '#64748b';
 const besShort = k => { const n = besName(k); if (!n) return ''; const t = n.replace(/^.*?(EMEKLİLİK|HAYAT)[^A-ZÇĞİÖŞÜ]*A\.Ş\.\s*/i, '').replace(/\s*(EMEKLİLİK\s+)?YATIRIM\s+FONU\s*$/i, '').replace(/\s+FON\s+SEPETİ/i, ' fon sepeti').trim(); return t.toLocaleLowerCase('tr-TR').replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toLocaleUpperCase('tr-TR')); };
@@ -3622,15 +3670,22 @@ const besRet = (k, n) => { const s = besPx()[k]; if (!s || s.length < 2) return 
 let besRng = {};   // sözleşme başına grafik görünümü
 function rAnaBes() {
   const b = $('#anaBes'); if (!b) return; if (!rAnaBes.r) { rAnaBes.r = 1; try { besRemind(); } catch (e) { } } besPrices();
-  const L = besList(), T = besTotals(); b.hidden = !L.length; if (!L.length) return;
+  const L = besList(), T = besTotals(), qv = ($('#vlQ')?.value || '').trim(); b.hidden = !L.length || !(vlF === 'all' || vlF === 'bes') || (!!qv && vlF !== 'bes'); if (b.hidden) return;
   if (!T) { b.innerHTML = `<div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="margin:0">Bireysel emeklilik</h3><a class="xs" href="#bes">BES →</a></div><p class="sm mut" style="margin:6px 0 0">Fon dökümünü girince burada görünür.</p>`; return; }
   const H = L.map(h => ({ h, c: besCalc(h) })), due = H.filter(x => besDue(x.h, x.c)), S = H.length === 1 && H[0].c.st ? H[0].c.st.series : null;
   const d1 = S && S.length > 1 && S[S.length - 2][0] >= H[0].c.last.d ? (S[S.length - 1][1] - S[S.length - 2][1]) - ((S[S.length - 1][4] || 0) - (S[S.length - 2][4] || 0)) : null;   // katkılar hariç fiyat değişimi
-  b.innerHTML = `<div class="row" style="justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Bireysel emeklilik <span class="xs mut" style="font-weight:400">portföy yekününe dahil değil</span></h3><a class="xs" href="#bes">Ayrıntı →</a></div>
+  b.innerHTML = `<div class="row" style="justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Bireysel emeklilik <span class="xs mut" style="font-weight:400">portföy yekününe dahil değil</span></h3><a class="xs" href="#bes">Ayrıntı, katkı ve döküm →</a></div>
     <div class="besAna"><div><b class="besBig">${fm(T.t)}</b>${d1 != null && Math.abs(d1) >= 1 ? ` <span class="sm ${cls(d1)}">${d1 >= 0 ? '+' : '−'}${fm(Math.abs(d1))} son gün, katkılar hariç</span>` : ''}
       <div class="row sm" style="gap:16px;flex-wrap:wrap;margin-top:6px"><span><span class="mut">Birikim</span> <b>${fm(T.b)}</b></span><span><span class="mut">Devlet katkısı</span> <b>${fm(T.d)}</b></span><span><span class="mut">Hak edilen</span> <b>${fm(T.hak)}</b></span></div>
       ${due.length ? due.map(x => `<div class="besDue"><span>${esc(trMonth())} katkısı girilmedi${H.length > 1 ? ` (${esc(x.h.ad)})` : ''}</span><button type="button" class="sm" data-bes="katki-hizli" data-h="${esc(x.h.id)}">${fm(+x.h.aylik)} + ${fm(besDkDef(x.h.aylik))} devlet katkısı ekle</button></div>`).join('') : ''}</div>
-      ${S && S.length > 3 ? `<div class="besSpark">${besValChart(S, 110)}</div>` : ''}</div>`;
+      ${S && S.length > 3 ? `<div class="besSpark">${besValChart(S, 110)}</div>` : ''}</div>${besFundRows(H)}`;
+}
+// Varlıklar'daki BES kartında fon satırları: pay adedi × güncel fiyat, son gün değişimi
+function besFundRows(H) {
+  const U = {}; for (const { c } of H) if (c.st) for (const [k, x] of Object.entries(c.st.units)) { U[k] = U[k] || { u: 0, v: 0, dk: x.dk }; U[k].u += x.u; U[k].v += x.v || 0; }
+  const tot = Object.values(U).reduce((t, x) => t + x.v, 0), K = Object.entries(U).sort((a, b) => a[1].dk - b[1].dk || b[1].v - a[1].v); if (!K.length) return '';
+  const d1 = k => { const s = besPx()[k]; return s && s.length > 1 ? s[s.length - 1][1] / s[s.length - 2][1] - 1 : null; };
+  return `<div class="besF"><span class="xs mut">Fon</span><span class="xs mut n">Pay</span><span class="xs mut n">Değer</span><span class="xs mut n">Son gün</span>${K.map(([k, x]) => { const r = d1(k); return `<span><b>${esc(k)}</b> <span class="xs mut">${x.dk ? 'devlet katkısı' : esc(besShort(k))}</span></span><span class="n sm">%${fmt(tot ? x.v / tot * 100 : 0, 1)}</span><span class="n"><b>${fm(x.v)}</b></span><span class="n sm ${cls(r)}">${fpct(r)}</span>`; }).join('')}</div>`;
 }
 const trMonth = () => new Date().toLocaleDateString('tr-TR', { month: 'long' }).replace(/^./, c => c.toLocaleUpperCase('tr-TR'));
 function besRemind() {

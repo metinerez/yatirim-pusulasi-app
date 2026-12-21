@@ -229,7 +229,9 @@ html.android #hlPanel{position:fixed;left:auto;right:10px;top:calc(70px + env(sa
 .besAna{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;align-items:center;margin-top:10px}.besBig{font-size:clamp(26px,3vw,34px);font-weight:700}
 .besSpark{min-width:0}.besDue{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--soft);border:1px dashed var(--gold)}
 .besGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px;margin-top:18px}.besLg{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}.besLg i{width:12px;height:12px;border-radius:3px}.besLg .n{white-space:nowrap}
-.besCard{border-left:4px solid var(--gold)}@media(max-width:760px){.besAna{grid-template-columns:1fr}}
+.besCard{border-left:4px solid var(--gold)}.besF{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px 14px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.besF>span{white-space:nowrap}.besF .n{text-align:right}@media(max-width:760px){.besAna{grid-template-columns:1fr}}
+.pcWrap{position:relative;width:100%}.pcLegend{position:absolute;top:6px;left:8px;z-index:3;display:flex;gap:10px;flex-wrap:wrap;font-size:12px;pointer-events:none;background:color-mix(in srgb,var(--bg,#fff) 70%,transparent);padding:2px 6px;border-radius:6px;font-variant-numeric:tabular-nums}.pcLegend i{font-style:normal;color:var(--mut);margin-right:3px}
+.aiChart .lv{grid-template-columns:auto 1fr}.aiChart ul{margin:6px 0 0;padding-left:18px}.aiChart li{margin:3px 0}
 </style>
 
 </head>
@@ -248,6 +250,7 @@ html.android #hlPanel{position:fixed;left:auto;right:10px;top:calc(70px + env(sa
 <section data-v="varliklar">
   <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Varlıklar</h2><input id="vlQ" type="search" placeholder="Ara (sembol ya da ad)" style="max-width:220px"></div>
   <div class="vlf" id="vlF" role="group" aria-label="Sınıf"></div>
+  <div class="card besCard" id="anaBes" hidden style="margin-bottom:16px"></div>
   <div class="card vlc" id="vlList"></div>
 </section>
 <section data-v="ana">
@@ -266,7 +269,6 @@ html.android #hlPanel{position:fixed;left:auto;right:10px;top:calc(70px + env(sa
   </div>
   <div class="grid mini" id="clsMini" style="margin-top:20px"></div>
   <div id="distBox" style="margin-top:20px"></div>
-  <div class="card besCard" id="anaBes" hidden style="margin-top:20px"></div>
   <h2 class="sech">Analiz</h2>
   <div class="grid g2 anaAn">
     <div class="card" id="anSig"></div>
@@ -626,6 +628,8 @@ html.android #hlPanel{position:fixed;left:auto;right:10px;top:calc(70px + env(sa
 <div class="drawer" id="det" aria-hidden="true"><div class="sh" data-close></div><div class="pn" role="dialog" aria-modal="true" aria-labelledby="detT">
   <div class="hd"><div><div class="xs mut" id="detM"></div><h2 id="detT" style="margin:4px 0 0;font-size:20px"></h2></div><button class="ghost sm" data-close aria-label="Kapat">Kapat</button></div>
   <div class="bd" id="detB"></div></div></div>
+<script src="vendor/lwc/lightweight-charts.standalone.production.js"></script>
+<script src="prochart.js"></script>
 <script src="shim.js"></script>
 <script src="calc.js"></script>
 <script src="app.js"></script>
