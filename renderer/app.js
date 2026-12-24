@@ -2900,12 +2900,14 @@ async function fundBT(a, opts) {
   }
   // v3: değerleme saati ölçülür (her test günü yalnız o güne kadarki veriyle)
   try {
-    const G = await window.pusula.intradayGrid([...new Set([...F.items.filter(x => x.fx).map(x => x.y), 'USDTRY=X', ...(F.items.some(x => x.y === 'GC=F') ? ['GLDTR.IS'] : [])])].slice(0, 60)), I = v3Grp(F), errs = [], cals = {};
+    const G = await window.pusula.intradayGrid([...new Set([...F.items.filter(x => x.fx).map(x => x.y), 'USDTRY=X', ...(F.items.some(x => x.y === 'GC=F') ? ['GLDTR.IS'] : [])])].slice(0, 60)), I = v3Grp(F), errs = [], cals = {}, alt = {};
     for (const d of testDays) { const cal = v3Cal(a, H, G, I, d); if (!cal) continue; const R = v3Rows(a, H, G, I, cal), i = R.findIndex(r => r.d === d); if (i < 0) continue;
-      const tr = R.slice(0, i).filter(r => r.ok).slice(-60); if (tr.length < 15) continue; const f = v3Fit(tr); if (!f) continue; errs.push([f.p(R[i]), R[i].y]); (out.v3gun = out.v3gun || []).push([d, +(f.p(R[i]) * 100).toFixed(2), +(R[i].y * 100).toFixed(2), +(v3Tot(R[i]) * 100).toFixed(2), R[i].ok ? 1 : 0, R[i].v0, R[i].v1]); const k = `L${cal.L} hisse ${hhmm(cal.te)} maden ${hhmm(cal.tm)}${cal.ms ? ' GLDTR' : ''}`; cals[k] = (cals[k] || 0) + 1; }
+      const tr = R.slice(0, i).filter(r => r.ok).slice(-60); if (tr.length < 15) continue; const f = v3Fit(tr); if (!f) continue; errs.push([f.p(R[i]), R[i].y]); (out.v3gun = out.v3gun || []).push([d, +(f.p(R[i]) * 100).toFixed(2), +(R[i].y * 100).toFixed(2), +(v3Tot(R[i]) * 100).toFixed(2), R[i].ok ? 1 : 0, R[i].v0, R[i].v1]); for (const md of ['raw', 'k5']) { const g = v3FitM(tr, md); if (g) (alt[md] = alt[md] || []).push([g.p(R[i]), R[i].y]); } const k = `L${cal.L} hisse ${hhmm(cal.te)} maden ${hhmm(cal.tm)}${cal.ms ? ' GLDTR' : ''}`; cals[k] = (cals[k] || 0) + 1; }
     if (errs.length) { const n = errs.length, my = errs.reduce((s, [, g]) => s + g, 0) / n, sst = errs.reduce((s, [, g]) => s + (g - my) ** 2, 0), sse = errs.reduce((s, [p, g]) => s + (p - g) ** 2, 0), nz = errs.filter(([, g]) => Math.abs(g) > 1e-5);
       out.v3 = { n, maeBp: +(errs.reduce((s, [p, g]) => s + Math.abs(p - g), 0) / n * 1e4).toFixed(1), rmseBp: +(Math.sqrt(sse / n) * 1e4).toFixed(1), yon: +(nz.filter(([p, g]) => Math.sign(p) === Math.sign(g)).length / Math.max(1, nz.length)).toFixed(2), r2: +(1 - sse / sst).toFixed(2), sec: cals }; }
-    else out.v3 = 'tahmin yok (ızgara ' + Object.keys(G).length + ')';
+    for (const [md, E] of Object.entries(alt)) { const n = E.length, my = E.reduce((t, [, g]) => t + g, 0) / n, sst = E.reduce((t, [, g]) => t + (g - my) ** 2, 0), sse = E.reduce((t, [p, g]) => t + (p - g) ** 2, 0), nz = E.filter(([, g]) => Math.abs(g) > 1e-5);
+      out['v3' + md] = { n, maeBp: +(E.reduce((t, [p, g]) => t + Math.abs(p - g), 0) / n * 1e4).toFixed(1), rmseBp: +(Math.sqrt(sse / n) * 1e4).toFixed(1), yon: +(nz.filter(([p, g]) => Math.sign(p) === Math.sign(g)).length / Math.max(1, nz.length)).toFixed(2), r2: +(1 - sse / sst).toFixed(2) }; }
+    if (!errs.length) out.v3 = 'tahmin yok (ızgara ' + Object.keys(G).length + ')';
     const full = fundFit3(a, H, G, F); out.v3simdi = full ? { L: full.cal.L, hisse: hhmm(full.cal.te), maden: hhmm(full.cal.tm) + (full.cal.ms ? ' GLDTR' : ''), r2: +full.cal.r2.toFixed(3), tahmin: full.now ? +(full.now.e * 100).toFixed(2) : null, hedef: full.now?.target, canli: full.now?.live } : null;
   } catch (e) { out.v3 = 'HATA ' + e.message; }
   out.uygulama = F.items.filter(x => x.fx).reduce((t, x) => t + x.w, 0) >= .15 ? 'v3' : 'm0';
@@ -2953,6 +2955,12 @@ function v3Cal(a, H, G, I, before) {
   const tryK = (k, vals) => { for (const v of vals) { const c2 = { ...c, [k]: v }, s = sc(c2); if (s > best + 1e-4) { best = s; c = c2; } } };
   tryK('L', [0, 1, 2]); if (wEq > .15) tryK('te', ts); if (wMt > .15) { tryK('tm', ts); if (G['GLDTR.IS'] && I.some(x => x.y === 'GC=F')) { tryK('ms', ['GLDTR.IS']); if (c.ms) tryK('tm', ts); } } tryK('L', [0, 1, 2]);
   return { ...c, r2: best, wEq, wMt };
+}
+// mode: 'ridge' (grup ölçekleri, önsele .5), 'k5' (önsele 5 kat sıkı), 'raw' (ölçek 1; yalnız sabit terim = son günlerin ortanca farkı, fon gideri ve küçük kaymalar)
+function v3FitM(rows, mode) {
+  if (mode === 'raw') { const d = rows.slice(-40).map(r => r.y - v3Tot(r)).sort((x, y) => x - y), a = d.length ? d[Math.floor(d.length / 2)] : 0; return { a, b: { dom: 1, eq: 1, mt: 1, c: 1 }, used: ['dom', 'eq', 'mt', 'c'], p: r => a + v3Tot(r) }; }
+  if (mode === 'k5') { const keys = ['dom', 'eq', 'mt', 'c'], R = rows.map(r => ({ x: { dom: r.X.dom, eq: r.X.eq, mt: r.X.mt, c: r.c }, y: r.y })), used = keys.filter(k => R.some(r => Math.abs(r.x[k]) > 1e-9)); const f = ridgeFit(R, used, { dom: 1, eq: 1, mt: 1, c: 1 }, 5); if (!f) return null; for (const k of used) f.b[k] = Math.max(0, Math.min(2, f.b[k])); return { ...f, used, p: r => f.a + used.reduce((t, k) => t + f.b[k] * (k === 'c' ? r.c : r.X[k]), 0) }; }
+  return v3Fit(rows);
 }
 function v3Fit(rows) {   // grup başına ölçek, önsel 1'e doğru (ridge), sabit terim fon giderini yakalar
   const keys = ['dom', 'eq', 'mt', 'c'], R = rows.map(r => ({ x: { dom: r.X.dom, eq: r.X.eq, mt: r.X.mt, c: r.c }, y: r.y })), used = keys.filter(k => R.some(r => Math.abs(r.x[k]) > 1e-9));
