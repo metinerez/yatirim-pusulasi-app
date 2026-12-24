@@ -1,0 +1,8 @@
+                android.title=String (Günlük özet)
+                android.text=String (Portföy ≈ ₺26.937 · bugün +₺0 (+%0,0). Fonlar son TEFAS fiyatıyla sayıldı.)
+                android.title=String (Yatırım Pusulası)
+                android.text=String (Arka plan bildirimleri çalışıyor.)
+                android.title=String (Serial console enabled)
+                android.text=String (Performance is impacted. To disable, check bootloader.)
+                android.title=String (Configure AT Translated Set 2 keyboard)
+                android.text=String (Tap to select language and layout)

@@ -1,0 +1,4 @@
+12-24 22:26:11.666  3143  3143 I Capacitor/Console: File: https://localhost/pusula-android.js - Line 6489 - Msg: PUSULA_OZET {"why":"yeni varlık","varlik":6,"fiyatli":6,"icerikli":0,"hata":[],"guncellenen":6}
+12-24 22:29:29.828  3143  3143 I Capacitor/Console: File: https://localhost/pusula-android.js - Line 6489 - Msg: PUSULA_OZET {"why":"uygulama açıldı","varlik":14,"fiyatli":6,"icerikli":0,"hata":[],"guncellenen":8}
+12-24 22:32:32.908  3143  3143 I Capacitor/Console: File: https://localhost/pusula-android.js - Line 6489 - Msg: PUSULA_OZET {"why":"uygulama açıldı","varlik":14,"fiyatli":14,"icerikli":8,"hata":[],"guncellenen":23}
+12-24 22:40:44.735  3143  3143 I Capacitor/Console: File: https://localhost/pusula-android.js - Line 6928 - Msg: PUSULA_DBX hata code doesn't exist or has expired
