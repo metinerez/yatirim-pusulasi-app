@@ -78,6 +78,45 @@ async function getBuf(url, opts = {}) {
   return Buffer.from(await r.arrayBuffer());
 }
 
+/* ---------- Borsa İstanbul gün sonu bülteni (resmi, açık): Yahoo'da olmayan BIST araçları için ----------
+   thbYYYYMMDD1.zip → ';' ayrılmış CSV. Gayrimenkul sertifikaları ".G" (DMLKT.G), BYF'ler ".F" (GMSTR.F), paylar ".E". Bülten işlem günü akşamı yayımlanır. */
+async function unzipFirst(buf) {
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength); let e = buf.length - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('zip okunamadı');
+  const cd = dv.getUint32(e + 16, true), method = dv.getUint16(cd + 10, true), comp = dv.getUint32(cd + 20, true), lo = dv.getUint32(cd + 42, true);
+  const st = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), data = buf.subarray(st, st + comp);
+  if (method === 0) return data; if (method !== 8) throw new Error('zip yöntemi desteklenmiyor');
+  const out = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); return new Uint8Array(out);
+}
+const BUL = new Map(), BIST_WANT = new Set();   // tarih → { t, rows: Map(kod → [a, y, d, k, adet]) } ; yalnız istenen kodlar ve keşif önekleri saklanır
+const bulNum = x => { const v = +x; return isFinite(v) ? v : 0; };
+async function bistBulletin(d) {
+  const c0 = BUL.get(d); if (c0 && [...BIST_WANT].every(k => c0.w.has(k)) && (c0.rows || Date.now() - c0.t < 3600e3)) return c0.rows;   // yok (tatil/henüz yayımlanmadı) bilgisi 1 saat saklanır
+  const [y, m, dd] = d.split('-'); let rows = null;
+  try {
+    const b = await getBuf(`https://www.borsaistanbul.com/data/thb/${y}/${m}/thb${y}${m}${dd}1.zip`);
+    if (b[0] === 0x50 && b[1] === 0x4b) { const txt = new TextDecoder('latin1').decode(await unzipFirst(b)); rows = new Map();
+      for (const line of txt.split(/\r?\n/)) { const c = line.split(';'); if (c.length < 29 || c[0] !== d) continue; const k = c[1], base = k.split('.')[0];
+        if (BIST_WANT.has(k) || BIST_WANT.has(base)) rows.set(k, [bulNum(c[17]), bulNum(c[20]), bulNum(c[19]), bulNum(c[21]), bulNum(c[28]), c[2]]); } }
+  } catch (e) { if (!/ 404$/.test(String(e.message))) throw e; }
+  BUL.set(d, { t: Date.now(), rows, w: new Set(BIST_WANT) }); return rows;
+}
+const ymdUTC = t => new Date(t).toISOString().slice(0, 10);
+function bizDaysBack(n) { const out = []; let t = Date.now() + 3 * 3600e3; while (out.length < n) { const d = new Date(t); if (![0, 6].includes(d.getUTCDay())) out.push(ymdUTC(t)); t -= 864e5; } return out; }
+// Kod bul: kullanıcının yazdığı (DMLKT, DMLKTG, DMLKT.G) için son bültende ".E/.F/.G" sırasıyla ara
+async function bistFind(sym) {
+  const base = String(sym).toUpperCase().replace(/\.(E|F|G|IS)$/, ''), bases = [...new Set([base, /^[A-Z]{4,5}[EFG]$/.test(base) ? base.slice(0, -1) : null].filter(Boolean))];
+  bases.forEach(b => BIST_WANT.add(b));
+  for (const d of bizDaysBack(6)) { const r = await bistBulletin(d); if (!r) continue; for (const b of bases) for (const sfx of ['E', 'F', 'G']) if (r.has(`${b}.${sfx}`)) return { code: `${b}.${sfx}`, name: r.get(`${b}.${sfx}`)[5] }; if (r.size) return null; }
+  return null;
+}
+// Günlük satırlar [tarih, açılış, yüksek, düşük, kapanış, adet]; ilk eklemede ~6 hafta, sonra yalnız eksik günler
+async function bistHist(code, have) {
+  BIST_WANT.add(code); const last = have && have.length ? have[have.length - 1][0] : null, n = last ? Math.min(30, Math.ceil((Date.now() - Date.parse(last)) / 864e5) + 1) : 30, out = [];
+  for (const d of bizDaysBack(n)) { if (last && d <= last) continue; const r = await bistBulletin(d); const x = r && r.get(code); if (x && x[3] > 0) out.push([d, x[0] || x[3], x[1] || x[3], x[2] || x[3], x[3], x[4]]); }
+  return out.sort((a, b) => a[0].localeCompare(b[0]));
+}
+
 /* ---------- Yahoo Finance ---------- */
 async function yahoo(symbol, range) {
   const j = await getJSON(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=1d&includePrePost=false`);
@@ -1025,6 +1064,7 @@ function mergePx(old, rows) {
 async function refreshAll(data, progress, only) {
   healthReset();
   const assets = data.assets || {}, patches = {}, errors = [], updated = [];
+  for (const a of Object.values(assets)) if (a && a.bist) BIST_WANT.add(a.bist);   // bir bülten indirmesi tüm BIST-bülten varlıklarına yetsin
   const want = only && only.length ? new Set(only.map(x => String(x).toUpperCase())) : null;
   // Hafif güncelleme (telefonda mobil veri): fiyat, haber ve makro her zaman; zaten elde olan ağır veriler (mali tablolar, fon raporları, radar, logolar) Wi-Fi'a ertelenir
   const lite = !!data.__lite && !want;
@@ -1041,6 +1081,7 @@ async function refreshAll(data, progress, only) {
           progress && progress(`${a.sym} (BIST)`);
           try {
             if (a.mkt === 'US') { const r = await usStock(a.src || a.sym, rangeFor(a)); rows = r.rows; if (r.fx) patch.fx = r.fx; patch.cur = r.cur; if (!a.name && r.name) patch.name = r.name; }
+            else if (a.bist) { rows = await bistHist(a.bist, a.px); if (!rows.length && !(a.px && a.px.length)) throw new Error('veri yok'); }   // Yahoo'da olmayan araç: Borsa İstanbul gün sonu bülteni
             else if (a.isy) { rows = await bistBackup(a.isy, a.px && a.px.length > 30 ? 100 : 1825); if (!rows.length) throw new Error('veri yok'); }   // Yahoo'da olmayan araç: İş Yatırım
             else rows = await yahoo(a.src || `${a.sym}.IS`, rangeFor(a));
             if (a.noAuto) { patch.noAuto = false; }
@@ -1049,8 +1090,9 @@ async function refreshAll(data, progress, only) {
             const nf = /404|veri yok|not found/i.test(String(e.message || e));
             // Borsa İstanbul eki: BYF'ler ".F" (GMSTR.F → Yahoo GMSTR.IS), gayrimenkul sertifikaları ".E" (DMLKT.E). Kullanıcı "GMSTRF" ya da "GMSTR.F" yazmış olabilir.
             const base = String(a.sym).toUpperCase().replace(/\.(F|E|IS)$/, ''), alts = [...new Set([base, /^[A-Z]{4,5}[FE]$/.test(base) ? base.slice(0, -1) : null].filter(Boolean))];
-            if (nf && a.mkt !== 'US' && !a.src && !a.isy) {
+            if (nf && a.mkt !== 'US' && !a.src && !a.isy && !a.bist) {
               for (const c of alts) { if (rows) break; try { const r = await yahoo(c + '.IS', '5y'); if (r && r.length) { rows = r; patch.src = c + '.IS'; patch.noAuto = false; } } catch (x) { } }
+              if (!rows) { try { const f = await bistFind(a.sym); if (f) { const r = await bistHist(f.code, null); if (r.length) { rows = r; patch.bist = f.code; patch.noAuto = false; if (!a.name && f.name) patch.name = f.name; } } } catch (x) { } }
               for (const c of [...alts, ...alts.map(x => x + '.E'), ...alts.map(x => x + '.F')]) { if (rows) break; try { const r = await bistBackup(c, 1825); if (r && r.length) { rows = r; patch.isy = c; patch.noAuto = false; patch.pxYedek = { src: 'İş Yatırım', at: new Date().toISOString() }; } } catch (x) { } }
             }
             if (rows) { /* eşleme bulundu */ }
@@ -1249,4 +1291,4 @@ async function refreshAll(data, progress, only) {
   return { lite, patches, errors, updated, news, radar, bench, cal, macro, fonlar, secmap, subHold, etfHold, risk, mk, logos, health: healthSnap(), full: !want };
 }
 
-module.exports = { intradayGrid, gridFromChart, IG_T, parseFundFees, kapFundFees, fundFeesMany, priceBackup, backupOk, bistBackup, usBackup, coinBackup, fxBackup, intraday18, brokerTargets, etfHoldings, recNorm, healthReset, healthSnap, evds, evdsTest, evdsMacro, marketView, MK_KIND, coinBase, headlineTargets, refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };
+module.exports = { bistBulletin, bistHist, bistFind, unzipFirst, intradayGrid, gridFromChart, IG_T, parseFundFees, kapFundFees, fundFeesMany, priceBackup, backupOk, bistBackup, usBackup, coinBackup, fxBackup, intraday18, brokerTargets, etfHoldings, recNorm, healthReset, healthSnap, evds, evdsTest, evdsMacro, marketView, MK_KIND, coinBase, headlineTargets, refreshAll, pressNews, isRisk, tefasInfo, liveMoves, tcmbPrices, tcmbSurvey, tefasCatalog, yahooInsights, isyCard, kapCalendar, yfFinancials, secFinancials, usStock, radarFetch, radarTech, kapDetail, kapAttachment, kapFundScan, fundHolding, GOLD_UNITS, goldUnit, tefas, financials, mergeFin, lastQuarters, yahoo, gramMetal, coin, kapNews, kapTip, kapDate, emtiaSource, sid };
