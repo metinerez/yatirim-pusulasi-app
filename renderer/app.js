@@ -959,13 +959,14 @@ function chartBar(a) {
     ${pro ? `<div class="seg" role="group" aria-label="Zaman dilimi">${[['D', 'Gün'], ['W', 'Hafta'], ['M', 'Ay']].map(([k, l]) => `<button type="button" data-chtf="${k}" class="${o.tf === k ? 'on' : ''}">${l}</button>`).join('')}</div><label class="chk-l"><input type="checkbox" data-chlog${o.log ? ' checked' : ''}>Log ölçek</label>` : ''}
     ${ohlc ? `<div class="seg" role="group" aria-label="Grafik türü"><button type="button" data-cht="line" class="${o.type !== 'candle' ? 'on' : ''}">Çizgi</button><button type="button" data-cht="candle" class="${o.type === 'candle' ? 'on' : ''}">Mum</button></div>` : ''}
     ${L2.map(([k, l, c]) => `<label class="chk-l"><input type="checkbox" data-chl="${k}"${o.l[k] ? ' checked' : ''}><i class="lg" style="background:${c}"></i>${l}</label>`).join('')}
-    ${pro ? `<button type="button" class="sm" data-chai style="margin-left:auto">✦ Gemini ile analiz et</button>` : ''}
+    ${pro ? `<span class="row" style="gap:8px;margin-left:auto;align-items:center"><label class="chk-l" title="Kapalıysa yalnız sayısal veri gider; daha ucuz"><input type="checkbox" data-chimg${aiImg() ? ' checked' : ''}>Resimle</label><button type="button" class="sm" data-chai>✦ Claude ile analiz et</button></span>` : ''}
   </div>`;
 }
 document.addEventListener('click', async e => { const b = e.target.closest('[data-cht]'); if (!b) return; S.settings.chart = { ...chOpt(), type: b.dataset.cht }; await putSettings(); render(); });
 document.addEventListener('click', async e => { const b = e.target.closest('[data-chtf]'); if (!b) return; S.settings.chart = { ...chOpt(), tf: b.dataset.chtf }; await putSettings(); render(); });
 document.addEventListener('change', async e => { if (!e.target.matches || !e.target.matches('[data-chlog]')) return; S.settings.chart = { ...chOpt(), log: e.target.checked ? 1 : 0 }; await putSettings(); render(); });
 document.addEventListener('click', e => { if (e.target.closest('[data-chai]')) chartAI(); });
+document.addEventListener('change', async e => { if (!e.target.matches || !e.target.matches('[data-chimg]')) return; S.settings.ai = { ...(S.settings.ai || {}), img: e.target.checked ? 1 : 0 }; await putSettings(); });
 // Profesyonel grafik (Lightweight Charts): Analiz sayfasındaki ana grafik
 let PC = null, PCsym = null;
 function mountPro(fig, a, t, txns, hist) {
@@ -974,7 +975,7 @@ function mountPro(fig, a, t, txns, hist) {
   const mob = ANDROID || innerWidth < 700, h = window.ProChart.mount(fig, { rows: a.px, series: t.series, calc: C, type: o.type, tf: o.tf, log: o.log, layers: o.l, range, sup: t.sup, res: t.res, stop: t.stop, t1: t.t1, ev: hist ? hist.ev : [], tx: txns, title: a.sym, height: mob ? 300 : 420, subHeight: mob ? 90 : 110, compact: mob });
   if (!h) return false; PC = h; PCsym = a.sym; const prev = AIC.get(a.sym + '|' + o.tf); if (prev && prev.levels) PC.setAiLevels(prev.levels); return true;
 }
-// Gemini grafik yorumu: grafiğin resmi (kendi işlemlerin çıkarılmış) + sayısal özet. Adet, maliyet, portföy payı gönderilmez.
+// Claude grafik yorumu: grafiğin resmi (isteğe bağlı; kendi işlemlerin çıkarılmış) + sayısal özet. Adet, maliyet, portföy payı gönderilmez.
 const AIC = new Map();
 const CHART_SYS = `Sen deneyimli bir teknik analistsin. Kullanıcı sana bir varlığın fiyat grafiğinin resmini ve aynı grafiğin sayısal özetini veriyor. Türkçe, sade ve dürüst yaz; emin olmadığın formasyonu uydurma, yoksa "belirgin formasyon yok" de. Yatırım tavsiyesi verme; senaryolar koşullu olsun. Yalnız şu JSON'u döndür:
 {"ozet": "2-3 cümle", "trend": {"yon": "yükseliş|düşüş|yatay", "guc": "güçlü|orta|zayıf", "aciklama": "1 cümle"}, "formasyonlar": [{"ad": "", "aciklama": ""}], "destekler": [sayı], "direncler": [sayı], "gostergeler": ["RSI, MACD, hacim, ortalamalar ve Bollinger hakkında kısa maddeler"], "senaryolar": {"yukari": "hangi seviye aşılırsa ne beklenir", "asagi": "hangi seviye kırılırsa ne beklenir"}, "izlenecek": ["kısa maddeler"], "riskler": ["kısa maddeler"], "gorus": "olumlu|nötr|olumsuz", "guven": 0-100}`;
@@ -982,27 +983,27 @@ async function chartAI() {
   const a = S.assets[selA], box = $('#aiChartBox'); if (!a || !PC || !box) return;
   const o = chOpt(), key = a.sym + '|' + o.tf; box.hidden = false;
   if (!window.pusula.aiAsk) { box.innerHTML = '<p class="sm mut">Bu sürümde kullanılamıyor.</p>'; return; }
-  box.innerHTML = `<h3>✦ Gemini grafik yorumu · ${esc(a.sym)}</h3><p class="sm mut">Grafik ve göstergeler Gemini'ye gönderildi, yanıt bekleniyor…</p>`;
-  const img = PC.shot(), data = PC.summary(80);
-  const prompt = `Varlık: ${a.sym}${a.name ? ' (' + a.name + ')' : ''} · tür: ${CLS_AD[a.type] || a.type}${a.mkt ? ' · piyasa: ' + a.mkt : ''}\nGrafik: ${data.zamanDilimi} mumlar${o.log ? ', logaritmik ölçek' : ''}. Uygulamanın kendi teknik sinyali: ${String(sig(a).comb?.label || '—').replace(/<[^>]+>/g, '')} (skor ${sig(a).comb?.score ?? '—'}/100).\nSayısal özet (JSON; mumlar: tarih, açılış, yüksek, düşük, kapanış, hacim):\n${JSON.stringify(data)}\nEkteki resim aynı grafiğin şu anki görünümü. Formasyonları ve trendi resimden, kesin değerleri sayısal özetten al.`;
-  const r = await window.pusula.aiAsk({ system: CHART_SYS, prompt, image: img ? img.split(',')[1] : undefined, maxTokens: 8192 });   // düşünen modellerde düşünme de bu sınırdan yer; 3000 yetmiyordu
-  if (!r || r.err) { box.innerHTML = `<h3>✦ Gemini grafik yorumu</h3><p class="sm dn">${esc(r ? r.err : 'Yanıt alınamadı.')}</p>${/anahtar/i.test(r?.err || '') ? '<p class="sm"><a href="#veri">Ayarlar → Yapay zekâ</a> bölümünden ücretsiz Gemini anahtarını ekleyebilirsin.</p>' : ''}`; return; }
-  let j; try { const tx = String(r.text), i0 = tx.indexOf('{'), i1 = tx.lastIndexOf('}'); j = JSON.parse(i0 >= 0 && i1 > i0 ? tx.slice(i0, i1 + 1) : tx); } catch (e) { box.innerHTML = `<h3>✦ Gemini grafik yorumu</h3><p class="sm dn">Yanıt okunamadı${r.finish === 'MAX_TOKENS' ? ' (yanıt yarıda kesildi)' : ''}. Yeniden dene; sürerse bu satırı bana ilet: ${esc((r.model || '') + ' · ' + (r.finish || '') + ' · ' + String(r.text || '').slice(0, 160))}</p>`; return; }
+  box.innerHTML = `<h3>✦ Claude grafik yorumu · ${esc(a.sym)}</h3><p class="sm mut">${aiImg() ? 'Grafik resmi ve göstergeler' : 'Göstergeler (resimsiz)'} ${esc(AIM[aiM()][0])} modeline gönderildi, yanıt bekleniyor…</p>`;
+  const img = aiImg() ? PC.shot() : null, data = PC.summary(80);
+  const prompt = `Varlık: ${a.sym}${a.name ? ' (' + a.name + ')' : ''} · tür: ${CLS_AD[a.type] || a.type}${a.mkt ? ' · piyasa: ' + a.mkt : ''}\nGrafik: ${data.zamanDilimi} mumlar${o.log ? ', logaritmik ölçek' : ''}. Uygulamanın kendi teknik sinyali: ${String(sig(a).comb?.label || '—').replace(/<[^>]+>/g, '')} (skor ${sig(a).comb?.score ?? '—'}/100).\nSayısal özet (JSON; mumlar: tarih, açılış, yüksek, düşük, kapanış, hacim):\n${JSON.stringify(data)}\n${img ? 'Ekteki resim aynı grafiğin şu anki görünümü. Formasyonları ve trendi resimden, kesin değerleri sayısal özetten al.' : 'Resim gönderilmedi; trendi ve olası formasyonları mum verisinden çıkar, emin olmadığın formasyonu yazma.'}`;
+  const r = await window.pusula.aiAsk({ system: CHART_SYS, prompt, image: img ? img.split(',')[1] : undefined, maxTokens: 4096, model: aiM() });
+  if (!r || r.err) { box.innerHTML = `<h3>✦ Claude grafik yorumu</h3><p class="sm dn">${esc(r ? r.err : 'Yanıt alınamadı.')}</p>${/anahtar/i.test(r?.err || '') ? '<p class="sm"><a href="#veri">Ayarlar → Yapay zekâ</a> bölümünden Claude API anahtarını ekleyebilirsin.</p>' : ''}`; return; }
+  let j; try { const tx = String(r.text), i0 = tx.indexOf('{'), i1 = tx.lastIndexOf('}'); j = JSON.parse(i0 >= 0 && i1 > i0 ? tx.slice(i0, i1 + 1) : tx); } catch (e) { box.innerHTML = `<h3>✦ Claude grafik yorumu</h3><p class="sm dn">Yanıt okunamadı${r.finish === 'MAX_TOKENS' ? ' (yanıt yarıda kesildi)' : ''}. Yeniden dene; sürerse bu satırı ilet: ${esc((r.model || '') + ' · ' + (r.finish || '') + ' · ' + String(r.text || '').slice(0, 160))}</p>`; return; }
   const lv = [...(j.destekler || []).map(v => ({ v: +v, t: 'AI destek' })), ...(j.direncler || []).map(v => ({ v: +v, t: 'AI direnç' }))].filter(x => x.v > 0);
-  AIC.set(key, { j, levels: lv, at: new Date(), model: r.model }); if (PCsym === a.sym) PC.setAiLevels(lv); rChartAI();
+  AIC.set(key, { j, levels: lv, at: new Date(), model: r.model, cost: r.cost, img: !!img }); if (PCsym === a.sym) PC.setAiLevels(lv); rChartAI();
 }
 function rChartAI() {
   const a = S.assets[selA], box = $('#aiChartBox'); if (!a || !box) return; const c = AIC.get(a.sym + '|' + chOpt().tf); if (!c) { box.hidden = true; return; }
   const j = c.j, li = arr => (arr || []).filter(Boolean).map(x => `<li>${esc(typeof x === 'string' ? x : x.ad ? `${x.ad}: ${x.aciklama || ''}` : JSON.stringify(x))}</li>`).join(''), gc = j.gorus === 'olumlu' ? 'up' : j.gorus === 'olumsuz' ? 'dn' : '';
   box.hidden = false;
-  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3 style="margin:0">✦ Gemini grafik yorumu · ${esc(a.sym)}</h3><span class="xs mut">${esc(c.model || '')} · ${c.at.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} · <a href="#analiz" data-chai>yenile</a></span></div>
+  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h3 style="margin:0">✦ Claude grafik yorumu · ${esc(a.sym)}</h3><span class="xs mut">${esc(c.model || '')}${c.img ? '' : ' · resimsiz'}${esc(aiCost(c.cost))} · ${c.at.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} · <a href="#analiz" data-chai>yenile</a></span></div>
     <p style="margin:10px 0">${esc(j.ozet || '')}</p>
     <div class="grid g3" style="gap:16px">
       <div><div class="lv"><span>Trend</span><span><b>${esc(j.trend?.yon || '—')}</b> · ${esc(j.trend?.guc || '')}</span><span>Görüş</span><span class="${gc}"><b>${esc(j.gorus || '—')}</b>${j.guven != null ? ` · güven %${esc(String(j.guven))}` : ''}</span><span>Destek</span><span>${(j.destekler || []).map(v => esc(fp(+v))).join(' · ') || '—'}</span><span>Direnç</span><span>${(j.direncler || []).map(v => esc(fp(+v))).join(' · ') || '—'}</span></div><p class="xs mut" style="margin:8px 0 0">${esc(j.trend?.aciklama || '')}</p></div>
       <div><b class="sm">Formasyonlar</b><ul class="sm">${li(j.formasyonlar) || '<li>Belirgin formasyon yok</li>'}</ul><b class="sm">Göstergeler</b><ul class="sm">${li(j.gostergeler)}</ul></div>
       <div><b class="sm">Senaryolar</b><ul class="sm">${j.senaryolar?.yukari ? `<li class="up">${esc(j.senaryolar.yukari)}</li>` : ''}${j.senaryolar?.asagi ? `<li class="dn">${esc(j.senaryolar.asagi)}</li>` : ''}</ul><b class="sm">İzlenecek</b><ul class="sm">${li(j.izlenecek)}</ul><b class="sm">Riskler</b><ul class="sm">${li(j.riskler)}</ul></div>
     </div>
-    <p class="xs mut" style="margin:10px 0 0">Gemini'nin seviyeleri grafikte mor noktalı çizgiyle gösterilir. Gemini'ye yalnız grafiğin resmi (kendi işlemlerin çıkarılarak) ve herkese açık fiyat/gösterge verisi gider; adet, maliyet ve portföy payı gitmez. Yapay zekâ yanılabilir; yatırım tavsiyesi değildir.</p>`;
+    <p class="xs mut" style="margin:10px 0 0">Claude'un seviyeleri grafikte mor noktalı çizgiyle gösterilir. Claude'a yalnız grafiğin resmi (seçiliyse; kendi işlemlerin çıkarılarak) ve herkese açık fiyat/gösterge verisi gider; adet, maliyet ve portföy payı gitmez. Yapay zekâ yanılabilir; yatırım tavsiyesi değildir.</p>`;
 }
 document.addEventListener('change', async e => { const c = e.target.closest('[data-chl]'); if (!c) return; const o = chOpt(); o.l[c.dataset.chl] = c.checked ? 1 : 0; S.settings.chart = o; await putSettings(); render(); });
 function drawPrice(fig, a, t, txns, hist) {
@@ -3913,8 +3914,13 @@ window.addEventListener('hashchange', () => { const d = $('#dahaSheet'); if (d) 
   db.doc('settings/main').onSnapshot(s => { if (s.exists) { S.settings = { ...S.settings, ...s.data() }; if (view === 'veri') rVeri(); render(); } }, () => { });
 })();
 
-/* ================= Yapay zekâ (Google Gemini, ücretsiz katman) =================
-   Gönderilen yalnızca herkese açık piyasa verisidir: fiyat ve göstergeler, mali tablo oranları, değerleme, analist hedefleri, KAP başlıkları,
+/* ================= Yapay zekâ (Claude, kullanıcının kendi API anahtarıyla) =================
+   Model seçimi S.settings.ai.cm (opus | sonnet | haiku; eşitlenir), grafik resmi gönderimi S.settings.ai.img. Anahtar yalnız cihazda. */
+const AIM = { opus: ['Opus 5.6', 'en güçlü; grafik yorumu ~5 sent'], sonnet: ['Sonnet 5.6', 'dengeli; ~2,5 sent'], haiku: ['Haiku 5.5', 'en ucuz; ~0,1 sent'] };
+const aiM = () => (S.settings.ai && AIM[S.settings.ai.cm] ? S.settings.ai.cm : 'opus');
+const aiImg = () => !(S.settings.ai && S.settings.ai.img === 0);
+const aiCost = c => c == null ? '' : ` · ≈ ${c < 0.01 ? (c * 100).toFixed(2).replace('.', ',') + ' sent' : '$' + c.toFixed(3).replace('.', ',')}`;
+/* Gönderilen yalnızca herkese açık piyasa verisidir: fiyat ve göstergeler, mali tablo oranları, değerleme, analist hedefleri, KAP başlıkları,
    ve uygulamanın kendi yöntemlerinin karnedeki isabeti. Adet, tutar, maliyet, portföy payı ve kişisel notlar asla gönderilmez. */
 const AI_SYS = `Sen Türkçe yazan, dikkatli ve dürüst bir finansal analiz yardımcısısın. Kullanıcı bireysel yatırımcı.
 Yalnızca verilen verilere dayan; veride olmayan bir bilgiyi (haber, rakam, tarih) uydurma. Emin olmadığın yerde "veri yetersiz" de.
@@ -3951,26 +3957,26 @@ function aiCardHtml(a) {
   const L = a.aiLog || [], x = L[L.length - 1], tdy = x && x.d === today();
   const li = arr => (arr || []).filter(Boolean).slice(0, 5).map(v => `<li>${esc(v)}</li>`).join('');
   const g = x && AI_TR[x.gorus];
-  return `<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Yapay zekâ yorumu <span class="xs mut" style="font-weight:600">Google Gemini</span></h3>
+  return `<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Yapay zekâ yorumu <span class="xs mut" style="font-weight:600">Claude</span></h3>
     <span class="row" style="gap:8px">${x ? `<span class="xs mut">${esc(dtr(x.d))}${x.model ? ' · ' + esc(x.model) : ''}</span>` : ''}<button type="button" class="${x ? 'ghost ' : ''}sm" data-aiask="${esc(a.sym)}" ${aiBusy.has(a.sym) ? 'disabled' : ''}>${aiBusy.has(a.sym) ? 'Düşünüyor…' : tdy ? 'Yeniden sor' : x ? 'Güncel yorum al' : 'Yorum al'}</button></span></div>
     <div id="aiOut">${x ? `<div class="row" style="gap:10px;margin:10px 0 6px;flex-wrap:wrap">${g ? `<span class="tag" style="color:var(--${g[0] === 'mut' ? 'mut' : g[0]});box-shadow:inset 0 0 0 1.5px var(--${g[0] === 'mut' ? 'line' : g[0]})">${g[1]}</span>` : ''}<span class="sm mut">${esc(x.vade || '')}${x.guven != null ? ` · güven %${Math.round(x.guven * 100)}` : ''}</span></div>
       <p style="margin:6px 0 10px">${esc(x.ozet || '')}</p>${x.gerekce ? `<p class="sm" style="margin:0 0 10px"><b>Gerekçe:</b> ${esc(x.gerekce)}</p>` : ''}
-      <div class="grid g2" style="gap:14px">${x.olumlu?.length ? `<div><b class="sm up">Olumlu</b><ul class="sm" style="margin:4px 0 0;padding-left:18px">${li(x.olumlu)}</ul></div>` : ''}${x.olumsuz?.length ? `<div><b class="sm dn">Olumsuz</b><ul class="sm" style="margin:4px 0 0;padding-left:18px">${li(x.olumsuz)}</ul></div>` : ''}${x.riskler?.length ? `<div><b class="sm">Riskler</b><ul class="sm" style="margin:4px 0 0;padding-left:18px">${li(x.riskler)}</ul></div>` : ''}${x.izlenecek?.length ? `<div><b class="sm">İzlenecekler</b><ul class="sm" style="margin:4px 0 0;padding-left:18px">${li(x.izlenecek)}</ul></div>` : ''}</div>` : `<p class="sm mut" style="margin:10px 0 0">Bu varlığın göstergelerini, oranlarını, değerlemesini ve son KAP başlıklarını Gemini'ye gönderip yorum ister. Görüşü karneye kaydedilir; ileride ne kadar isabetli olduğu ölçülür.</p>`}</div>
-    <details style="margin-top:10px"><summary class="xs mut">Gemini'ye ne gönderiliyor?</summary><pre class="xs" style="white-space:pre-wrap;max-height:260px;overflow:auto;background:var(--soft);padding:10px;border-radius:10px;margin:8px 0 0">${esc(JSON.stringify(aiContext(a), null, 1))}</pre><p class="xs mut" style="margin:6px 0 0">Adet, tutar, maliyet, portföy payı ve notların gönderilmez. Ücretsiz katmanda Google gönderilen içeriği ürünlerini geliştirmek için kullanabilir; bu yüzden yalnızca herkese açık piyasa verisi gider.</p></details>
+      <div class="grid g2" style="gap:14px">${x.olumlu?.length ? `<div><b class="sm up">Olumlu</b><ul class="sm" style="margin:4px 0 0;padding-left:18px">${li(x.olumlu)}</ul></div>` : ''}${x.olumsuz?.length ? `<div><b class="sm dn">Olumsuz</b><ul class="sm" style="margin:4px 0 0;padding-left:18px">${li(x.olumsuz)}</ul></div>` : ''}${x.riskler?.length ? `<div><b class="sm">Riskler</b><ul class="sm" style="margin:4px 0 0;padding-left:18px">${li(x.riskler)}</ul></div>` : ''}${x.izlenecek?.length ? `<div><b class="sm">İzlenecekler</b><ul class="sm" style="margin:4px 0 0;padding-left:18px">${li(x.izlenecek)}</ul></div>` : ''}</div>` : `<p class="sm mut" style="margin:10px 0 0">Bu varlığın göstergelerini, oranlarını, değerlemesini ve son KAP başlıklarını Claude'a gönderip yorum ister. Görüşü karneye kaydedilir; ileride ne kadar isabetli olduğu ölçülür.</p>`}</div>
+    <details style="margin-top:10px"><summary class="xs mut">Claude'a ne gönderiliyor?</summary><pre class="xs" style="white-space:pre-wrap;max-height:260px;overflow:auto;background:var(--soft);padding:10px;border-radius:10px;margin:8px 0 0">${esc(JSON.stringify(aiContext(a), null, 1))}</pre><p class="xs mut" style="margin:6px 0 0">Adet, tutar, maliyet, portföy payı ve notların gönderilmez. Ücretsiz katmanda Google gönderilen içeriği ürünlerini geliştirmek için kullanabilir; bu yüzden yalnızca herkese açık piyasa verisi gider.</p></details>
     <p class="xs mut" style="margin:8px 0 0">Yapay zekâ yanılabilir ve yatırım tavsiyesi vermez; uygulamanın verisine dayanır, internette ayrıca arama yapmaz.</p>`;
 }
 function aiMount(a) {
   const body = $('#aBody'); if (!body || !a || $('#aiCard')) return;
   const ref = body.querySelector('.grid.g3'); const c = document.createElement('div'); c.className = 'card'; c.id = 'aiCard'; c.style.marginTop = '20px';
   if (ref) ref.after(c); else body.prepend(c);
-  window.pusula.aiKeyStatus ? window.pusula.aiKeyStatus().then(st => { c.innerHTML = st && st.set ? aiCardHtml(a) : `<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Yapay zekâ yorumu</h3><a class="sm" href="#veri" data-aigo>Gemini anahtarını ekle</a></div><p class="sm mut" style="margin:8px 0 0">Ücretsiz Google Gemini anahtarıyla bu varlık için yorum alabilirsin. Kurulum Ayarlar'da, bir kez.</p>`; }).catch(() => c.remove()) : c.remove();
+  window.pusula.aiKeyStatus ? window.pusula.aiKeyStatus().then(st => { c.innerHTML = st && st.set ? aiCardHtml(a) : `<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Yapay zekâ yorumu</h3><a class="sm" href="#veri" data-aigo>Claude anahtarını ekle</a></div><p class="sm mut" style="margin:8px 0 0">Claude API anahtarıyla bu varlık için yorum alabilirsin. Kurulum Ayarlar'da, bir kez.</p>`; }).catch(() => c.remove()) : c.remove();
 }
 async function aiAsk(sym) {
   const a = S.assets[sym]; if (!a || aiBusy.has(sym)) return; aiBusy.add(sym); const c = $('#aiCard'); if (c) c.innerHTML = aiCardHtml(a);
   try {
     if (!KG) { try { await karneGecmisHesapla(); } catch (e) { } }
     const ctx = aiContext(a), prompt = `Aşağıdaki veriye göre ${a.sym} için kısa bir değerlendirme yap. Veri:\n${JSON.stringify(ctx)}`;
-    const r = await window.pusula.aiAsk({ system: AI_SYS, prompt });
+    const r = await window.pusula.aiAsk({ system: AI_SYS, prompt, model: aiM() });
     if (!r || r.err) throw new Error(r && r.err || 'yanıt yok');
     const j = aiParse(r.text); if (!j || !j.ozet) throw new Error('Yanıt anlaşılamadı');
     const gor = /olumlu/i.test(j.gorus) ? 'olumlu' : /olumsuz/i.test(j.gorus) ? 'olumsuz' : 'notr';
@@ -3982,23 +3988,29 @@ async function aiAsk(sym) {
 }
 async function rAiSet() {
   const b = $('#aiBox'); if (!b) return; if (!window.pusula.aiKeyStatus) { b.innerHTML = '<p class="sm mut" style="margin:0">Bu sürümde kullanılamıyor.</p>'; return; }
-  const st = await window.pusula.aiKeyStatus().catch(() => ({ set: false }));
-  const priv = `<p class="xs mut" style="margin:10px 0 0">Gemini'ye yalnızca herkese açık piyasa verisi gider (fiyat ve göstergeler, mali tablo oranları, değerleme, analist hedefleri, KAP başlıkları). Adet, tutar, maliyet, portföy payı ve notların gönderilmez. Ücretsiz katmanda Google gönderilen içeriği ürünlerini geliştirmek için kullanabilir. Anahtar ${ANDROID ? 'yalnızca bu telefonda' : 'yalnızca bu bilgisayarda, şifreli'} saklanır; yedeğe ve eşitlemeye girmez.</p>`;
-  b.innerHTML = st.set ? `<p class="sm" style="margin:0 0 10px">Anahtar kayıtlı: <b>${esc(st.masked)}</b>. Analiz sayfasında her varlık için "Yapay zekâ yorumu" kartı açık.</p><div class="row" style="gap:10px;flex-wrap:wrap"><button type="button" class="ghost sm" data-aitest>Bağlantıyı test et</button><button type="button" class="ghost sm" data-aidel>Anahtarı sil</button></div><p class="sm" id="aiMsg" style="margin:8px 0 0"></p>${priv}`
-    : `<p class="sm" style="margin:0 0 8px">Ücretsiz Google Gemini ile her varlık için yorum: olumlu ve olumsuz yönler, riskler, izlenecekler. Anahtar almak için:</p>
-      <ol class="sm" style="margin:0 0 10px;padding-left:20px"><li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> sayfasını aç, Gmail hesabınla giriş yap.</li><li>"Create API key" (API anahtarı oluştur) düğmesine bas; kart bilgisi istenmez.</li><li>Oluşan anahtarı kopyalayıp aşağıya yapıştır, Kaydet'e bas.</li></ol>
-      <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><input id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Gemini API anahtarı" style="max-width:340px"><button type="button" class="sm" data-aisave>Kaydet ve test et</button></div><p class="sm" id="aiMsg" style="margin:8px 0 0"></p>${priv}`;
+  const st = await window.pusula.aiKeyStatus().catch(() => ({ set: false })), cm = aiM();
+  const sel = `<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 0"><label for="aiModel" class="sm">Model</label><select id="aiModel">${Object.entries(AIM).map(([k, [n, d]]) => `<option value="${k}"${k === cm ? ' selected' : ''}>${n} — ${d}</option>`).join('')}</select>
+    <label class="chk-l sm"><input type="checkbox" id="aiImgDef"${aiImg() ? ' checked' : ''}> Grafik yorumunda resim gönder</label></div>`;
+  const priv = `<p class="xs mut" style="margin:10px 0 0">Claude'a yalnızca herkese açık piyasa verisi gider (fiyat ve göstergeler, grafik resmi, mali tablo oranları, değerleme, analist hedefleri, KAP başlıkları). Adet, tutar, maliyet, portföy payı ve notların gönderilmez. Kullanım, Claude Console'a yüklediğin krediden düşer; Claude Pro aboneliğinin kullanım sınırını etkilemez. Anahtar ${ANDROID ? 'yalnızca bu telefonda' : 'yalnızca bu bilgisayarda, şifreli'} saklanır; yedeğe ve eşitlemeye girmez.</p>`;
+  b.innerHTML = st.set ? `<p class="sm" style="margin:0 0 10px">Anahtar kayıtlı: <b>${esc(st.masked)}</b>. Grafik yorumu, varlık yorumu ve Asistan bu anahtarla çalışır.</p><div class="row" style="gap:10px;flex-wrap:wrap"><button type="button" class="ghost sm" data-aitest>Bağlantıyı test et</button><button type="button" class="ghost sm" data-aidel>Anahtarı sil</button></div>${sel}<p class="sm" id="aiMsg" style="margin:8px 0 0"></p>${priv}`
+    : `<p class="sm" style="margin:0 0 8px">Claude ile grafik yorumu, varlık yorumu ve Asistan. Kullandıkça ödenir (ör. Opus ile bir grafik yorumu ~5 sent). Anahtar almak için:</p>
+      <ol class="sm" style="margin:0 0 10px;padding-left:20px"><li><a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a> adresinde hesap aç (Claude hesabından ayrıdır).</li><li>Billing (Faturalama) sayfasından kredi yükle; en az 5 $.</li><li>API Keys → Create Key ile anahtar oluştur, kopyalayıp aşağıya yapıştır ve Kaydet'e bas. Anahtarı kimseyle paylaşma.</li></ol>
+      <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><input id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Claude API anahtarı (sk-ant-…)" style="max-width:340px"><button type="button" class="sm" data-aisave>Kaydet ve test et</button></div>${sel}<p class="sm" id="aiMsg" style="margin:8px 0 0"></p>${priv}`;
 }
+document.addEventListener('change', async e => {
+  if (e.target && e.target.id === 'aiModel') { S.settings.ai = { ...(S.settings.ai || {}), cm: e.target.value }; await putSettings(); toast('Model: ' + AIM[aiM()][0]); }
+  if (e.target && e.target.id === 'aiImgDef') { S.settings.ai = { ...(S.settings.ai || {}), img: e.target.checked ? 1 : 0 }; await putSettings(); }
+});
 document.addEventListener('click', async e => {
   const t = e.target; const m = () => $('#aiMsg');
   const q = t.closest('[data-aiask]'); if (q) { aiAsk(q.dataset.aiask); return; }
   if (t.closest('[data-aigo]')) { setTimeout(() => $('#aiSet')?.scrollIntoView({ behavior: 'smooth' }), 400); return; }
-  if (t.closest('[data-aisave]')) { const k = ($('#aiKey')?.value || '').trim(); if (!k) return; m().textContent = 'Anahtar deneniyor…'; const r = await window.pusula.aiKeySet(k); if (!r.ok) { m().innerHTML = `<span class="dn">${esc(r.err || 'Kaydedilemedi')}</span>`; return; } await rAiSet(); m().innerHTML = `<span class="up">Bağlandı.</span> Kullanılacak model: <b>${esc(r.model)}</b>.`; return; }
-  if (t.closest('[data-aitest]')) { m().textContent = 'Deneniyor…'; const r = await window.pusula.aiTest(); m().innerHTML = r.ok ? `<span class="up">Çalışıyor.</span> Model: <b>${esc(r.model)}</b>.` : `<span class="dn">Çalışmıyor:</span> ${esc(r.err || '')}`; return; }
-  if (t.closest('[data-aidel]')) { await window.pusula.aiKeyDel(); toast('Gemini anahtarı silindi.'); rAiSet(); }
+  if (t.closest('[data-aisave]')) { const k = ($('#aiKey')?.value || '').trim(); if (!k) return; m().textContent = 'Anahtar deneniyor…'; const r = await window.pusula.aiKeySet(k, aiM()); if (!r.ok) { m().innerHTML = `<span class="dn">${esc(r.err || 'Kaydedilemedi')}</span>`; return; } await rAiSet(); m().innerHTML = `<span class="up">Bağlandı.</span> Kullanılacak model: <b>${esc(r.model)}</b>.`; return; }
+  if (t.closest('[data-aitest]')) { m().textContent = 'Deneniyor…'; const r = await window.pusula.aiTest(aiM()); m().innerHTML = r.ok ? `<span class="up">Çalışıyor.</span> Model: <b>${esc(r.model)}</b>.` : `<span class="dn">Çalışmıyor:</span> ${esc(r.err || '')}`; return; }
+  if (t.closest('[data-aidel]')) { await window.pusula.aiKeyDel(); toast('Claude anahtarı silindi.'); rAiSet(); }
 });
 
-/* ================= Asistan: Gemini ile serbest sohbet ================= */
+/* ================= Asistan: Claude ile serbest sohbet ================= */
 const CH_SYS = `Sen Yatırım Pusulası uygulamasının içindeki Türkçe finans asistanısın. Kullanıcı Türkiye'de yaşayan, orta ve uzun vadeli düşünen bireysel bir yatırımcı.
 Kısa, net ve dürüst yaz; gerektiğinde madde işareti kullan. Bilmediğin ya da emin olmadığın şeyi uydurma; "emin değilim" de.
 Bilgilerin belli bir tarihe kadardır; güncel fiyat, haber ya da karar soruluyorsa ve internet araması yoksa bunu belirt.
@@ -4031,7 +4043,7 @@ const CH_SUG = [['Bu hafta Borsa İstanbul\'da öne çıkan gelişmeler neler?',
 async function rAsistan() {
   const log = $('#chLog'); if (!log) return; const st = window.pusula.aiKeyStatus ? await window.pusula.aiKeyStatus().catch(() => ({ set: false })) : { set: false };
   const sel = $('#chSym'); if (sel && !sel.dataset.ok) { const L = Object.values(S.assets).filter(a => !a.risky && a.type !== 'nakit').sort((a, b) => a.sym.localeCompare(b.sym)); sel.innerHTML = '<option value="">—</option>' + L.map(a => `<option value="${esc(a.sym)}">${esc(a.sym)}${a.name ? ' · ' + esc(String(a.name).slice(0, 28)) : ''}</option>`).join(''); sel.dataset.ok = 1; if (selA && S.assets[selA]) sel.value = selA; }
-  if (!st.set) { log.innerHTML = `<div class="chm m">Asistanı kullanmak için önce ücretsiz Gemini anahtarını ekle: <a href="#veri" data-aigo>Ayarlar → Yapay zekâ</a>.</div>`; $('#chComp').hidden = true; return; }
+  if (!st.set) { log.innerHTML = `<div class="chm m">Asistanı kullanmak için önce Claude API anahtarını ekle: <a href="#veri" data-aigo>Ayarlar → Yapay zekâ</a>.</div>`; $('#chComp').hidden = true; return; }
   $('#chComp').hidden = false;
   log.innerHTML = CH.msgs.length ? CH.msgs.map(chMsgHtml).join('') + (chBusy ? '<div class="chm m"><span class="mut">Düşünüyor…</span></div>' : '')
     : `<div class="chm m">Merhaba. Piyasa, bir varlık, bir kavram ya da stratejin hakkında ne istersen sorabilirsin. Bir varlığın uygulamadaki verisini eklemek için aşağıdaki listeden seç; güncel bir konu için "İnternette ara"yı işaretle.</div><div class="chsug">${CH_SUG.map(([q, s]) => `<button type="button" class="ghost" data-chsug="${esc(q)}" data-chs="${s}">${esc(q)}</button>`).join('')}</div>`;
@@ -4043,7 +4055,7 @@ async function chSend() {
   if (sym && S.assets[sym]) { try { if (!KG) await karneGecmisHesapla().catch(() => { }); ctx = aiContext(S.assets[sym]); } catch (e) { } }
   CH.msgs.push({ role: 'user', text: q, at: new Date().toISOString(), ctxSym: ctx ? sym : null, ctx: ctx ? JSON.stringify(ctx) : null, search }); inp.value = ''; chBusy = true; chSave(); rAsistan();
   const msgs = CH.msgs.filter(m => m.role === 'user' || m.role === 'model').map(m => ({ role: m.role, text: m.role === 'user' && m.ctx ? `${m.text}\n\n[Uygulamadaki ${m.ctxSym} verisi]\n${m.ctx}` : m.text }));
-  let r; try { r = await window.pusula.aiChat({ system: CH_SYS + `\nBugünün tarihi: ${today()}.`, messages: msgs, search }); } catch (e) { r = { err: String(e.message || e) }; }
+  let r; try { r = await window.pusula.aiChat({ system: CH_SYS + `\nBugünün tarihi: ${today()}.`, messages: msgs, search, model: aiM() }); } catch (e) { r = { err: String(e.message || e) }; }
   chBusy = false;
   if (!r || r.err) CH.msgs.push({ role: 'err', text: 'Yanıt alınamadı: ' + ((r && r.err) || 'bilinmeyen hata') });
   else CH.msgs.push({ role: 'model', text: String(r.text).slice(0, 30000), model: r.model, searched: r.searched, sources: r.sources || [], note: r.noSearch || null, at: new Date().toISOString() });
@@ -4169,7 +4181,7 @@ function rKarneAi() {
   for (const [h, ad] of [[30, '1 ay'], [90, '3 ay']]) {
     const obs = R.filter(o => o.fw[h] != null).map(o => ({ ...o, fw: { [h]: o.fw[h] } })); if (!obs.length) { html += `<p class="sm mut" style="margin:6px 0 0">${ad} sonrası: henüz dolmadı.</p>`; continue; }
     C.factorExcess(obs, h, () => 'tum'); obs.forEach(o => o.xr = o.x != null ? o.x : o.fw[h]); const st = C.bucketStats(obs, o => o.v, B, 'xr', h, 30);
-    html += factorHtml(st, { ad: `Gemini görüşü · ${ad} sonra`, ne: 'Görüş günündeki fiyattan itibaren getiri.', exText: 'Aynı ay en az 3 görüş varsa onların ortalamasına göre fark, yoksa ham getiri.', ex: 'xr' }, h).replace((HZAD[h] || '') + ' sonra fark', ad + ' sonra fark');
+    html += factorHtml(st, { ad: `Yapay zekâ görüşü · ${ad} sonra`, ne: 'Görüş günündeki fiyattan itibaren getiri.', exText: 'Aynı ay en az 3 görüş varsa onların ortalamasına göre fark, yoksa ham getiri.', ex: 'xr' }, h).replace((HZAD[h] || '') + ' sonra fark', ad + ' sonra fark');
   }
   box.innerHTML = html;
 }

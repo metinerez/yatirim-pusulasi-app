@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { merge3 } = require('../sync.js');
-const ai = require('../ai.js');
+const CL = require('../claude.js');
 const C = require('../renderer/calc.js');
 
 test('eşitleme: yalnız bir taraf değiştiyse o değişiklik alınır', () => {
@@ -23,16 +23,22 @@ test('eşitleme: iki taraf farklı düzenlediyse tercih edilen taraf kazanır', 
   assert.deepEqual(merge3({ a: 1 }, { a: 2 }, { a: 3 }, false).out, { a: 3 });
 });
 
-test('Gemini anahtarı: eski ve yeni biçim kabul, kopya artıkları temizlenir', () => {
-  assert.ok(ai.keyOk('AIzaSyD' + 'x'.repeat(32)));
-  assert.ok(ai.keyOk('AQ.Ab8RN6Lx_ab-cd.EfGhIjKlMnOpQrStUv'));
-  assert.equal(ai.clean(' "AQ.Ab8​RN6" \n'), 'AQ.Ab8RN6');
-  assert.ok(!ai.keyOk('kısa')); assert.ok(!ai.keyOk('AQ.Ab8RN6 ab<script>xxxxxxxxxxxxxxxx'));
+test('Claude anahtarı: sk-ant- biçimi, kopya artıkları temizlenir', () => {
+  assert.ok(CL.keyOk('sk-ant-api03-' + 'x'.repeat(40)));
+  assert.equal(CL.clean(' "sk-ant-api03-ab​cd" \n'), 'sk-ant-api03-abcd');
+  assert.ok(!CL.keyOk('AIzaSyD' + 'x'.repeat(32))); assert.ok(!CL.keyOk('sk-ant-<script>xxxxxxxxxxxxxxxxxxxxxx'));
 });
-test('Gemini modeli: önce en son flash, görüntü/ses modelleri dışarıda', () => {
-  const r = ai.rank(['gemini-2.0-flash', 'gemini-3-flash-image', 'gemini-flash-latest', 'gemini-3.5-flash', 'gemini-embedding-001']);
-  assert.equal(r[0], 'gemini-flash-latest'); assert.equal(r[1], 'gemini-3.5-flash');
-  assert.ok(!r.some(n => /image|embedding/.test(n)));
+test('Claude sohbeti: roller sırayla birleşir, istek doğru biçimde gider; grafik isteği resmi önce koyar', async () => {
+  const sent = []; const of = globalThis.fetch;
+  globalThis.fetch = async (u, o) => { sent.push({ u, o: JSON.parse(o.body), h: o.headers }); return { ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: 'Açıklama {"ozet":"x"} son' }], usage: { input_tokens: 1000, output_tokens: 500 }, stop_reason: 'end_turn' }) }; };
+  try {
+    const k = 'sk-ant-api03-' + 'x'.repeat(40);
+    const c = await CL.chat(k, { system: 's', messages: [{ role: 'model', text: 'merhaba' }, { role: 'user', text: 'a' }, { role: 'user', text: 'b' }], model: 'haiku' });
+    assert.deepEqual(sent[0].o.messages, [{ role: 'user', content: 'a\n\nb' }], 'baştaki asistan mesajı atlanır, ardışık kullanıcı mesajları birleşir');
+    assert.equal(sent[0].o.model, 'claude-haiku-5-5'); assert.equal(sent[0].h['x-api-key'], k); assert.equal(c.cost, +((1000 * .1 + 500 * .5) / 1e6).toFixed(4));
+    const r = await CL.ask(k, { system: 's', prompt: 'p', image: 'QUJD' });
+    assert.equal(sent[1].o.model, 'claude-opus-5-6', 'varsayılan Opus'); assert.equal(sent[1].o.messages[0].content[0].type, 'image'); assert.equal(r.text, '{"ozet":"x"}', 'JSON ayıklanır');
+  } finally { globalThis.fetch = of; }
 });
 
 test('yedek fiyat: eldeki seriyle uyumsuzsa (%3+) kullanılmaz, uyumluysa yalnız yeni günler alınır', () => {

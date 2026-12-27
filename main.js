@@ -229,28 +229,30 @@ ipcMain.handle('evds-macro', async (e, force) => {
   try { const c = JSON.parse(fs.readFileSync(f, 'utf8')); if (!force && Date.now() - Date.parse(c.at) < 12 * 3600e3) return c; } catch (err) { }
   try { const v = await sources.evdsMacro(k); if (Object.keys(v.s).length) fs.writeFileSync(f, JSON.stringify(v)); return v; } catch (err) { return { err: String(err.message || err) }; }
 });
-// Google Gemini anahtarı: yalnızca bu bilgisayarda, işletim sisteminin şifreli deposunda
-const ai = require('./ai');
-const GEM_F = () => path.join(app.getPath('userData'), 'gemini.key');
-function gemKey() { return keyRead(GEM_F()); }
-ipcMain.handle('ai-key-set', async (e, k) => {
-  k = ai.clean(k); if (!ai.keyOk(k)) return { ok: false, err: 'Anahtar biçimi tanınmadı. AI Studio\'daki anahtarın tamamını (AIza… ya da AQ.… ile başlayan) kopyalayıp yapıştır.' }; const t = await ai.test(k); if (!t.ok) return t;
-  const enc = await keyWrite(GEM_F(), k); return { ...t, enc };
+// Claude (Anthropic) API anahtarı: yalnızca bu bilgisayarda, işletim sisteminin şifreli deposunda. Kullandıkça ödenir; Claude Pro aboneliğinden ayrıdır.
+const CL = require('./claude');
+const CLA_F = () => path.join(app.getPath('userData'), 'claude.key');
+function claKey() { return keyRead(CLA_F()); }
+try { const g = path.join(app.getPath('userData'), 'gemini.key'); if (fs.existsSync(g)) fs.unlinkSync(g); } catch (e) { }   // Gemini kaldırıldı (1.41.0): eski anahtar silinir
+const mdl = m => (CL.MODELS[m] ? m : 'opus');
+ipcMain.handle('ai-key-set', async (e, k, model) => {
+  k = CL.clean(k); if (!CL.keyOk(k)) return { ok: false, err: 'Anahtar biçimi tanınmadı. Claude Console\'daki API anahtarının tamamını (sk-ant- ile başlar) kopyalayıp yapıştır.' }; const t = await CL.test(k, mdl(model)); if (!t.ok) return t;
+  const enc = await keyWrite(CLA_F(), k); return { ...t, enc };
 });
-ipcMain.handle('ai-key-status', async () => { const k = await gemKey(); return k ? { set: true, masked: k.slice(0, 4) + '•••' + k.slice(-3) } : { set: false }; });
-ipcMain.handle('ai-key-del', async () => { try { fs.unlinkSync(GEM_F()); } catch (e) { } return true; });
-ipcMain.handle('ai-test', async () => { const k = await gemKey(); return k ? ai.test(k) : { ok: false, err: 'Anahtar kayıtlı değil.' }; });
+ipcMain.handle('ai-key-status', async () => { const k = await claKey(); return k ? { set: true, masked: k.slice(0, 10) + '•••' + k.slice(-3) } : { set: false }; });
+ipcMain.handle('ai-key-del', async () => { try { fs.unlinkSync(CLA_F()); } catch (e) { } return true; });
+ipcMain.handle('ai-test', async (e, model) => { const k = await claKey(); return k ? CL.test(k, mdl(model)) : { ok: false, err: 'Anahtar kayıtlı değil.' }; });
 ipcMain.handle('fund-fees', async (e, codes) => { if (!Array.isArray(codes)) return {}; try { return await sources.fundFeesMany(codes.slice(0, 15)); } catch (err) { return { err: String(err.message || err) }; } });
 ipcMain.handle('ai-chat', async (e, q) => {
-  const k = await gemKey(); if (!k) return { err: 'Gemini anahtarı kayıtlı değil. Ayarlar → Yapay zekâ.' };
+  const k = await claKey(); if (!k) return { err: 'Claude anahtarı kayıtlı değil. Ayarlar → Yapay zekâ.' };
   if (!q || typeof q.system !== 'string' || !Array.isArray(q.messages) || q.messages.length > 60 || JSON.stringify(q.messages).length > 200000) return { err: 'Geçersiz istek.' };
-  try { return await ai.chat(k, { system: q.system, messages: q.messages, search: !!q.search }); } catch (err) { return { err: String(err.message || err) }; }
+  try { return await CL.chat(k, { system: q.system, messages: q.messages, search: !!q.search, model: mdl(q.model) }); } catch (err) { return { err: String(err.message || err) }; }
 });
 ipcMain.handle('ai-ask', async (e, q) => {
-  const k = await gemKey(); if (!k) return { err: 'Gemini anahtarı kayıtlı değil. Ayarlar → Yapay zekâ.' };
+  const k = await claKey(); if (!k) return { err: 'Claude anahtarı kayıtlı değil. Ayarlar → Yapay zekâ.' };
   if (!q || typeof q.prompt !== 'string' || typeof q.system !== 'string' || q.prompt.length > 60000) return { err: 'Geçersiz istek.' };
   if (q.image != null && (typeof q.image !== 'string' || q.image.length > 4e6 || !/^[A-Za-z0-9+/=]+$/.test(q.image))) return { err: 'Geçersiz resim.' };
-  try { return await ai.ask(k, { system: q.system, prompt: q.prompt, maxTokens: q.maxTokens, image: q.image || undefined }); } catch (err) { return { err: String(err.message || err) }; }
+  try { return await CL.ask(k, { system: q.system, prompt: q.prompt, maxTokens: q.maxTokens, image: q.image || undefined, model: mdl(q.model) }); } catch (err) { return { err: String(err.message || err) }; }
 });
 ipcMain.handle('evds-test', async () => { const k = await evdsKey(); if (!k) return { ok: false, err: 'Anahtar kayıtlı değil.' }; try { return await sources.evdsTest(k); } catch (err) { return { ok: false, err: String(err.message || err) }; } });
 // Yedek doğrulama: en son günlük yedeği aç, sayıları bugünkü veriyle karşılaştır

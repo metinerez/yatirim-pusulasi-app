@@ -22,7 +22,8 @@ const api = core.makeApi(sources);
 // PC ↔ telefon eşitlemesi (Dropbox); anahtar uygulamanın kendi deposunda
 const syncStore = { get: async n => { const v = (await Preferences.get({ key: 'es-' + n })).value; return v ? JSON.parse(v) : null; }, set: async (n, v) => Preferences.set({ key: 'es-' + n, value: JSON.stringify(v) }), del: async n => Preferences.remove({ key: 'es-' + n }) };
 const cbSync = [];
-const AI = require('../ai');
+const CL = require('../claude');   // Claude (Anthropic) API; anahtar yalnız bu telefonda (Preferences 'claude')
+Preferences.remove({ key: 'gemini' }).catch(() => { });   // Gemini kaldırıldı (1.41.0)
 const syncer = require('../sync').makeSync({ store: syncStore, dev: 'telefon', getData: () => data, openUrl: u => Browser.open({ url: u }),
   applied: async (added, info) => { await write(); emitData(); cbSync.forEach(f => f(info)); if (added.length) setTimeout(() => refresh('eşitleme', added), 1500); } });
 let syncT = null; const syncSoon = ms => { clearTimeout(syncT); syncT = setTimeout(() => syncer.sync('değişiklik').then(r => cbSync.forEach(f => f(r))), ms); };
@@ -150,13 +151,13 @@ window.pusula = {
   bulkPrices: async syms => { let cache = {}; try { cache = JSON.parse((await Filesystem.readFile({ path: 'toplu-fiyat.json', directory: Directory.Cache, encoding: Encoding.UTF8 })).data); } catch (e) { } const out = await api.bulkPrices(syms, cache); if (out) try { await Filesystem.writeFile({ path: 'toplu-fiyat.json', directory: Directory.Cache, data: JSON.stringify(cache), encoding: Encoding.UTF8 }); } catch (e) { } return out; },
   // EVDS anahtarı: yalnızca bu telefonda, uygulamanın kendi deposunda
   evdsKeySet: async k => { if (typeof k !== 'string' || !/^[A-Za-z0-9]{6,80}$/.test(k.trim())) return { ok: false, err: 'Anahtar biçimi geçersiz (yalnız harf ve rakam).' }; k = k.trim(); await Preferences.set({ key: 'evds', value: k }); try { const t = await sources.evdsTest(k); return { ok: true, test: t, enc: false }; } catch (e) { return { ok: true, testErr: String(e.message || e), enc: false }; } },
-  aiKeySet: async k => { k = AI.clean(k); if (!AI.keyOk(k)) return { ok: false, err: 'Anahtar biçimi tanınmadı. AI Studio\'daki anahtarın tamamını (AIza… ya da AQ.… ile başlayan) kopyalayıp yapıştır.' }; const t = await AI.test(k); if (!t.ok) return t; await Preferences.set({ key: 'gemini', value: k }); return { ...t, enc: true }; },
-  aiKeyStatus: async () => { const k = (await Preferences.get({ key: 'gemini' })).value; return k ? { set: true, masked: k.slice(0, 4) + '•••' + k.slice(-3) } : { set: false }; },
-  aiKeyDel: async () => { await Preferences.remove({ key: 'gemini' }); return true; },
-  aiChat: async q => { const k = (await Preferences.get({ key: 'gemini' })).value; if (!k) return { err: 'Gemini anahtarı kayıtlı değil. Daha → Ayarlar → Yapay zekâ.' }; try { return await AI.chat(k, q); } catch (e) { return { err: String(e.message || e) }; } },
+  aiKeySet: async (k, m) => { k = CL.clean(k); if (!CL.keyOk(k)) return { ok: false, err: 'Anahtar biçimi tanınmadı. Claude Console\'daki API anahtarının tamamını (sk-ant- ile başlar) kopyalayıp yapıştır.' }; const t = await CL.test(k, m); if (!t.ok) return t; await Preferences.set({ key: 'claude', value: k }); return { ...t, enc: true }; },
+  aiKeyStatus: async () => { const k = (await Preferences.get({ key: 'claude' })).value; return k ? { set: true, masked: k.slice(0, 10) + '•••' + k.slice(-3) } : { set: false }; },
+  aiKeyDel: async () => { await Preferences.remove({ key: 'claude' }); return true; },
+  aiChat: async q => { const k = (await Preferences.get({ key: 'claude' })).value; if (!k) return { err: 'Claude anahtarı kayıtlı değil. Daha → Ayarlar → Yapay zekâ.' }; try { return await CL.chat(k, q); } catch (e) { return { err: String(e.message || e) }; } },
   fundFees: async codes => { if (!Array.isArray(codes)) return {}; try { return await sources.fundFeesMany(codes.slice(0, 15)); } catch (e) { return { err: String(e.message || e) }; } },
-  aiTest: async () => { const k = (await Preferences.get({ key: 'gemini' })).value; return k ? AI.test(k) : { ok: false, err: 'Anahtar kayıtlı değil.' }; },
-  aiAsk: async q => { const k = (await Preferences.get({ key: 'gemini' })).value; if (!k) return { err: 'Gemini anahtarı kayıtlı değil. Daha → Ayarlar → Yapay zekâ.' }; try { return await AI.ask(k, q); } catch (e) { return { err: String(e.message || e) }; } },
+  aiTest: async m => { const k = (await Preferences.get({ key: 'claude' })).value; return k ? CL.test(k, m) : { ok: false, err: 'Anahtar kayıtlı değil.' }; },
+  aiAsk: async q => { const k = (await Preferences.get({ key: 'claude' })).value; if (!k) return { err: 'Claude anahtarı kayıtlı değil. Daha → Ayarlar → Yapay zekâ.' }; try { return await CL.ask(k, q); } catch (e) { return { err: String(e.message || e) }; } },
   evdsKeyStatus: async () => { const k = (await Preferences.get({ key: 'evds' })).value; return k ? { set: true, masked: k.slice(0, 3) + '•••' + k.slice(-2) } : { set: false }; },
   evdsKeyDel: async () => { await Preferences.remove({ key: 'evds' }); return true; },
   evdsTest: async () => { const k = (await Preferences.get({ key: 'evds' })).value; if (!k) return { ok: false, err: 'Anahtar kayıtlı değil.' }; try { return await sources.evdsTest(k); } catch (e) { return { ok: false, err: String(e.message || e) }; } },

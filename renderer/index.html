@@ -199,7 +199,7 @@ html.android .sech{margin:22px 0 10px}html.android .anaTop{margin-top:12px;gap:1
 @media(min-width:1000px){body.dk header .top .tools{flex-wrap:nowrap}}
 @media(min-width:1000px) and (max-width:1280px){body.dk #st>span{display:none}body.dk #st{padding:0 10px;height:42px}}
 @media(min-width:1000px) and (max-width:1120px){body.dk #refBtn .rft{display:none}body.dk #refBtn{padding:0 12px}}
-/* Asistan (Gemini sohbet) */
+/* Asistan (Claude sohbet) */
 #chLog{display:flex;flex-direction:column;gap:12px;max-height:min(62vh,720px);overflow:auto;padding:4px 2px 12px}
 .chm{max-width:min(760px,92%);padding:10px 14px;border-radius:14px;font-size:14.5px;line-height:1.55;overflow-wrap:anywhere}
 .chm.u{align-self:flex-end;background:var(--ink);color:var(--bg);border-bottom-right-radius:4px}
@@ -504,14 +504,14 @@ html.android #hlPanel{position:fixed;left:auto;right:10px;top:calc(70px + env(sa
 </section>
 
 <section data-v="asistan">
-  <div class="row" style="justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Asistan <span class="sm mut" style="font-weight:600">Google Gemini</span></h2><button type="button" class="ghost sm" id="chNew">Yeni sohbet</button></div>
+  <div class="row" style="justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Asistan <span class="sm mut" style="font-weight:600">Claude</span></h2><button type="button" class="ghost sm" id="chNew">Yeni sohbet</button></div>
   <div class="card" id="chBox" style="margin-top:14px"><div id="chLog" aria-live="polite"></div>
     <div id="chComp"><textarea id="chIn" rows="2" placeholder="Sorunu yaz… (Enter gönderir, Shift+Enter yeni satır)"></textarea>
       <div class="row" style="gap:10px 14px;flex-wrap:wrap;align-items:center;margin-top:8px">
-        <label class="chk-l sm"><input type="checkbox" id="chSearch"> İnternette ara</label>
+        <input type="checkbox" id="chSearch" hidden>
         <label class="sm" for="chSym">Varlık verisi ekle</label><select id="chSym" style="max-width:220px"></select>
         <span style="flex:1"></span><button type="button" class="sm" id="chSend">Gönder</button></div></div></div>
-  <p class="xs mut" style="margin-top:10px">Sohbet yalnızca bu cihazda saklanır. Gemini'ye yalnızca yazdığın ve eklemeyi seçtiğin herkese açık varlık verisi gider; adet, tutar, maliyet ve portföy dağılımın gönderilmez. Yapay zekâ yanılabilir; yatırım tavsiyesi değildir.</p>
+  <p class="xs mut" style="margin-top:10px">Sohbet yalnızca bu cihazda saklanır. Claude'a yalnızca yazdığın ve eklemeyi seçtiğin herkese açık varlık verisi gider; adet, tutar, maliyet ve portföy dağılımın gönderilmez. Yapay zekâ yanılabilir; yatırım tavsiyesi değildir.</p>
 </section>
 <section data-v="bes">
   <div class="row" style="justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Bireysel emeklilik (BES)</h2><span class="sm mut">Portföy toplamından, risk ve dengeleme hesaplarından ayrı tutulur</span></div>
@@ -545,7 +545,7 @@ html.android #hlPanel{position:fixed;left:auto;right:10px;top:calc(70px + env(sa
 
 <section data-v="veri">
   <div class="card" style="margin-bottom:24px"><h3>Veri sağlığı</h3><div id="hlBox"></div></div>
-  <div class="card" style="margin-bottom:24px" id="aiSet"><h3>Yapay zekâ (Google Gemini)</h3><div id="aiBox"><p class="sm mut" style="margin:0">Yükleniyor…</p></div></div>
+  <div class="card" style="margin-bottom:24px" id="aiSet"><h3>Yapay zekâ (Claude)</h3><div id="aiBox"><p class="sm mut" style="margin:0">Yükleniyor…</p></div></div>
   <div class="card" style="margin-bottom:24px"><h3>TCMB veri servisi (EVDS)</h3><div id="evBox"><p class="sm mut" style="margin:0">Yalnızca masaüstü uygulamasında.</p></div></div>
   <div class="grid g2">
     <div class="card">
