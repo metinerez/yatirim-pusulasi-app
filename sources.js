@@ -1076,7 +1076,7 @@ async function refreshAll(data, progress, only) {
     try {
       let rows = null;
       if (a.type === 'hisse') {
-        const retry = !a.noAuto || want || !a.noAutoAt || now - Date.parse(a.noAutoAt) > 7 * 864e5 || a.noAutoAt < '2026-12-28T12:00';   // 1.41.1: BYF (.F) ve sertifika (.E) eşlemesi için bir kez yeniden dene
+        const retry = !a.noAuto || want || !a.noAutoAt || now - Date.parse(a.noAutoAt) > 7 * 864e5 || a.noAutoAt < '2026-12-29T12:00';   // 1.41.1–1.41.2: BYF (.F), sertifika (.E/.G) ve BIST bülteni eşlemesi için bir kez yeniden dene
         if (retry) {
           progress && progress(`${a.sym} (BIST)`);
           try {
