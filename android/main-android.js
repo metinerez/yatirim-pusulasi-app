@@ -207,13 +207,13 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
   // Test ve kısayol bağlantıları: yatirimpusulasi://ornek (yalnız boş uygulamada örnek veri), yatirimpusulasi://git/<sayfa>
   App.addListener('appUrlOpen', async ev => {
     const u = String(ev.url || '');
+    if (/\/\/ornek/.test(u) && testOk(u)) setTimeout(async () => { try { const f = await sources.bistFind('DMLKT'), h = f ? await sources.bistHist(f.code, null) : []; console.log('PUSULA_BIST ' + JSON.stringify({ f, n: h.length, son: h[h.length - 1] })); } catch (e) { console.log('PUSULA_BIST HATA ' + (e && e.message)); } }, 5000);
     if (/\/\/ornek/.test(u) && testOk(u) && !(data && data.txns && Object.keys(data.txns).length)) { const r = await (window.CapacitorWebFetch || fetch)('/data/ornek-test.json'), demo = await r.json(); data = { ...(data || {}), assets: { ...((data && data.assets) || {}), ...demo.assets }, txns: demo.txns }; await write(); emitData(); setTimeout(() => refresh('örnek veri'), 1500); return; }
     const m = u.match(/\/\/git\/([a-z0-9-]+)/i); if (m) { location.hash = m[1]; setTimeout(() => scrollTo(0, 0), 300); }
     const an = u.match(/\/\/analiz\/([A-Za-z0-9.-]+)/); if (an && window.pusulaGo) window.pusulaGo(an[1].toUpperCase());
     if (/\/\/guncelle/.test(u)) refresh('test');
     // Test: uygulama kendini eski sürüm sanıp yayındaki APK'yı indirir ve kurulum ekranını açar
     if (/\/\/guncellemetest/.test(u) && testOk(u)) { await updateCheck(true, '0.0.1'); for (let k = 0; k < 60 && updateInfo && updateInfo.state !== 'ready'; k++) { if (updateInfo.state === 'ask' || updateInfo.state === 'available') updDownload(); await new Promise(r => setTimeout(r, 2000)); } console.log('GUNCELLEME_TEST ' + JSON.stringify(updateInfo)); if (updateInfo && updateInfo.state === 'ready') { const ok = await updateInstall(); console.log('GUNCELLEME_TEST kurulum açıldı ' + ok); } }
-    if (/\/\/ornek/.test(u) && testOk(u)) setTimeout(async () => { try { const f = await sources.bistFind('DMLKT'), h = f ? await sources.bistHist(f.code, null) : []; console.log('PUSULA_BIST ' + JSON.stringify({ f, n: h.length, son: h[h.length - 1] })); } catch (e) { console.log('PUSULA_BIST HATA ' + (e && e.message)); } }, 5000);
     if (/\/\/dropboxtest/.test(u) && testOk(u)) { try { await syncStore.set('dropbox-pkce', { v: 'testdogrulayici0123456789abcdefghijklmnopqrstuvwxyz', at: Date.now() }); const r = await syncer.connect('gecersizkod1234567890'); console.log('PUSULA_DBX ' + JSON.stringify(r)); } catch (e) { console.log('PUSULA_DBX hata ' + (e.message || e)); } }
     if (/\/\/bgtest/.test(u) && testOk(u)) { const r = await window.pusula.bgTest(); console.log('ARKAPLAN test tetiklendi ' + r); }
   });
