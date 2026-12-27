@@ -1036,16 +1036,25 @@ async function refreshAll(data, progress, only) {
     try {
       let rows = null;
       if (a.type === 'hisse') {
-        const retry = !a.noAuto || want || !a.noAutoAt || now - Date.parse(a.noAutoAt) > 7 * 864e5;
+        const retry = !a.noAuto || want || !a.noAutoAt || now - Date.parse(a.noAutoAt) > 7 * 864e5 || a.noAutoAt < '2026-12-28T12:00';   // 1.41.1: BYF (.F) ve sertifika (.E) eşlemesi için bir kez yeniden dene
         if (retry) {
           progress && progress(`${a.sym} (BIST)`);
           try {
             if (a.mkt === 'US') { const r = await usStock(a.src || a.sym, rangeFor(a)); rows = r.rows; if (r.fx) patch.fx = r.fx; patch.cur = r.cur; if (!a.name && r.name) patch.name = r.name; }
+            else if (a.isy) { rows = await bistBackup(a.isy, a.px && a.px.length > 30 ? 100 : 1825); if (!rows.length) throw new Error('veri yok'); }   // Yahoo'da olmayan araç: İş Yatırım
             else rows = await yahoo(a.src || `${a.sym}.IS`, rangeFor(a));
             if (a.noAuto) { patch.noAuto = false; }
           }
           catch (e) {
-            if (/404|veri yok/.test(String(e.message || e))) { patch.noAuto = true; patch.noAutoAt = new Date().toISOString(); if (!a.noAuto) errors.push(`${a.sym}: otomatik fiyat kaynağı yok (gayrimenkul sertifikası, varant gibi araçlar Yahoo'da bulunmuyor) — fiyatı Veri ve ayarlar → Son fiyatları hızlı güncelle ile girebilirsin`); }
+            const nf = /404|veri yok|not found/i.test(String(e.message || e));
+            // Borsa İstanbul eki: BYF'ler ".F" (GMSTR.F → Yahoo GMSTR.IS), gayrimenkul sertifikaları ".E" (DMLKT.E). Kullanıcı "GMSTRF" ya da "GMSTR.F" yazmış olabilir.
+            const base = String(a.sym).toUpperCase().replace(/\.(F|E|IS)$/, ''), alts = [...new Set([base, /^[A-Z]{4,5}[FE]$/.test(base) ? base.slice(0, -1) : null].filter(Boolean))];
+            if (nf && a.mkt !== 'US' && !a.src && !a.isy) {
+              for (const c of alts) { if (rows) break; try { const r = await yahoo(c + '.IS', '5y'); if (r && r.length) { rows = r; patch.src = c + '.IS'; patch.noAuto = false; } } catch (x) { } }
+              for (const c of [...alts, ...alts.map(x => x + '.E'), ...alts.map(x => x + '.F')]) { if (rows) break; try { const r = await bistBackup(c, 1825); if (r && r.length) { rows = r; patch.isy = c; patch.noAuto = false; patch.pxYedek = { src: 'İş Yatırım', at: new Date().toISOString() }; } } catch (x) { } }
+            }
+            if (rows) { /* eşleme bulundu */ }
+            else if (nf) { patch.noAuto = true; patch.noAutoAt = new Date().toISOString(); if (!a.noAuto) errors.push(`${a.sym}: otomatik fiyat kaynağı yok (gayrimenkul sertifikası, varant gibi araçlar Yahoo'da bulunmuyor) — fiyatı Veri ve ayarlar → Son fiyatları hızlı güncelle ile girebilirsin`); }
             else {
               let b = null; try { b = await priceBackup(a); } catch (e2) { }
               const ok = b && backupOk(a.px, b.rows);
