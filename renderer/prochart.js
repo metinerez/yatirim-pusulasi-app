@@ -112,7 +112,7 @@
     let aiLines = [];
     const setAiLevels = L => { aiLines.forEach(x => { try { main.removePriceLine(x); } catch (e) { } }); aiLines = (L || []).filter(x => x && x.v > 0).slice(0, 8).map(x => main.createPriceLine({ price: x.v, color: T.cpi, lineWidth: 1, lineStyle: LW.LineStyle.SparseDotted, axisLabelVisible: true, title: x.t || 'AI' })); };
     // Gemini için resim: kendi işlemlerin ve yapay zekâ çizgileri çıkarılır
-    const shot = () => { markers.setMarkers(mk(sigM)); let url = null; try { url = chart.takeScreenshot().toDataURL('image/png'); } catch (e) { } markers.setMarkers(mk([...sigM, ...txM])); return url; };
+    const shot = () => { markers.setMarkers(mk(sigM)); let url = null; try { let cv = chart.takeScreenshot(); if (cv.width > 1280) { const k = 1280 / cv.width, c2 = document.createElement('canvas'); c2.width = 1280; c2.height = Math.round(cv.height * k); const g = c2.getContext('2d'); g.fillStyle = getComputedStyle(document.body).backgroundColor || '#fff'; g.fillRect(0, 0, c2.width, c2.height); g.drawImage(cv, 0, 0, c2.width, c2.height); cv = c2; } url = cv.toDataURL('image/png'); } catch (e) { } markers.setMarkers(mk([...sigM, ...txM])); return url; };
     // Gemini için sayısal özet (görünen aralığın son kısmı)
     const summary = (k = 80) => { const s = Math.max(0, n - k), r4 = v => v == null ? null : +(+v).toPrecision(6);
       return { zamanDilimi: tf === 'D' ? 'günlük' : tf === 'W' ? 'haftalık' : 'aylık', mumlar: B.slice(s).map(b => [b.d, r4(b.o), r4(b.h), r4(b.l), r4(b.c), Math.round(b.v)]),

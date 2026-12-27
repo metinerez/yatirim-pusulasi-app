@@ -50,7 +50,7 @@ async function ask(key, { system, prompt, maxTokens = 2048, image }) {   // imag
       });
       const c = j.candidates && j.candidates[0], text = c && c.content && (c.content.parts || []).map(p => p.text || '').join('');
       if (!text) { last = new Error(c && c.finishReason ? 'Yanıt boş (' + c.finishReason + ')' : 'Yanıt boş'); continue; }
-      return { text, model: m, usage: j.usageMetadata || null };
+      return { text, model: m, usage: j.usageMetadata || null, finish: c.finishReason || null };
     } catch (e) {
       last = e;
       if (e.status === 429) throw new Error('Ücretsiz Gemini kotası şimdilik doldu. Birkaç dakika (günlük sınırsa yarın) sonra yeniden dene.');
