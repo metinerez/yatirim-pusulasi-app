@@ -174,10 +174,28 @@ const SUB = {
   ...(window.pusula && window.pusula.platform === 'android' ? { piyasa: [['emtia', 'Emtia'], ['coin', 'Kripto'], ['analiz', 'Analiz', 'emtia']] } : {}),
   plan: [['plan', 'Plan ve risk'], ['bes', 'BES'], ['makro', 'Türkiye makro'], ['vergi', 'Vergi'], ['rapor', 'Aylık rapor']]
 };
-function goAnaliz(sym) { if (!S.assets[sym]) return; selA = sym; aType = S.assets[sym].type; if (location.hash === '#analiz') route(); else location.hash = 'analiz'; }
+// Analiz sayfası adresi #analiz/SEMBOL: her açılış geçmişe girer; geri tuşu (Android geri ya da ← bağlantısı) bir önceki ekrana (ör. hissesine bakılan fona) döner
+function goAnaliz(sym) { if (!S.assets[sym]) return; selA = sym; aType = S.assets[sym].type; const h = '#analiz/' + encodeURIComponent(sym); if (location.hash === h) route(); else location.hash = h.slice(1); }
+const NAVH = [];   // [{ h: tam adres, y: kaydırma }] — geri dönüşte kaydırma yeri geri gelir
+let aFrom = null;   // analizden analize geçildiyse önceki varlık
+// Bildirime dokunulunca: varlığı varsa analizine, yoksa (günlük özet vb.) bildirim merkezine. Veri henüz yüklenmediyse kısa süre bekler
+window.pusulaNotifTap = async sym => {
+  for (let k = 0; k < 40 && !(S.assets && Object.keys(S.assets).length); k++) await new Promise(r => setTimeout(r, 250));
+  sym = String(sym || '').toUpperCase(); if (sym && S.assets[sym]) { goAnaliz(sym); return 'analiz'; }
+  if (location.hash !== '#ana') location.hash = 'ana'; await new Promise(r => setTimeout(r, 400));
+  const p = $('#bellPanel'), b = $('#bell'); if (!p) return 'yok'; if (ANDROID && window.pusula.bgLog) await bgPull().catch(() => { }); p.hidden = false; if (b) b.setAttribute('aria-expanded', true); nbRender(); return 'merkez';
+};
 window.pusulaGo = goAnaliz; window.pusulaLT = () => lookThroughNow();
 function route() {
-  let h = location.hash.slice(1); h = ALIAS[h] || h; hash = VIEWS.includes(h) ? h : 'ana';
+  const full = location.hash || '#ana', prevView = view, prevSel = selA; let back = false;
+  if (NAVH.length) NAVH[NAVH.length - 1].y = scrollY;
+  if (NAVH.length > 1 && NAVH[NAVH.length - 2].h === full) { NAVH.pop(); back = true; } else if (!NAVH.length || NAVH[NAVH.length - 1].h !== full) { NAVH.push({ h: full, y: 0 }); if (NAVH.length > 40) NAVH.shift(); }
+  let h = location.hash.slice(1); const am = h.match(/^analiz\/(.+)$/);
+  if (am) { const sy = decodeURIComponent(am[1]); if (S.assets[sy]) { selA = sy; aType = S.assets[sy].type; } h = 'analiz'; }
+  h = ALIAS[h] || h; hash = VIEWS.includes(h) ? h : 'ana';
+  aFrom = h === 'analiz' && prevView === 'analiz' && prevSel && prevSel !== selA && NAVH.length > 1 && /^#analiz\//.test(NAVH[NAVH.length - 2].h) ? (back ? null : prevSel) : (h === 'analiz' && back ? aFrom : null);
+  if (back && h === 'analiz' && NAVH.length > 1 && /^#analiz\//.test(NAVH[NAVH.length - 2].h)) aFrom = decodeURIComponent(NAVH[NAVH.length - 2].h.slice(8));
+  route.restoreY = back ? NAVH[NAVH.length - 1].y : 0;
   curType = CLS[hash] || null; view = curType ? 'sinif' : hash;
   if (view === 'analiz' && !aType) aType = S.assets[selA]?.type || 'fon';
   document.querySelectorAll('section[data-v]').forEach(s => s.classList.toggle('on', s.dataset.v === view)); document.body.dataset.view = view; scrollTo(0, 0);
@@ -188,6 +206,7 @@ function route() {
   sn.hidden = !sub; if (sub) sn.innerHTML = sub.map(([v, l, t]) => `<a href="#${v}"${t ? ` data-at="${t}"` : ''} class="${(v === view || (v === hash && !t)) && (!t || t === aType) ? 'on' : ''}">${l}</a>`).join('');
   if (curType && !$('#txSym').value) $('#txType').value = curType;
   render();
+  if (route.restoreY) { const y = route.restoreY; requestAnimationFrame(() => scrollTo(0, y)); setTimeout(() => scrollTo(0, y), 250); }
 }
 let raf = 0;
 function renderNow() { try { if (DESK && window.deskStatus) setSt(...window.deskStatus()); renderLists(); try { rHlChip(); } catch (x) { } ({ varliklar: rVarlik, ana: rAna, sinif: () => rSinif(curType), analiz: rAnaliz, mali: rMali, dolayli: rDolayli, radar: rRadar, fonsec: rFonsec, incele: rIncele, vergi: rVergi, rapor: rRapor, makro: rMakro, sintest: rSintest, plan: rPlan, veri: rVeri, karne: rKarne, asistan: rAsistan, bes: rBes })[view](); } catch (e) { console.error(e); } }
@@ -1107,7 +1126,7 @@ function rAnaliz0() {
   fillSel($('#aSel'), list, selA); $('#aSelL').textContent = ({ fon: 'Fon', hisse: 'Hisse', emtia: 'Emtia', coin: 'Kripto' })[aType] || 'Varlık';
   document.querySelectorAll('#rng button').forEach(b => b.classList.toggle('on', +b.dataset.r === range));
   const a = S.assets[selA], body = $('#aBody');
-  { const t = a?.type; $('#aBack').href = '#' + (CLS_HASH[t] || 'ana'); $('#aBack').textContent = '← ' + (CLS_AD[t] || 'Ana sayfa'); document.querySelectorAll('#nav a').forEach(x => x.classList.toggle('on', x.dataset.t === CLS_HASH[t])); }
+  { const t = a?.type, fb = aFrom && S.assets[aFrom] ? aFrom : null; $('#aBack').href = fb ? '#analiz/' + encodeURIComponent(fb) : '#' + (CLS_HASH[t] || 'ana'); $('#aBack').dataset.hb = fb ? '1' : ''; $('#aBack').textContent = '← ' + (fb ? fb : (CLS_AD[t] || 'Ana sayfa')); document.querySelectorAll('#nav a').forEach(x => x.classList.toggle('on', x.dataset.t === CLS_HASH[t])); }
   if (!a) { body.innerHTML = `<div class="empty">Henüz varlık yok. <a href="#veri">Excel yükle</a> ya da <a href="#fonlar">işlem ekle</a>.</div>`; return; }
   const s = sig(a), t = s.comb?.t;
   if (!t) { body.innerHTML = `<div class="empty">${esc(a.sym)} için ${a.px?.length || 0} günlük fiyat var; teknik analiz için en az 30 gün gerekli. <a href="#veri">Fiyat geçmişi ekle</a>.</div>${a.type === 'fon' ? '<div style="margin-top:22px">' + fundDailyCard(a) + fundHoldCard(a) + '</div>' : ''}${insightGrid(a)}${newsCardHtml(a)}`; if (a.type === 'fon') fundLiveFill(a); if (a.type === 'hisse') { const b = $('#aBody'); b.insertAdjacentHTML('afterbegin', `<div id="riskTop">${riskBanner(a)}</div>`); pressFill(a); } return; }
@@ -1167,7 +1186,9 @@ function rAnaliz0() {
   if (mountPro($('#fP'), a, t, tx, hist)) { $('#fP').classList.add('pcWrap'); $('#fR').hidden = true; $('#fM').hidden = true; drawSub($('#fS svg'), a, t, 'score', hist); try { rChartAI(); } catch (e) { } }
   else { drawPrice($('#fP'), a, t, tx, hist); drawSub($('#fS svg'), a, t, 'score', hist); drawSub($('#fR svg'), a, t, 'rsi'); drawSub($('#fM svg'), a, t, 'macd'); }
 }
-$('#aSel').addEventListener('change', e => { selA = e.target.value; render(); });
+$('#aSel').addEventListener('change', e => { selA = e.target.value; aFrom = null; try { history.replaceState(null, '', '#analiz/' + encodeURIComponent(selA)); if (NAVH.length) NAVH[NAVH.length - 1].h = location.hash; } catch (x) { } render(); });
+// ← önceki varlık: tarayıcı geçmişinde bir adım geri (Android geri tuşuyla aynı)
+$('#aBack').addEventListener('click', e => { if ($('#aBack').dataset.hb) { e.preventDefault(); history.back(); } });
 $('#rng').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { range = +b.dataset.r; render(); } });
 
 /* ================= Portföy düzeyinde risk ölçümü ================= */
@@ -1420,7 +1441,7 @@ var NB = null, APPV = ''; if (window.pusula && window.pusula.version) window.pus
 function nbLoad() { if (NB) return NB; try { NB = JSON.parse(localStorage.getItem('bildirimMerkezi') || '[]'); } catch (e) { NB = []; } return NB; }
 function nbSave() { try { localStorage.setItem('bildirimMerkezi', JSON.stringify(NB.slice(0, 150))); } catch (e) { } nbBadge(); }
 function nbAdd(o) { nbLoad(); const id = o.id || (o.title + '|' + o.body).slice(0, 160); if (NB.some(x => x.id === id)) return false; NB.unshift({ id, at: o.at || Date.now(), title: o.title, body: o.body || '', sym: o.sym || null, read: false }); NB.sort((a, b) => b.at - a.at); nbSave(); return true; }
-function pushNotif(title, body, sym, silent) { const fresh = nbAdd({ title, body, sym }); if (fresh && !silent && DESK) window.pusula.notify(title, body); if ($('#bellPanel') && !$('#bellPanel').hidden) nbRender(); }
+function pushNotif(title, body, sym, silent) { const fresh = nbAdd({ title, body, sym }); if (fresh && !silent && DESK) window.pusula.notify(title, body, sym); if ($('#bellPanel') && !$('#bellPanel').hidden) nbRender(); }
 function nbBadge() { const n = nbLoad().filter(x => !x.read).length, b = $('#bellN'); if (!b) return; b.hidden = !n; b.textContent = n > 99 ? '99+' : n; }
 function nbRender() {
   const p = $('#bellPanel'); if (!p) return; const L = nbLoad().slice(0, 60);
@@ -2664,7 +2685,7 @@ function fundHoldCard(a) {
     ${ch && ch.removed.length ? `<p class="sm" style="margin:10px 0 0"><span class="dn">Çıkanlar:</span> ${ch.removed.slice(0, 8).map(i => esc(i.name || i.code)).join(', ')}</p>` : ''}
     <div class="grid g2" style="margin-top:16px">${sectorCard(lt1.rows, 'Sektör dağılımı', 'Fon')}<div class="card"><h3>Ülke ve varlık sınıfı</h3>${bars(lt1.byCc.slice(0, 8), lt1.total)}<div style="margin-top:12px">${bars(lt1.byCat.slice(0, 6), lt1.total)}</div></div></div></div>`;
 }
-document.addEventListener('click', e => { const a = e.target.closest('#subnav a[data-at]'); if (a) { aType = a.dataset.at; if (selA && S.assets[selA]?.type !== aType) selA = null; if (location.hash === '#analiz') { e.preventDefault(); route(); } } });
+document.addEventListener('click', e => { const a = e.target.closest('#subnav a[data-at]'); if (a) { aType = a.dataset.at; if (selA && S.assets[selA]?.type !== aType) selA = null; if (/^#analiz(\/|$)/.test(location.hash)) { e.preventDefault(); history.replaceState(null, '', '#analiz'); route(); } } });
 document.addEventListener('click', async e => { const b = e.target.closest('[data-hfetch]'); if (!b) return; b.disabled = true; b.textContent = 'Getiriliyor…'; try { await pRefresh([b.dataset.hfetch]); } catch (err) { toast('Getirilemedi: ' + (err.message || err)); } });
 
 /* ---- Kendi senaryonu kur (stres testi) ---- */

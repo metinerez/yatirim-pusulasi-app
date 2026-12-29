@@ -6,7 +6,7 @@ const KV = { get: k => { try { const r = CapacitorKV.get(k); const v = r && (r.v
 const pad = n => String(n).padStart(2, '0');
 function local(cfg) { const d = new Date(Date.now() + ((cfg && cfg.tz) || 180) * 60000); return { day: `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`, hm: d.getUTCHours() * 60 + d.getUTCMinutes(), wd: d.getUTCDay(), d }; }
 let nid = Math.floor(Date.now() / 1000) % 100000, LOG = [];
-function notify(title, body, extra) { LOG.push({ id: Date.now() + '-' + nid, at: Date.now(), title: String(title).slice(0, 80), body: String(body).slice(0, 400), sym: extra && extra.sym || null }); extra = extra && extra.sym ? {} : extra; try { CapacitorNotifications.schedule([{ id: nid++, title: String(title).slice(0, 80), body: String(body).slice(0, 400), ...(extra || {}) }]); } catch (e) { console.log('bildirim hatası ' + e); } }
+function notify(title, body, extra) { LOG.push({ id: Date.now() + '-' + nid, at: Date.now(), title: String(title).slice(0, 80), body: String(body).slice(0, 400), sym: extra && extra.sym || null }); const sym = extra && extra.sym ? String(extra.sym).slice(0, 24) : ''; /* dokununca uygulama açılır, ilgili varlığa gider (actionTypeId ana etkinliğe iletilir) */ try { CapacitorNotifications.schedule([{ id: nid++, title: String(title).slice(0, 80), body: String(body).slice(0, 400), autoCancel: true, actionTypeId: 'pusula:' + sym }]); } catch (e) { console.log('bildirim hatası ' + e); } }
 const fmt = (v, d) => { const s = Math.abs(v).toFixed(d == null ? 2 : d).split('.'); s[0] = s[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.'); return (v < 0 ? '−' : '') + s.join(','); };
 const pct = r => (r >= 0 ? '+%' : '−%') + fmt(Math.abs(r) * 100, 1);
 async function yq(sym) {

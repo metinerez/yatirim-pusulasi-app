@@ -36,8 +36,23 @@ fs.writeFileSync(M, m);
   const MA = path.join(PK, 'MainActivity.java'); let ma = fs.readFileSync(MA, 'utf8');
   if (!ma.includes('WidgetBridge')) ma = ma.replace(/public class MainActivity extends BridgeActivity \{\s*\}/, 'public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(WidgetBridge.class);\n        super.onCreate(savedInstanceState);\n    }\n}');
   if (!ma.includes('WidgetBridge')) throw new Error('MainActivity uyarlanamadı');
+  // Arka plan bildirimine dokunulunca gelen ".NOTIFICATION_CLICKED" isteği, uygulamanın kendi bağlantısına (yatirimpusulasi://bildirim?t=…) çevrilir
+  if (!ma.includes('pusulaNotif')) ma = ma.replace('        registerPlugin(WidgetBridge.class);', '        setIntent(pusulaNotif(getIntent()));\n        registerPlugin(WidgetBridge.class);').replace(/\n\}\s*$/, `
+    @Override
+    public void onNewIntent(android.content.Intent intent) { super.onNewIntent(pusulaNotif(intent)); }
+    static android.content.Intent pusulaNotif(android.content.Intent i) {
+        if (i == null || !".NOTIFICATION_CLICKED".equals(i.getAction())) return i;
+        String t = i.getStringExtra("actionTypeId");
+        android.content.Intent v = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("yatirimpusulasi://bildirim?t=" + android.net.Uri.encode(t == null ? "" : t)));
+        v.setPackage(i.getPackage()); v.setFlags(i.getFlags()); return v;
+    }
+}
+`);
+  if (!ma.includes('onNewIntent')) throw new Error('MainActivity bildirim uyarlaması yapılamadı');
   fs.writeFileSync(MA, ma);
   let m2 = fs.readFileSync(M, 'utf8');
+  if (!m2.includes('.NOTIFICATION_CLICKED')) m2 = m2.replace(/(<data android:scheme="yatirimpusulasi" \/>\s*<\/intent-filter>)/, `$1\n            <intent-filter>\n                <action android:name=".NOTIFICATION_CLICKED" />\n                <category android:name="android.intent.category.DEFAULT" />\n            </intent-filter>`);
+  if (!m2.includes('.NOTIFICATION_CLICKED')) throw new Error('bildirim intent-filter eklenemedi');
   if (!m2.includes('PusulaWidget')) m2 = m2.replace('</application>', `    <receiver android:name=".PusulaWidget" android:exported="false" android:label="Yatırım Pusulası">\n            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>\n            <meta-data android:name="android.appwidget.provider" android:resource="@xml/pusula_widget_info" />\n        </receiver>\n    </application>`);
   fs.writeFileSync(M, m2);
 }

@@ -182,7 +182,7 @@ window.pusula = {
   pickBackupDir: notSup, backupNow: notSup, loginItem: notSup, openFolder: notSup,
   attachment: async o => { if (o && o.url) { try { await Browser.open({ url: o.url }); } catch (e) { window.open(o.url, '_blank'); } } return null; },
   updateStatus: async () => updateInfo, updateCheck: () => updateCheck(true), updateInstall, onUpdate: cb => cbUpdate.push(cb),
-  notify: async (title, body) => { try { const p = await LocalNotifications.checkPermissions(); if (p.display !== 'granted') await LocalNotifications.requestPermissions(); await LocalNotifications.schedule({ notifications: [{ id: Math.floor(Math.random() * 2e9), title: String(title).slice(0, 80), body: String(body).slice(0, 400) }] }); } catch (e) { } return true; },
+  notify: async (title, body, sym) => { try { const p = await LocalNotifications.checkPermissions(); if (p.display !== 'granted') await LocalNotifications.requestPermissions(); await LocalNotifications.schedule({ notifications: [{ id: Math.floor(Math.random() * 2e9), title: String(title).slice(0, 80), body: String(body).slice(0, 400), autoCancel: true, extra: { sym: sym ? String(sym).slice(0, 24) : '' } }] }); } catch (e) { } return true; },
   // Arka plan bildirimleri: ekran portföy özetini ve alarmları arka plan görevine iletir
   bgConfig: async cfg => { try { await BackgroundRunner.dispatchEvent({ label: BG, event: 'config', details: cfg }); return true; } catch (e) { console.log('ARKAPLAN config hatası ' + e); return false; } },
   bgPerm: async () => { try { const p = await BackgroundRunner.checkPermissions(); if (p.notifications !== 'granted') await BackgroundRunner.requestPermissions({ apis: ['notifications'] }); } catch (e) { } try { const q = await LocalNotifications.checkPermissions(); if (q.display !== 'granted') await LocalNotifications.requestPermissions(); } catch (e) { } return true; },
@@ -205,8 +205,13 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
   // Test bağlantıları yalnızca derlemeye özel rastgele anahtarla çalışır (başka uygulama ya da web sayfası tetikleyemesin)
   const TT = typeof __TEST_TOKEN__ !== 'undefined' ? __TEST_TOKEN__ : '', testOk = u => TT.length >= 16 && new RegExp('[?&]k=' + TT + '(&|$)').test(u);
   // Test ve kısayol bağlantıları: yatirimpusulasi://ornek (yalnız boş uygulamada örnek veri), yatirimpusulasi://git/<sayfa>
+  // Bildirime dokunma: uygulama içi bildirimler (LocalNotifications) ve arka plan bildirimleri (yatirimpusulasi://bildirim?t=pusula:SEMBOL)
+  const notifTap = async sym => { for (let k = 0; k < 40 && !window.pusulaNotifTap; k++) await new Promise(r => setTimeout(r, 250)); const r = window.pusulaNotifTap ? await window.pusulaNotifTap(sym) : 'hazır değil'; console.log('PUSULA_BILDIRIM_DOKUNMA ' + (sym || '-') + ' → ' + r); };
+  const notifUrl = u => { const m = String(u || '').match(/\/\/bildirim\?t=([^&#]*)/); if (!m) return false; notifTap(decodeURIComponent(m[1]).replace(/^pusula:/, '')); return true; };
+  LocalNotifications.addListener('localNotificationActionPerformed', a => { const x = a && a.notification && a.notification.extra; notifTap(x && x.sym || ''); }).catch(() => { });
+  App.getLaunchUrl().then(r => r && r.url && notifUrl(r.url)).catch(() => { });
   App.addListener('appUrlOpen', async ev => {
-    const u = String(ev.url || '');
+    const u = String(ev.url || ''); if (notifUrl(u)) return;
     if (/\/\/ornek/.test(u) && testOk(u)) setTimeout(async () => { try { const f = await sources.bistFind('DMLKT'), h = f ? await sources.bistHist(f.code, null) : []; console.log('PUSULA_BIST ' + JSON.stringify({ f, n: h.length, son: h[h.length - 1] })); } catch (e) { console.log('PUSULA_BIST HATA ' + (e && e.message)); } }, 5000);
     if (/\/\/ornek/.test(u) && testOk(u) && !(data && data.txns && Object.keys(data.txns).length)) { const r = await (window.CapacitorWebFetch || fetch)('/data/ornek-test.json'), demo = await r.json(); data = { ...(data || {}), assets: { ...((data && data.assets) || {}), ...demo.assets }, txns: demo.txns }; await write(); emitData(); setTimeout(() => refresh('örnek veri'), 1500); return; }
     const m = u.match(/\/\/git\/([a-z0-9-]+)/i); if (m) { location.hash = m[1]; setTimeout(() => scrollTo(0, 0), 300); }

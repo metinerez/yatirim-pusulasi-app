@@ -40,7 +40,7 @@ contextBridge.exposeInMainWorld('pusula', {
   pickBackupDir: () => ipcRenderer.invoke('pick-backup-dir'),
   backupNow: () => ipcRenderer.invoke('backup-now'),
   loginItem: on => ipcRenderer.invoke('login-item', on),
-  notify: (title, body) => ipcRenderer.invoke('notify', { title, body }),
+  notify: (title, body, sym) => ipcRenderer.invoke('notify', { title, body, sym }),
   version: () => ipcRenderer.invoke('version'),
   onData: cb => ipcRenderer.on('data', (e, d) => cb(d)),
   onRefresh: cb => ipcRenderer.on('refresh-state', (e, s) => cb(s))
