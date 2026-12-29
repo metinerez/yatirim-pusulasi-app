@@ -29,7 +29,7 @@ adb shell cmd statusbar expand-notifications; sleep 3; adb exec-out screencap -p
 # Bildirime dokunma: arka plan bildiriminin gönderdiği isteğin aynısı (önce varlıklı, sonra varlıksız → bildirim merkezi)
 adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://analiz/KUT" $P; sleep 6
 adb shell am start -a .NOTIFICATION_CLICKED -p $P --es actionTypeId pusula:AFT; sleep 8; adb exec-out screencap -p > emu/42-bildirim-aft.png
-adb shell input keyevent 4; sleep 3; adb exec-out screencap -p > emu/42b-geri.png
+adb shell input keyevent 4; sleep 3; adb exec-out screencap -p > emu/42b-geri.png; adb logcat -d | grep -o 'PUSULA_GERI.*' | tail -2 > emu/geri.txt
 adb shell am start -a .NOTIFICATION_CLICKED -p $P --es actionTypeId pusula:; sleep 8; adb exec-out screencap -p > emu/43-bildirim-merkez.png
 adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/veri" $P; sleep 6; adb exec-out screencap -p > emu/41-ayarlar.png
 adb logcat -d | grep -E "ARKAPLAN|BackgroundRunner|bgSync" | head -40 > emu/arkaplan.txt

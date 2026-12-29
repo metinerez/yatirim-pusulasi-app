@@ -209,6 +209,19 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
   const notifTap = async sym => { for (let k = 0; k < 40 && !window.pusulaNotifTap; k++) await new Promise(r => setTimeout(r, 250)); const r = window.pusulaNotifTap ? await window.pusulaNotifTap(sym) : 'hazır değil'; console.log('PUSULA_BILDIRIM_DOKUNMA ' + (sym || '-') + ' → ' + r); };
   const notifUrl = u => { const m = String(u || '').match(/\/\/bildirim\?t=([^&#]*)/); if (!m) return false; notifTap(decodeURIComponent(m[1]).replace(/^pusula:/, '')); return true; };
   LocalNotifications.addListener('localNotificationActionPerformed', a => { const x = a && a.notification && a.notification.extra; notifTap(x && x.sym || ''); }).catch(() => { });
+  // Android geri tuşu/hareketi: açık panel ya da çekmece varsa kapat; yoksa uygulama içinde bir önceki ekrana dön (ör. hisseden fona); en başta uygulamayı arka plana al
+  App.addListener('backButton', ({ canGoBack }) => {
+    const q = s => document.querySelector(s), bp = q('#bellPanel'), hp = q('#hlPanel'), ds = q('#dahaSheet'), dr = document.querySelector('.drawer.on');
+    let r;
+    if (bp && !bp.hidden) { bp.hidden = true; r = 'bildirim paneli'; }
+    else if (dr) { dr.classList.remove('on'); dr.setAttribute('aria-hidden', 'true'); r = 'çekmece'; }
+    else if (ds && !ds.hidden) { ds.hidden = true; r = 'daha'; }
+    else if (hp && !hp.hidden) { hp.hidden = true; r = 'özet paneli'; }
+    else if (canGoBack || history.length > 1 && location.hash && location.hash !== '#ana') { history.back(); r = 'geri'; }
+    else if (location.hash && location.hash !== '#ana') { location.hash = 'ana'; r = 'ana'; }
+    else { App.minimizeApp().catch(() => { }); r = 'arka plan'; }
+    if (TT) console.log('PUSULA_GERI ' + r + ' ' + canGoBack + ' ' + location.hash);
+  }).catch(() => { });
   App.getLaunchUrl().then(r => r && r.url && notifUrl(r.url)).catch(() => { });
   App.addListener('appUrlOpen', async ev => {
     const u = String(ev.url || ''); if (notifUrl(u)) return;
