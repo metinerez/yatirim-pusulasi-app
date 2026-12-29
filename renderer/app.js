@@ -187,14 +187,13 @@ window.pusulaNotifTap = async sym => {
 };
 window.pusulaGo = goAnaliz; window.pusulaLT = () => lookThroughNow();
 function route() {
-  const full = location.hash || '#ana', prevView = view, prevSel = selA; let back = false;
+  const full = location.hash || '#ana'; let back = false;
   if (NAVH.length) NAVH[NAVH.length - 1].y = scrollY;
   if (NAVH.length > 1 && NAVH[NAVH.length - 2].h === full) { NAVH.pop(); back = true; } else if (!NAVH.length || NAVH[NAVH.length - 1].h !== full) { NAVH.push({ h: full, y: 0 }); if (NAVH.length > 40) NAVH.shift(); }
   let h = location.hash.slice(1); const am = h.match(/^analiz\/(.+)$/);
   if (am) { const sy = decodeURIComponent(am[1]); if (S.assets[sy]) { selA = sy; aType = S.assets[sy].type; } h = 'analiz'; }
   h = ALIAS[h] || h; hash = VIEWS.includes(h) ? h : 'ana';
-  aFrom = h === 'analiz' && prevView === 'analiz' && prevSel && prevSel !== selA && NAVH.length > 1 && /^#analiz\//.test(NAVH[NAVH.length - 2].h) ? (back ? null : prevSel) : (h === 'analiz' && back ? aFrom : null);
-  if (back && h === 'analiz' && NAVH.length > 1 && /^#analiz\//.test(NAVH[NAVH.length - 2].h)) aFrom = decodeURIComponent(NAVH[NAVH.length - 2].h.slice(8));
+  { const pv = NAVH.length > 1 ? NAVH[NAVH.length - 2].h.match(/^#analiz\/(.+)$/) : null, ps = pv ? decodeURIComponent(pv[1]) : null; aFrom = h === 'analiz' && ps && ps !== selA && S.assets[ps] ? ps : null; }
   route.restoreY = back ? NAVH[NAVH.length - 1].y : 0;
   curType = CLS[hash] || null; view = curType ? 'sinif' : hash;
   if (view === 'analiz' && !aType) aType = S.assets[selA]?.type || 'fon';
@@ -1126,7 +1125,7 @@ function rAnaliz0() {
   fillSel($('#aSel'), list, selA); $('#aSelL').textContent = ({ fon: 'Fon', hisse: 'Hisse', emtia: 'Emtia', coin: 'Kripto' })[aType] || 'Varlık';
   document.querySelectorAll('#rng button').forEach(b => b.classList.toggle('on', +b.dataset.r === range));
   const a = S.assets[selA], body = $('#aBody');
-  { const t = a?.type, fb = aFrom && S.assets[aFrom] ? aFrom : null; $('#aBack').href = fb ? '#analiz/' + encodeURIComponent(fb) : '#' + (CLS_HASH[t] || 'ana'); $('#aBack').dataset.hb = fb ? '1' : ''; $('#aBack').textContent = '← ' + (fb ? fb : (CLS_AD[t] || 'Ana sayfa')); document.querySelectorAll('#nav a').forEach(x => x.classList.toggle('on', x.dataset.t === CLS_HASH[t])); }
+  { const t = a?.type, fb = aFrom && S.assets[aFrom] ? aFrom : null; $('#aBack').href = fb ? '#analiz/' + encodeURIComponent(fb) : '#' + (CLS_HASH[t] || 'ana'); $('#aBack').dataset.hb = fb ? '1' : ''; $('#aBack').hidden = !fb;   /* yalnız başka bir varlıktan gelindiyse görünür: ← KUT */ $('#aBack').textContent = '← ' + (fb ? fb : (CLS_AD[t] || 'Ana sayfa')); document.querySelectorAll('#nav a').forEach(x => x.classList.toggle('on', x.dataset.t === CLS_HASH[t])); }
   if (!a) { body.innerHTML = `<div class="empty">Henüz varlık yok. <a href="#veri">Excel yükle</a> ya da <a href="#fonlar">işlem ekle</a>.</div>`; return; }
   const s = sig(a), t = s.comb?.t;
   if (!t) { body.innerHTML = `<div class="empty">${esc(a.sym)} için ${a.px?.length || 0} günlük fiyat var; teknik analiz için en az 30 gün gerekli. <a href="#veri">Fiyat geçmişi ekle</a>.</div>${a.type === 'fon' ? '<div style="margin-top:22px">' + fundDailyCard(a) + fundHoldCard(a) + '</div>' : ''}${insightGrid(a)}${newsCardHtml(a)}`; if (a.type === 'fon') fundLiveFill(a); if (a.type === 'hisse') { const b = $('#aBody'); b.insertAdjacentHTML('afterbegin', `<div id="riskTop">${riskBanner(a)}</div>`); pressFill(a); } return; }
