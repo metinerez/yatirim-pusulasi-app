@@ -92,6 +92,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .meter{position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,var(--dn),var(--soft) 50%,var(--up))}
 .meter i{position:absolute;top:-5px;width:4px;height:22px;background:var(--ink);border-radius:2px;transform:translateX(-50%)}
 .lv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:15px}.lv span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+@media (max-width:640px){.lv{grid-template-columns:minmax(42%,1fr) minmax(0,auto)}.lv>span:nth-child(even){white-space:normal;overflow-wrap:anywhere}}
 ul.why{margin:0;padding-left:18px;font-size:15px}ul.why li{margin:3px 0}
 .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:12px}
 .rat{border:1px solid var(--line);border-radius:10px;padding:12px 14px}.rat b{display:block;font-size:22px;white-space:nowrap}.rat.g{border-color:var(--up)}.rat.b{border-color:var(--dn)}
@@ -105,7 +106,8 @@ ul.why{margin:0;padding-left:18px;font-size:15px}ul.why li{margin:3px 0}
 .why.g li::marker{color:var(--up)}.why.b li::marker{color:var(--dn)}
 .li2{padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.li2:last-child{border-bottom:0}
 .chk{display:grid;gap:8px}.chk label{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:400;margin:0}.chk input{width:18px;height:18px;margin-top:2px;flex:none}
-.rpk{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:12px}.rpk>div{background:var(--soft);border-radius:10px;padding:12px 14px}.rpk b{display:block;font-size:21px}
+.rpk{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:10px}.rpk>div{background:var(--soft);border-radius:10px;padding:12px 14px}.rpk b{display:block;font-size:21px}
+@media (max-width:520px){.rpk b{font-size:18px}.rpk>div{padding:10px 12px}}
 @media print{header,#nav,#subnav,.noprint,#upd,#det,.toast,footer{display:none!important}body{background:#fff!important;color:#000}.card{box-shadow:none!important;border:1px solid #ccc;break-inside:avoid}main.band{padding:0}}
 .note{background:var(--soft);border-radius:10px;padding:12px 14px;font-size:14px}
 .empty{padding:28px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:12px}
@@ -143,9 +145,18 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 /* ===== Masaüstü tasarımı (1.26): sol menü, sade üst çubuk ===== */
 #refBtn.spin .rfi{animation:rfs 1s linear infinite}@keyframes rfs{to{transform:rotate(360deg)}}
 .vlf{display:flex;gap:6px;margin:10px 0;overflow-x:auto;scrollbar-width:none}
+.vlso{display:flex;gap:6px;align-items:center;margin:-2px 0 10px;flex-wrap:wrap}.vlso button{min-height:30px;padding:4px 12px;font-size:13px;border-radius:15px;background:transparent;border:1px solid var(--line);color:var(--ink)}.vlso button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .vlf button{flex:none;height:36px;min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;font-size:13px}
 .vlf button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .vlc{padding:0!important;overflow:hidden}
+.mineL{display:grid;gap:0}.mineR{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}.mineR>i{width:10px;height:28px;border-radius:3px}
+.mineR small{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mineR .mn b{font-size:15px}.mineR .mv,.mineR .mk{text-align:right;font-variant-numeric:tabular-nums}.mineR .mv b{font-size:16px}.mineR .mk b{font-size:14px}
+@media (max-width:520px){.mineR{grid-template-columns:8px minmax(0,1fr) auto;gap:10px}.mineR .mk{grid-column:2/-1;text-align:left;display:flex;gap:8px;align-items:baseline;margin-top:-6px}.mineR .mk small{display:inline}}
+.vlSum{padding:16px 18px;margin-bottom:12px}.vlSum .t{font-size:13px;color:var(--mut);font-weight:600}.vlSum .v{font-size:30px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums;line-height:1.15;margin:2px 0 6px}
+.vlSum .kv{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px}.vlSum .kv span{white-space:nowrap}.vlSum .kv b{font-variant-numeric:tabular-nums}
+.vlBar{display:flex;height:12px;border-radius:7px;overflow:hidden;margin:14px 0 10px;background:var(--soft)}.vlBar i{display:block;height:100%;min-width:3px}.vlBar i+i{border-left:2px solid var(--card)}
+.vlLeg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 14px;font-size:13px}.vlLeg a{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:7px;align-items:center;color:var(--ink);text-decoration:none;padding:3px 0}.vlLeg a i{width:10px;height:10px;border-radius:3px}.vlLeg a b{font-variant-numeric:tabular-nums}.vlLeg small{color:var(--mut);font-weight:600}
+.vln .vlv{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}.vln .vlv em{font-style:normal;color:var(--mut);font-weight:600}.vlw{display:block;height:4px;border-radius:2px;background:var(--soft);margin-top:4px;overflow:hidden}.vlw i{display:block;height:100%;border-radius:2px}
 .vlh,.vlr{display:grid;grid-template-columns:38px minmax(0,1fr) 58px 84px 50px;gap:8px;align-items:center;padding:9px 12px}
 .vlh{font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.4px;padding:8px 12px;border-bottom:1px solid var(--line)}
 .vlr{border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);min-height:44px}.vlr:last-child{border-bottom:0}
@@ -251,6 +262,7 @@ html.android #hlPanel{position:fixed;left:auto;right:10px;top:calc(70px + env(sa
   <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Varlıklar</h2><input id="vlQ" type="search" placeholder="Ara (sembol ya da ad)" style="max-width:220px"></div>
   <div class="vlf" id="vlF" role="group" aria-label="Sınıf"></div>
   <div class="card besCard" id="anaBes" hidden style="margin-bottom:16px"></div>
+  <div class="card vlSum" id="vlSum" hidden></div>
   <div class="card vlc" id="vlList"></div>
 </section>
 <section data-v="ana">
@@ -285,14 +297,8 @@ html.android #hlPanel{position:fixed;left:auto;right:10px;top:calc(70px + env(sa
 
 <section data-v="sinif">
   <div class="kpis" id="sKpis"></div>
+  <div class="card vlSum" id="sMine" hidden style="margin-top:16px"></div>
   <div class="card" id="goldCard" hidden style="margin-top:24px"></div>
-  <details class="card" id="tefasCard" hidden style="margin-top:24px">
-    <summary><h3 style="display:inline">Fon fiyatları · elle yükleme (yedek yol)</h3></summary>
-    <p class="sm mut" style="margin-top:0">Fon fiyatları TEFAS'tan otomatik çekilir (üstteki <b>Güncelle</b>, açılışta ve her akşam). TEFAS servisi yanıt vermezse fiyatları elle de yükleyebilirsin: Tarihsel Veriler sayfasını aç, fonlarını ve tarih aralığını seç (ilk seferde son 1–2 yıl, sonra son birkaç hafta yeterli), <b>Excel'e Aktar</b> ile indir ve dosyayı buraya bırak.</p>
-    <div class="row"><a class="btn" href="https://www.tefas.gov.tr/TarihselVeriler.aspx" target="_blank" rel="noopener">TEFAS Tarihsel Veriler'i aç</a><label class="btn ghost" for="tefasFile">Excel dosyasını seç</label><input type="file" id="tefasFile" accept=".xlsx,.xls,.csv" hidden></div>
-    <div class="drop" id="tefasDrop" style="margin-top:12px;padding:18px">İndirdiğin Excel dosyasını buraya bırak</div>
-    <p class="sm" id="tefasMsg" style="margin:10px 0 0"></p>
-  </details>
   <div id="sCorp"></div>
   <h2 style="margin-top:28px">Sinyaller</h2>
   <div class="scroll" id="sSig"></div>
@@ -301,6 +307,13 @@ html.android #hlPanel{position:fixed;left:auto;right:10px;top:calc(70px + env(sa
   <h2 style="margin-top:28px">Pozisyonlar</h2>
   <div class="scroll" id="posTable"></div>
   <div id="infBox" style="margin-top:32px"></div>
+  <details class="card" id="tefasCard" hidden style="margin-top:24px">
+    <summary><h3 style="display:inline">Fon fiyatları · elle yükleme (yedek yol)</h3></summary>
+    <p class="sm mut" style="margin-top:0">Fon fiyatları TEFAS'tan otomatik çekilir (üstteki <b>Güncelle</b>, açılışta ve her akşam). TEFAS servisi yanıt vermezse fiyatları elle de yükleyebilirsin: Tarihsel Veriler sayfasını aç, fonlarını ve tarih aralığını seç (ilk seferde son 1–2 yıl, sonra son birkaç hafta yeterli), <b>Excel'e Aktar</b> ile indir ve dosyayı buraya bırak.</p>
+    <div class="row"><a class="btn" href="https://www.tefas.gov.tr/TarihselVeriler.aspx" target="_blank" rel="noopener">TEFAS Tarihsel Veriler'i aç</a><label class="btn ghost" for="tefasFile">Excel dosyasını seç</label><input type="file" id="tefasFile" accept=".xlsx,.xls,.csv" hidden></div>
+    <div class="drop" id="tefasDrop" style="margin-top:12px;padding:18px">İndirdiğin Excel dosyasını buraya bırak</div>
+    <p class="sm" id="tefasMsg" style="margin:10px 0 0"></p>
+  </details>
   <div class="card" style="margin-top:28px">
     <h3 id="txTitle">İşlem ekle</h3>
     <form id="txForm" class="form">

@@ -13,7 +13,7 @@ const fc = n => n == null || !isFinite(n) ? '—' : Math.abs(n) >= 1e6 ? fmt(n /
 const fm = (n, d = 0) => n == null || !isFinite(n) ? '—' : (n < 0 ? '−' : '') + '₺' + fmt(Math.abs(n), d);
 const fx = (n, d = 2) => n == null || !isFinite(n) ? '—' : fmt(n, d) + 'x';
 const cls = n => n > 0 ? 'up' : n < 0 ? 'dn' : '';
-const TYPES = { hisse: 'Hisse', fon: 'Fon', emtia: 'Emtia', coin: 'Coin' };
+const TYPES = { hisse: 'Hisse', fon: 'Fon', emtia: 'Emtia', coin: 'Kripto' };
 const pad = n => String(n).padStart(2, '0');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const sid = s => String(s).toUpperCase().replace(/[^A-Z0-9_~:@+-]/g, '-').slice(0, 120) || 'X';
@@ -153,7 +153,7 @@ function portfolio(type) {
 /* ---------------- Gezinme ---------------- */
 const CLS = { fonlar: 'fon', hisseler: 'hisse', emtia: 'emtia', coin: 'coin' };
 const CLS_HASH = { fon: 'fonlar', hisse: 'hisseler', emtia: 'emtia', coin: 'coin' };
-const CLS_AD = { fon: 'Fonlar', hisse: 'Hisseler', emtia: 'Emtia', coin: 'Coin', nakit: 'Nakit ve mevduat' };
+const CLS_AD = { fon: 'Fonlar', hisse: 'Hisseler', emtia: 'Emtia', coin: 'Kripto', nakit: 'Nakit ve mevduat' };
 const CLS_COL = { fon: 'var(--teal)', hisse: 'var(--blue)', emtia: 'var(--gold)', coin: 'var(--orange)', nakit: '#7a8a7e' };
 const BADGE = { fon: ['#1f8a87', '<circle cx="12" cy="12.6" r="6.4" fill="#fff" opacity=".55"/><path d="M12 12.6V6.2a6.4 6.4 0 0 1 6.4 6.4z" fill="#fff"/><path d="M12.9 11.7V5.3a6.4 6.4 0 0 1 6.4 6.4z" fill="#fff" transform="translate(-.2 .2)" opacity="0"/><path d="M12 12.6l4.5 4.5A6.4 6.4 0 0 1 5.6 12.6z" fill="#fff" opacity=".85"/>'], hisse: ['#2f6bd8', '<path d="M7 6v12M12 4.5v13M17 8v10" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/><rect x="5.3" y="9" width="3.4" height="6" rx=".8" fill="#fff"/><rect x="10.3" y="7" width="3.4" height="7.5" rx=".8" fill="#fff" opacity=".7"/><rect x="15.3" y="10" width="3.4" height="5.5" rx=".8" fill="#fff"/>'], emtia: ['#c99a1e', '<path d="M4 18.5l1.8-4.6h5.6l1.8 4.6z" fill="#fff"/><path d="M10.8 18.5l1.8-4.6h5.6l1.8 4.6z" fill="#fff" opacity=".85"/><path d="M7.4 12.9l1.8-4.6h5.6l1.8 4.6z" fill="#fff"/><path d="M9.7 9.4h2.2" stroke="#c99a1e" stroke-width=".9" stroke-linecap="round"/>'], coin: ['#e8862a', '<circle cx="12" cy="12" r="7" fill="#fff"/><path d="M10 8v8M10 8h3.2a2 2 0 0 1 0 4H10m0 0h3.6a2 2 0 0 1 0 4H10M11.2 6.6V8M11.2 16v1.4M13 6.6V8M13 16v1.4" fill="none" stroke="#e8862a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'] };
 const badgeSvg = (t, sz = 22) => BADGE[t] ? `<svg class="nb" viewBox="0 0 24 24" width="${sz}" height="${sz}" aria-hidden="true"><rect width="24" height="24" rx="6.5" fill="${BADGE[t][0]}"/>${BADGE[t][1]}</svg>` : '';
@@ -191,6 +191,7 @@ function route() {
   if (NAVH.length) NAVH[NAVH.length - 1].y = scrollY;
   if (NAVH.length > 1 && NAVH[NAVH.length - 2].h === full) { NAVH.pop(); back = true; } else if (!NAVH.length || NAVH[NAVH.length - 1].h !== full) { NAVH.push({ h: full, y: 0 }); if (NAVH.length > 40) NAVH.shift(); }
   let h = location.hash.slice(1); const am = h.match(/^analiz\/(.+)$/);
+  { const vm = h.match(/^varliklar-(all|fon|hisse|emtia|coin|bes)$/); if (vm) { vlF = vm[1]; h = 'varliklar'; } }   // kısayol: #varliklar-fon
   if (am) { const sy = decodeURIComponent(am[1]); if (S.assets[sy]) { selA = sy; aType = S.assets[sy].type; } h = 'analiz'; }
   h = ALIAS[h] || h; hash = VIEWS.includes(h) ? h : 'ana';
   { const pv = NAVH.length > 1 ? NAVH[NAVH.length - 2].h.match(/^#analiz\/(.+)$/) : null, ps = pv ? decodeURIComponent(pv[1]) : null; aFrom = h === 'analiz' && ps && ps !== selA && S.assets[ps] ? ps : null; }
@@ -827,6 +828,13 @@ function rSinif(type) {
   if (!$('#txDate').value) $('#txDate').value = today();
   const P = portfolio(type), list = P.pos.slice().sort((a, b) => (b.qty > 0) - (a.qty > 0) || b.value - a.value), open = P.pos.filter(p => p.qty > 0);
   $('#sKpis').innerHTML = kpis(P, CLS_AD[type] + ' toplamı');
+  // Elimdekiler: her varlığın tutarı ve sınıf içindeki payı bir bakışta (şerit + tutar listesi; dokununca analiz)
+  { const H = open.filter(p => p.value > 0).sort((x, y) => y.value - x.value), hv = H.reduce((t, p) => t + p.value, 0), el = $('#sMine');
+    el.hidden = !H.length;
+    el.innerHTML = H.length ? `<div class="t">Elimdekiler · ${H.length} ${CLS_AD[type].toLocaleLowerCase('tr-TR')}</div>
+    <div class="vlBar" role="img" aria-label="Payları">${H.map((p, i) => `<i style="width:${(p.value / hv * 100).toFixed(2)}%;background:${THEME_COL[i % THEME_COL.length]}" title="${esc(p.sym)} %${fmt(p.value / hv * 100, 1)}"></i>`).join('')}</div>
+    <div class="mineL">${H.map((p, i) => { const a = S.assets[p.sym], px = a?.px || [], lo = a ? lastOf(a) : {}, pv = px.length > 1 ? px[px.length - 2][4] : null, d = lo.v && pv ? p.qty * (lo.v - pv) : null, kp = p.unreal != null && p.cost > 0 ? p.unreal / p.cost : null;
+      return `<a class="mineR" data-go="${esc(p.sym)}" href="#analiz"><i style="background:${THEME_COL[i % THEME_COL.length]}"></i><span class="mn"><b>${esc(p.sym)}</b><small>${esc(a?.name || '')}</small></span><span class="mv"><b>${fm(p.value)}</b><small>%${fmt(p.value / hv * 100, 1)} pay</small></span><span class="mk"><b class="${cls(p.unreal)}">${p.unreal != null ? (p.unreal >= 0 ? '+' : '−') + fm(Math.abs(p.unreal)) : '—'}</b><small class="${cls(kp)}">${kp != null ? fpct(kp) : ''}${d != null ? ` · bugün <span class="${cls(d)}">${d >= 0 ? '+' : '−'}${fm(Math.abs(d))}</span>` : ''}</small></span></a>`; }).join('')}</div>` : ''; }
   $('#tefasCard').hidden = type !== 'fon';
   rGold(type);
   rSinifNews(type);
@@ -848,8 +856,8 @@ function rSinif(type) {
     const a = S.assets[p.sym], s = a ? sig(a) : null, t = s?.comb?.t, kz = p.qty > 0 ? p.unreal : p.realized;
     return `<tr${a?.risky ? ' class="risky"' : ''}><td>${ico(p.type || a?.type, p.sym)}<b>${esc(p.sym)}</b>${p.qty > 0 ? '' : ' <span class="xs mut">kapalı</span>'}${a && a.noAuto && p.qty > 0 ? `<br><span class="xs mut" title="Bu araç için otomatik fiyat kaynağı yok; fiyatı yandaki kutuya yaz">elle fiyat${a.lastDate ? ' · ' + esc(dtr(a.lastDate)) : ''}</span>` : ''}${a && p.qty > 0 && staleDays(a) ? `<br><span class="xs dn">fiyat ${staleDays(a)} gün eski</span>` : ''}${a && a.rank && a.rank.n ? `<br><span class="xs mut" title="TEFAS kategori sıralaması">kategoride ${a.rank.k}/${a.rank.n}</span>` : ''}</td>
     <td class="n">${p.qty > 0 ? fmt(p.qty, p.qty % 1 ? 4 : 0) : '—'}</td><td class="n">${fp(p.avg)}</td>
-    <td class="n">${p.qty > 0 ? `<input class="lp" data-s="${esc(p.sym)}" inputmode="decimal" value="${p.last != null ? esc(fmt(p.last, Math.abs(p.last) < 10 ? 4 : 2)) : ''}" placeholder="fiyat gir" style="width:9.5em;min-height:36px;padding:6px 8px;text-align:right" aria-label="${esc(p.sym)} son fiyat">` : '—'}</td>
-    <td class="n">${p.qty > 0 ? fmt(p.value, 0) : '—'}</td>
+    <td class="n">${p.qty > 0 && a && !a.noAuto && p.last != null ? `<b>${fp(p.last)}</b>` : p.qty > 0 ? `<input class="lp" data-s="${esc(p.sym)}" inputmode="decimal" value="${p.last != null ? esc(fmt(p.last, Math.abs(p.last) < 10 ? 4 : 2)) : ''}" placeholder="fiyat gir" style="width:9.5em;min-height:36px;padding:6px 8px;text-align:right" aria-label="${esc(p.sym)} son fiyat">` : '—'}</td>
+    <td class="n">${p.qty > 0 ? `<b>${fmt(p.value, 0)}</b>` : '—'}</td>
     <td class="n ${cls(kz)}">${kz != null ? fmt(kz, 0) : '—'}${p.qty > 0 && p.cost && p.unreal != null ? `<br><span class="xs">${fpct(p.unreal / p.cost)}</span>` : p.qty > 0 ? '' : '<br><span class="xs mut">gerçekleşen</span>'}${p.div ? `<br><span class="xs up" title="Kayıtlı net temettü">+${fmt(p.div, 0)} tem.</span>` : ''}</td>
     <td class="n">${p.qty > 0 ? '%' + fmt(p.w * 100, 1) : ''}</td><td>${s?.comb ? tagH(s.comb.label) : '<span class="xs mut">veri yok</span>'}</td>
     <td class="n">${t && p.qty > 0 ? fp(t.stop) + `<br><span class="xs ${p.last < t.stop ? 'dn' : 'mut'}">${p.last < t.stop ? 'stop altında' : fpct(t.stop / p.last - 1)}</span>` : '—'}</td></tr>`;
@@ -1481,18 +1489,31 @@ function rVarlik() {
   const cnt = t => all.filter(x => t === 'all' || x.a.type === t).length;
   const nB = besList().length;
   $('#vlF').innerHTML = [['all', 'Tümü'], ['fon', 'Fon'], ['hisse', 'Hisse'], ['emtia', 'Emtia'], ['coin', 'Kripto']].map(([t, l]) => `<button type="button" data-vlf="${t}" class="${vlF === t ? 'on' : ''}">${l} ${cnt(t)}</button>`).join('') + (nB ? `<button type="button" data-vlf="bes" class="${vlF === 'bes' ? 'on' : ''}">BES</button>` : '');
-  try { rAnaBes(); } catch (e) { console.error(e); } $('#vlList').hidden = vlF === 'bes'; if (vlF === 'bes') return;
+  if (ANDROID) { const so = $('#vlSo') || (() => { const d = document.createElement('div'); d.id = 'vlSo'; d.className = 'vlso'; $('#vlF').after(d); return d; })();
+    so.hidden = vlF === 'bes'; so.innerHTML = '<span class="xs mut">Sırala:</span>' + [['val', 'Tutar'], ['gun', 'Bugün'], ['ay', '1 ay'], ['skor', 'Skor']].map(([k, l]) => `<button type="button" data-vls="${k}" class="${vlS === k ? 'on' : ''}">${l}</button>`).join(''); }
+  try { rAnaBes(); } catch (e) { console.error(e); } $('#vlList').hidden = vlF === 'bes'; if (vlF === 'bes') { $('#vlSum').hidden = true; return; }
   const dayCh = a => { const px = a.px || [], lo = lastOf(a), pv = px.length > 1 ? px[px.length - 2][4] : null; return lo.v && pv ? lo.v / pv - 1 : -1e9; };
   const SK = { val: x => x.p?.value || 0, gun: x => dayCh(x.a), ay: x => x.s.st?.r1m ?? -1e9, rsi: x => x.s.comb?.t?.rsi ?? -1e9, skor: x => x.s.comb?.score ?? -1e9 };
   const L = all.filter(x => (vlF === 'all' || x.a.type === vlF) && (!q || x.a.sym.includes(q) || String(x.a.name || '').toLocaleUpperCase('tr-TR').includes(q)))
-    .sort((x, y) => (vlS !== 'val' && !ANDROID ? SK[vlS](y) - SK[vlS](x) : 0) || (!!y.p - !!x.p) || (y.p?.value || 0) - (x.p?.value || 0) || x.a.sym.localeCompare(y.a.sym));
+    .sort((x, y) => (vlS !== 'val' ? SK[vlS](y) - SK[vlS](x) : 0) || (!!y.p - !!x.p) || (y.p?.value || 0) - (x.p?.value || 0) || x.a.sym.localeCompare(y.a.sym));
+  // Seçili sınıfın özeti: toplam tutar, kâr/zarar, bugünkü değişim ve her varlığın payı (şerit + liste)
+  const HP = L.filter(x => x.p && x.p.value > 0), hv = HP.reduce((t, x) => t + x.p.value, 0), colOf = new Map(HP.map((x, i) => [x.a.sym, THEME_COL[i % THEME_COL.length]]));
+  { const el = $('#vlSum'), nm = { all: 'Portföy toplamı', fon: 'Fonlar toplamı', hisse: 'Hisseler toplamı', emtia: 'Emtia toplamı', coin: 'Kripto toplamı' }[vlF] || 'Toplam';
+    if (!HP.length || q) { el.hidden = true; el.innerHTML = ''; }
+    else { const hc = HP.reduce((t, x) => t + (x.p.cost || 0), 0), kz = hv - hc;
+      let dTL = 0, dBase = 0; for (const x of HP) { const px = x.a.px || [], lo = lastOf(x.a), pv = px.length > 1 ? px[px.length - 2][4] : null; if (lo.v && pv) { dTL += x.p.qty * (lo.v - pv); dBase += x.p.qty * pv; } }
+      el.hidden = false;
+      el.innerHTML = `<div class="t">${nm} · ${HP.length} pozisyon</div><div class="v">${fm(hv)}</div>
+      <div class="kv"><span>Kâr/zarar <b class="${cls(kz)}">${kz >= 0 ? '+' : '−'}${fm(Math.abs(kz))}</b>${hc > 0 ? ` <span class="${cls(kz)}">(${fpct(kz / hc)})</span>` : ''}</span>${dBase ? `<span>Bugün <b class="${cls(dTL)}">${dTL >= 0 ? '+' : '−'}${fm(Math.abs(dTL))}</b> <span class="${cls(dTL)}">(${fpct(dTL / dBase)})</span></span>` : ''}${vlF !== 'all' && P.value ? `<span>Portföyün <b>%${fmt(hv / P.value * 100, 1)}</b>'i</span>` : ''}<span class="mut">Maliyet ${fm(hc)}</span></div>
+      <div class="vlBar" role="img" aria-label="Varlıkların payı">${HP.map(x => `<i style="width:${(x.p.value / hv * 100).toFixed(2)}%;background:${colOf.get(x.a.sym)}" title="${esc(x.a.sym)} %${fmt(x.p.value / hv * 100, 1)}"></i>`).join('')}</div>
+      <div class="vlLeg">${HP.map(x => `<a data-go="${esc(x.a.sym)}" href="#analiz"><i style="background:${colOf.get(x.a.sym)}"></i><span><b>${esc(x.a.sym)}</b> <small>%${fmt(x.p.value / hv * 100, 1)}</small></span><b>${fm(x.p.value)}</b></a>`).join('')}</div>`; } }
   const row = ({ a, p, s }) => {
     const px = (a.px || []).slice(-23), lo = lastOf(a), prev = px.length > 1 ? px[px.length - 2][4] : null, d = lo.v && prev ? lo.v / prev - 1 : null;
     let sp = ''; if (px.length > 4) { const v = px.map(r => r[4]), mn = Math.min(...v), mx = Math.max(...v), w = 56, h = 20; sp = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${v.map((y, i) => `${i ? 'L' : 'M'}${(i / (v.length - 1) * w).toFixed(1)} ${(h - 2 - (mx > mn ? (y - mn) / (mx - mn) : .5) * (h - 4)).toFixed(1)}`).join('')}" fill="none" stroke="${v[v.length - 1] >= v[0] ? COL.up : COL.dn}" stroke-width="1.8" stroke-linecap="round"/></svg>`; }
     const lb = s.comb ? s.comb.label : null;
     if (!ANDROID) { const rs = s.comb?.t?.rsi, sc = s.comb?.score;
       return `<a class="vlr" data-go="${esc(a.sym)}" href="#analiz"><span class="vli">${ico(a.type, a.sym)}</span><span class="vln"><b>${esc(a.sym)}</b><small>${esc(a.name || CLS_AD[a.type] || '')}</small></span><span class="vn">${p ? `${fm(p.value)}<small>%${fmt(p.value / (P.value || 1) * 100, 1)} pay</small>` : '<span class="mut">—</span>'}</span><span class="vn"><b>${lo.v ? fp(lo.v) : '—'}</b></span><span class="vn ${cls(d)}">${d != null ? fpct(d) : ''}</span><span class="vls">${sp}</span><span class="vn ${cls(s.st?.r1m)}">${s.st?.r1m != null ? fpct(s.st.r1m) : '—'}</span><span class="vn">${rs != null ? fmt(rs, 0) : '—'}</span><span class="vn">${sc != null ? `<b>${sc > 0 ? '+' : ''}${sc}</b>` : '—'}</span><span class="vlg">${lb ? tagH(lb) : ''}</span></a>`; }
-    return `<a class="vlr" data-go="${esc(a.sym)}" href="#analiz"><span class="vli">${ico(a.type, a.sym)}</span><span class="vln"><b>${esc(a.sym)}</b><small>${p ? `${fm(p.value)} · portföyde` : esc(a.name || CLS_AD[a.type] || '')}</small></span><span class="vls">${sp}</span><span class="vlp"><b>${lo.v ? fp(lo.v) : '—'}</b><small class="${cls(d)}">${d != null ? fpct(d) : ''}</small></span><span class="vlg">${lb ? tagH(lb) : ''}</span></a>`;
+    return `<a class="vlr" data-go="${esc(a.sym)}" href="#analiz"><span class="vli">${ico(a.type, a.sym)}</span><span class="vln"><b>${esc(a.sym)}</b>${p && p.value > 0 && hv ? `<small class="vlv">${fm(p.value)} <em>· %${fmt(p.value / hv * 100, 0)}</em>${p.unreal != null && p.cost > 0 ? ` <em class="${cls(p.unreal)}">${fpct(p.unreal / p.cost)}</em>` : ''}</small><span class="vlw"><i style="width:${(p.value / hv * 100).toFixed(1)}%;background:${colOf.get(a.sym)}"></i></span>` : `<small>${esc(a.name || CLS_AD[a.type] || '')}</small>`}</span><span class="vls">${sp}</span><span class="vlp"><b>${lo.v ? fp(lo.v) : '—'}</b><small class="${cls(d)}">${d != null ? fpct(d) : ''}</small></span><span class="vlg">${lb ? tagH(lb) : ''}</span></a>`;
   };
   const box = $('#vlList'); box.classList.toggle('w', !ANDROID);
   const hd = (k, l) => `<span class="vn${vlS === k ? ' on' : ''}" data-vls="${k}" title="Bu sütuna göre sırala">${l}${vlS === k ? ' ↓' : ''}</span>`;
@@ -1500,6 +1521,8 @@ function rVarlik() {
     : `<div class="vlh"><span></span><span>Varlık</span>${hd('val', 'Portföyde')}<span class="vn">Son fiyat</span>${hd('gun', 'Gün')}<span class="vls">1 ay grafik</span>${hd('ay', '1 ay')}${hd('rsi', 'RSI')}${hd('skor', 'Skor')}<span style="text-align:right">Sinyal</span></div>`;
   box.innerHTML = L.length ? head + L.map(row).join('') : '<div class="empty">Eşleşen varlık yok.</div>';
 }
+// Tutarlılık taraması: işlemi olup kaydı olmayan sembolü tek dokunuşla varlık olarak ekle (tür işlemden ya da sembolden tahmin edilir), fiyatı çekilir
+document.addEventListener('click', async e => { const m = e.target.closest('[data-mkasset]'); if (!m) return; e.preventDefault(); const k = m.dataset.mkasset, t0 = Object.values(S.txns).find(t => t.sym === k), a = ensureAsset(k, (t0 && t0.type) || guessType(k)); await putAsset(a); toast(`${k} varlık olarak eklendi; fiyatı çekiliyor.`); try { await pRefresh([k]); } catch (x) { } renderNow(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-vlf]'); if (b) { vlF = b.dataset.vlf; rVarlik(); } const h = e.target.closest('[data-vls]'); if (h) { vlS = h.dataset.vls; rVarlik(); } });
 document.addEventListener('input', e => { if (e.target.id === 'vlQ') rVarlik(); });
 setTimeout(androidNav, 0);
@@ -1553,7 +1576,7 @@ async function rLive() {
   const V = liveV, byT = {}; V.rows.forEach(x => { const o = byT[x.type] = byT[x.type] || { b: 0, n: 0 }; o.b += x.base; o.n += x.now; });
   const mv = V.rows.filter(x => x.r != null && Math.abs(x.now - x.base) > 1).sort((p, q) => Math.abs(q.now - q.base) - Math.abs(p.now - p.base)).slice(0, 6);
   box.innerHTML = `<div class="row" style="gap:28px;flex-wrap:wrap;align-items:baseline"><div><span class="sm mut">Anlık tahmini değer</span><br><b style="font-size:24px">${fm(V.now)}</b></div><div><span class="sm mut">Kayıtlı son fiyatlara göre</span><br><b style="font-size:20px" class="${cls(V.d)}">${V.d >= 0 ? '+' : '−'}${fm(Math.abs(V.d))} (${fpct(V.base ? V.d / V.base : 0)})</b></div>
-    <div class="sm">${Object.entries(byT).map(([k, o]) => `${badgeSvg(k, 14)} ${CLS_AD[k] || k} <span class="${cls(o.n - o.b)}">${fpct(o.b ? o.n / o.b - 1 : 0)}</span>`).join(' &nbsp; ')}</div></div>
+    <div class="sm" style="display:flex;flex-wrap:wrap;gap:6px 16px;width:100%">${Object.entries(byT).map(([k, o]) => `<span style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap">${badgeSvg(k, 14)} ${CLS_AD[k] || k} <b class="${cls(o.n - o.b)}">${fpct(o.b ? o.n / o.b - 1 : 0)}</b></span>`).join('')}</div></div>
     ${mv.length ? (ANDROID ? `<div class="mvh">Bugün en çok hareket edenler</div>${mv.slice(0, 4).map(x => { const a = S.assets[x.sym]; return `<a class="vlr mv" data-go="${esc(x.sym)}" href="#analiz"><span class="vli">${ico(x.type, x.sym)}</span><span class="vln"><b>${esc(x.sym)}</b><small>${fm(x.now)}${a && a.name ? ' · ' + esc(a.name) : ''}</small></span><span class="vlp"><b class="${cls(x.r)}">${fpct(x.r)}</b><small class="${cls(x.now - x.base)}">${x.now - x.base >= 0 ? '+' : '−'}${fm(Math.abs(x.now - x.base))}</small></span></a>`; }).join('')}` : `<p class="xs" style="margin:8px 0 0">En çok etkileyen: ${mv.map(x => `<b>${esc(x.sym)}</b> <span class="${cls(x.r)}">${fpct(x.r)}</span>`).join(' · ')}</p>`) : ''}
     <p class="xs mut" style="margin:6px 0 0">${V.at.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} itibarıyla Yahoo anlık fiyatları; fonlarda içeriklerine göre tahmin. Kayıtlı değer günlük güncellemede netleşir. 5 dakikada bir yenilenir.</p>`;
   clearTimeout(liveT); liveT = setTimeout(() => { if (view === 'ana' && !document.hidden) rLive(); }, 5 * 60e3 + 1000);
@@ -1855,7 +1878,7 @@ function rHealth() {
   hb.innerHTML = `${R.length ? `<div class="scroll"><table><thead><tr><th>Kaynak</th><th>Son başarılı çekim</th><th>Son güncellemede</th><th>Son hata</th></tr></thead><tbody>${R.map(({ k, v, st }) => `<tr><td>${dot(st)} <b>${esc(k)}</b></td><td>${v.lastOk ? esc(new Date(v.lastOk).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })) : '<span class="dn">hiç</span>'}</td><td>${v.run ? `<span class="up">${v.run.ok} başarılı</span>${v.run.fail ? ` · <span class="dn">${v.run.fail} hata</span>` : ''}` : '—'}</td><td class="xs ${v.lastErr ? 'mut' : ''}">${v.lastErr ? esc(v.lastErr) + (v.lastErrAt ? ' · ' + esc(dtr(v.lastErrAt.slice(0, 10))) : '') : '—'}</td></tr>`).join('')}</tbody></table></div>
     <p class="xs mut" style="margin:6px 0 0">Yeşil: son 2 günde çalıştı. Sarı: arada hata var ya da 2–7 gündür veri yok. Kırmızı: son güncellemede hiç çalışmadı ya da 7 günü geçti. ${H && H.fullAt ? 'Son tam güncelleme ' + esc(new Date(H.fullAt).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' })) + '.' : ''}</p>` : '<p class="sm mut">Kaynak durumu ilk tam güncellemeden sonra görünür.</p>'}
     <h3 style="margin-top:18px">Tutarlılık taraması</h3>
-    ${C2.length ? `<ul class="li2" style="margin:0">${C2.slice(0, 40).map(x => `<li>${dot(x.lvl === 'info' ? 'mut' : x.lvl)} ${x.txt}${x.sym && S.assets[x.sym] ? ` <a href="#" data-go="${esc(x.sym)}" class="xs">aç</a>` : ''}</li>`).join('')}</ul>${C2.length > 40 ? `<p class="xs mut">+${C2.length - 40} madde daha</p>` : ''}` : '<p class="sm up" style="margin:0">Sorun bulunmadı: eksi adet, eksik fiyat, mükerrer işlem ya da sahipsiz kayıt yok.</p>'}
+    ${C2.length ? `<ul class="li2" style="margin:0">${C2.slice(0, 40).map(x => `<li>${dot(x.lvl === 'info' ? 'mut' : x.lvl)} ${x.txt}${x.sym && S.assets[x.sym] ? ` <a href="#" data-go="${esc(x.sym)}" class="xs">aç</a>` : x.sym && /varlık kaydı yok/.test(x.txt) ? ` <a href="#" data-mkasset="${esc(x.sym)}" class="xs">varlık olarak ekle</a>` : ''}</li>`).join('')}</ul>${C2.length > 40 ? `<p class="xs mut">+${C2.length - 40} madde daha</p>` : ''}` : '<p class="sm up" style="margin:0">Sorun bulunmadı: eksi adet, eksik fiyat, mükerrer işlem ya da sahipsiz kayıt yok.</p>'}
     <h3 style="margin-top:18px">Gerçek veriyle kontrol listesi</h3>
     <p class="sm mut" style="margin-top:0">Uygulamaya güvenmeden önce bir kez aracı kurum ekstrenle karşılaştır. İşaretlediklerin hatırlanır.</p>
     <ul class="li2" style="margin:0;list-style:none;padding:0">${CK_LIST.map(([k, t]) => `<li><label class="chk-l" style="white-space:normal"><input type="checkbox" data-ck2="${k}"${ck[k] ? ' checked' : ''}> ${esc(t)}</label></li>`).join('')}</ul>
@@ -3278,7 +3301,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-ep]'
 function LTX() { const cat = {}; try { for (const r of fonRows()) cat[r.kod] = { ad: r.ad, tur: r.tur }; } catch (e) { } return { sub: S.subHold || {}, etf: S.etfHold || {}, cat }; }
 function lookThroughNow() {
   const P = portfolio(), open = P.pos.filter(p => p.qty > 0);
-  return { P, open, lt: C.lookThrough(open.map(p => ({ sym: p.sym, value: p.value })), S.assets, LTX()) };
+  return { P, open, lt: C.lookThrough(open.map(p => ({ sym: p.sym, value: p.value, type: p.type })), S.assets, LTX()) };
 }
 const viaTxt = r => Object.entries(r.via).sort((a, b) => b[1] - a[1]).map(([f, v]) => `${esc(f)} ${fm(v)}`).join(' · ');
 function bars(list, total, fmtL = k => esc(k)) {

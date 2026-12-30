@@ -743,7 +743,7 @@ const C = (() => {
     };
     for (const p of pos) {
       if (!(p.value > 0)) continue; total += p.value;
-      const a = assets[p.sym] || {}, h = a.type === 'fon' ? latestHold(a) : null;
+      const a0 = assets[p.sym], a = a0 ? (a0.type ? a0 : { ...a0, type: p.type }) : { type: p.type }, h = a.type === 'fon' ? latestHold(a) : null;   // varlık kaydı yoksa işlemdeki türü kullan (yoksa 'Diğer'e düşüyordu)
       if (h && h.items.length) {
         covered += p.value; let sw = 0;
         for (const it of h.items) {

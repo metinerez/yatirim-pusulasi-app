@@ -15,6 +15,7 @@ for v in varliklar fonlar hisseler emtia coin plan makro dolayli; do adb shell a
 adb shell input swipe 500 1500 500 400 300; sleep 2; adb exec-out screencap -p > emu/11-dolayli-asagi.png
 adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/ana" $P; sleep 6
 for k in 1 2 3 4 5; do adb shell input swipe 540 1700 540 500 400; sleep 2; adb exec-out screencap -p > emu/20-ana-$k.png; done
+adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/varliklar-fon" $P; sleep 6; adb exec-out screencap -p > emu/10b-varliklar-fon.png
 adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://git/fonlar" $P; sleep 5
 for k in 1 2 3; do adb shell input swipe 540 1700 540 500 400; sleep 2; adb exec-out screencap -p > emu/21-fonlar-$k.png; done
 for s in THYAO KUT BTC; do adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://analiz/$s" $P; sleep 8; adb exec-out screencap -p > emu/30-$s-0.png
