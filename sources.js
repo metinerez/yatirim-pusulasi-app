@@ -1068,6 +1068,8 @@ async function refreshAll(data, progress, only) {
   const want = only && only.length ? new Set(only.map(x => String(x).toUpperCase())) : null;
   // Hafif güncelleme (telefonda mobil veri): fiyat, haber ve makro her zaman; zaten elde olan ağır veriler (mali tablolar, fon raporları, radar, logolar) Wi-Fi'a ertelenir
   const lite = !!data.__lite && !want;
+  // Hızlı tur (telefonda uygulama açılınca): yalnız eldeki varlıkların fiyatı; mali tablo, analist, künye, haber ve KAP sonraki tam turda
+  const fast = !!data.__fast;
   const rangeFor = a => (a.px && a.px.length > 30 ? '3mo' : '5y');
   const now = Date.now();
   for (const [id, a] of Object.entries(assets)) {
@@ -1120,7 +1122,7 @@ async function refreshAll(data, progress, only) {
         const months = have ? Math.ceil((now - Date.parse(have)) / (30 * 864e5)) + 1 : 60;
         const r = await tefas(a.src || a.sym, months); rows = r.rows; if (!a.name && r.name) patch.name = r.name; if (r.rank) patch.rank = r.rank;
         // Fon künyesi ve günlük anlık görüntü (yatırımcı sayısı, büyüklük, pay adedi): günde bir
-        if (/^[A-Z0-9]{3}$/.test(a.src || a.sym) && (want || !a.tf || now - Date.parse(a.tf.at) > 18 * 3600e3)) {
+        if (!fast && /^[A-Z0-9]{3}$/.test(a.src || a.sym) && (want || !a.tf || now - Date.parse(a.tf.at) > 18 * 3600e3)) {
           try { const inf = await tefasInfo(a.src || a.sym); if (inf) { patch.tf = inf; const d = rows.length ? rows[rows.length - 1][0] : new Date().toISOString().slice(0, 10); const H = (a.tfh || []).filter(x => x.d !== d); H.push({ d, inv: inf.inv, size: inf.size, pay: inf.pay, px: inf.px }); patch.tfh = H.sort((p, q) => p.d.localeCompare(q.d)).slice(-180);
             // ücretler nadiren değişir: ayda bir ve hafif güncellemede değil
             if (inf.kap && !lite && (!a.fee || Date.now() - Date.parse(a.fee.at || 0) > 30 * 864e5)) { try { const f = await kapFundFees(inf.kap); if (f) patch.fee = f; } catch (e) { } } } } catch (e) { }
@@ -1133,7 +1135,7 @@ async function refreshAll(data, progress, only) {
       } else if (rows) errors.push(`${a.sym}: fiyat bulunamadı`);
     } catch (e) { errors.push(`${a.sym}: ${e.message || e}`); }
     // Hisse: mali tablolar — ilk eklemede geçmiş 12 çeyrek, sonra haftada bir yeni dönem kontrolü
-    if (a.type === 'hisse' && (!a.noFin || want) && !(patch.noAuto || (a.noAuto && !want))) {
+    if (!fast && a.type === 'hisse' && (!a.noFin || want) && !(patch.noAuto || (a.noAuto && !want))) {
       const age = a.finAt ? now - Date.parse(a.finAt) : Infinity;
       if ((want || !(a.fin && a.fin.length) || age > 7 * 864e5 || (a.mkt !== 'US' && a.finVer !== FIN_VER)) && !(lite && a.fin && a.fin.length)) {
         try {
@@ -1146,19 +1148,20 @@ async function refreshAll(data, progress, only) {
       }
     }
     // Analist beklentileri: günde bir (hisse; BIST'te İş Yatırım + Yahoo, yabancıda Yahoo)
-    if (a.type === 'hisse' && !a.noAuto && !patch.noAuto && (want || !a.insAt || now - Date.parse(a.insAt) > 20 * 3600e3) && !(lite && a.insAt)) {
+    if (!fast && a.type === 'hisse' && !a.noAuto && !patch.noAuto && (want || !a.insAt || now - Date.parse(a.insAt) > 20 * 3600e3) && !(lite && a.insAt)) {
       const ins = { ...(a.ins || {}) }; let ok = false;
       try { progress && progress(`${a.sym} analist beklentileri`); const y = await yahooInsights(a.mkt === 'US' ? (a.src || a.sym) : `${a.sym}.IS`); if (y) { ins.y = y; ok = true; } } catch (e) { }
       if (a.mkt !== 'US') { try { const c = await isyCard(a.sym); if (c) { ins.i = c; ok = true; } } catch (e) { } }
       try { const k = await brokerTargets(a); if (k) { ins.k = { ...k, at: new Date().toISOString() }; ok = true; } } catch (e) { }
       if (ok) { patch.ins = ins; patch.insAt = new Date().toISOString(); }
     }
-    if (a.type === 'hisse' && !a.noAuto && (!a.evAt || now - Date.parse(a.evAt) > 6 * 864e5 || (want && want.has(String(a.sym).toUpperCase()) && !a.spl))) {
+    if (!fast && a.type === 'hisse' && !a.noAuto && (!a.evAt || now - Date.parse(a.evAt) > 6 * 864e5 || (want && want.has(String(a.sym).toUpperCase()) && !a.spl))) {
       try { const ev = await corpEvents(a.mkt === 'US' ? (a.src || a.sym) : (a.src || `${a.sym}.IS`)); if (ev) { patch.spl = ev.spl; patch.dvs = ev.dvs; patch.dvCur = ev.cur; patch.evAt = new Date().toISOString(); } } catch (e) { }
     }
     if (Object.keys(patch).length) patches[id] = patch;
-    await sleep(250);
+    if (!fast) await sleep(250);
   }
+  if (fast) return { patches, errors, updated, health: healthSnap(), full: false, fast: true };
   // KAP: portföydeki ve takip edilen hisseler + tüm şirketler için risk kayıtları (konkordato, tedbir, soruşturma …)
   let news = {}, risk = null;
   const since = data.settings && data.settings.main && data.settings.main.kapSince;

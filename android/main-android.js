@@ -60,21 +60,27 @@ function write() {
 }
 
 function lastRefresh() { return data && data.settings && data.settings.main && data.settings.main.lastRefresh; }
+// Telefonda güncelleme ancak uygulama açılınca başlar (masaüstü akşam kendiliğinden yeniler) ve tam tur birkaç dakika sürer.
+// Bu yüzden önce yalnız eldeki varlıkların fiyatı çekilip ekrana basılır (~10–20 sn), ardından tam tur arkadan gelir.
+function heldSyms() { const q = {}; for (const t of Object.values(data.txns || {})) { if (!t || !t.sym) continue; const k = String(t.sym).toUpperCase(), n = +t.qty || 0; q[k] = (q[k] || 0) + (/sat|sell/i.test(t.side || t.kind || '') ? -n : n); } return Object.keys(q).filter(k => q[k] > 1e-9 && data.assets && Object.values(data.assets).some(a => a && String(a.sym).toUpperCase() === k)); }
+async function quickThenFull(why) { const h = heldSyms(); if (h.length) { await refresh(why + ' · hızlı', h, true); } return refresh(why); }
 function due() {
   const lr = lastRefresh(); if (!lr) return true;
   const last = new Date(lr.at), now = new Date();
   if ((now - last) / 36e5 >= 12) return true;
   return now.getHours() >= 19 && last.toDateString() !== now.toDateString();
 }
-async function refresh(why, only) {
-  if (refreshing) { if (only && only.length) queued = [...new Set([...(queued || []), ...only])]; else fullAgain = why; return { busy: true }; }
+async function refresh(why, only, fast) {
+  if (refreshing) { if (fast) return { busy: true }; if (only && only.length) queued = [...new Set([...(queued || []), ...only])]; else fullAgain = why; return { busy: true }; }
   refreshing = true; emitRefresh({ running: true, msg: 'Veriler çekiliyor…' });
   let res;
   const clone = JSON.parse(JSON.stringify(data)), st = data.settings && data.settings.main || {};
-  if (!only && st.liteMobile !== false && (await netType()) !== 'wifi') clone.__lite = true;   // mobil veride ağır indirmeler Wi-Fi'a ertelenir
+  if (!only && st.liteMobile !== false && (await netType()) !== 'wifi') clone.__lite = true;
+  if (fast) clone.__fast = true;   // mobil veride ağır indirmeler Wi-Fi'a ertelenir
   try { res = await sources.refreshAll(clone, msg => emitRefresh({ running: true, msg }), only); }
   catch (e) { res = { patches: {}, errors: [String(e && e.message || e)], updated: [] }; }
   core.applyRefresh(data, res, why, only);
+  if (fast) { data.settings.main = { ...(data.settings.main || {}), lastFast: new Date().toISOString() }; }
   await write(); emitData();
   try { const A = data.assets || {}; console.log('PUSULA_OZET ' + JSON.stringify({ why, varlik: Object.keys(A).length, fiyatli: Object.values(A).filter(a => (a.px || []).length).length, icerikli: Object.values(A).filter(a => (a.hold || []).length).length, hata: (res.errors || []).slice(0, 15), guncellenen: (res.updated || []).length })); } catch (e) { }
   refreshing = false; emitRefresh({ running: false });
@@ -198,10 +204,10 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
 // Açılış: veri yükle, gerekiyorsa güncelle; uygulama öne gelince yeniden kontrol et
 (async () => {
   await load();
-  setTimeout(() => { if (data && data.assets && Object.keys(data.assets).length && due()) refresh('açılış'); }, 4000);
+  setTimeout(() => { if (data && data.assets && Object.keys(data.assets).length && due()) quickThenFull('açılış'); }, 4000);
   setTimeout(updateCheck, 15000);
   setTimeout(() => syncer.sync('açılış').then(r => cbSync.forEach(f => f(r))), 6000); setInterval(() => { if (!document.hidden) syncer.sync('düzenli'); }, 10 * 60e3);
-  App.addListener('resume', () => { syncer.sync('uygulama açıldı').then(r => cbSync.forEach(f => f(r))); if (Date.now() - updAt > 6 * 3600e3) updateCheck(); if (data && data.assets && Object.keys(data.assets).length && due()) refresh('uygulama açıldı'); });
+  App.addListener('resume', () => { syncer.sync('uygulama açıldı').then(r => cbSync.forEach(f => f(r))); if (Date.now() - updAt > 6 * 3600e3) updateCheck(); if (data && data.assets && Object.keys(data.assets).length && due()) quickThenFull('uygulama açıldı'); });
   // Test bağlantıları yalnızca derlemeye özel rastgele anahtarla çalışır (başka uygulama ya da web sayfası tetikleyemesin)
   const TT = typeof __TEST_TOKEN__ !== 'undefined' ? __TEST_TOKEN__ : '', testOk = u => TT.length >= 16 && new RegExp('[?&]k=' + TT + '(&|$)').test(u);
   // Test ve kısayol bağlantıları: yatirimpusulasi://ornek (yalnız boş uygulamada örnek veri), yatirimpusulasi://git/<sayfa>

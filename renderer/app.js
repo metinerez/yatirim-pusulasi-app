@@ -1569,6 +1569,8 @@ async function liveValue() {
   const b = rows.reduce((s, x) => s + x.base, 0), n = rows.reduce((s, x) => s + x.now, 0);
   return { at: new Date(), rows, base: b, now: n, d: n - b };
 }
+// Telefon arka plandayken zamanlayıcılar durur: öne gelince anlık değer 5 dk'dan eskiyse beklemeden yeniden hesaplanır
+document.addEventListener('visibilitychange', () => { if (document.hidden || !DESK) return; if (!liveV || Date.now() - liveV.at > 2 * 60e3) { liveV = liveV && { ...liveV, at: 0 }; if (view === 'ana') rLive(); } });
 async function rLive() {
   const box = $('#liveBox'); if (!box || !DESK) return;
   if (!liveV || Date.now() - liveV.at > 5 * 60e3) { box.innerHTML = liveV ? box.innerHTML : '<p class="sm mut" style="margin:0">Anlık fiyatlar alınıyor…</p>'; const v = await liveValue().catch(() => null); if (v) { liveV = v; try { alarmFg(v.rows); } catch (e) { } } }
