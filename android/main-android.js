@@ -72,7 +72,7 @@ function due() {
 }
 async function refresh(why, only, fast) {
   if (refreshing) { if (fast) return { busy: true }; if (only && only.length) queued = [...new Set([...(queued || []), ...only])]; else fullAgain = why; return { busy: true }; }
-  refreshing = true; emitRefresh({ running: true, msg: 'Veriler çekiliyor…' });
+  refreshing = true; emitRefresh({ running: true, msg: fast ? 'Eldeki varlıkların fiyatları çekiliyor…' : 'Veriler çekiliyor…' }); const t0 = Date.now();
   let res;
   const clone = JSON.parse(JSON.stringify(data)), st = data.settings && data.settings.main || {};
   if (!only && st.liteMobile !== false && (await netType()) !== 'wifi') clone.__lite = true;
@@ -82,7 +82,7 @@ async function refresh(why, only, fast) {
   core.applyRefresh(data, res, why, only);
   if (fast) { data.settings.main = { ...(data.settings.main || {}), lastFast: new Date().toISOString() }; }
   await write(); emitData();
-  try { const A = data.assets || {}; console.log('PUSULA_OZET ' + JSON.stringify({ why, varlik: Object.keys(A).length, fiyatli: Object.values(A).filter(a => (a.px || []).length).length, icerikli: Object.values(A).filter(a => (a.hold || []).length).length, hata: (res.errors || []).slice(0, 15), guncellenen: (res.updated || []).length })); } catch (e) { }
+  try { const A = data.assets || {}; console.log('PUSULA_OZET ' + JSON.stringify({ why, sn: Math.round((Date.now() - t0) / 1000), varlik: Object.keys(A).length, fiyatli: Object.values(A).filter(a => (a.px || []).length).length, icerikli: Object.values(A).filter(a => (a.hold || []).length).length, hata: (res.errors || []).slice(0, 15), guncellenen: (res.updated || []).length })); } catch (e) { }
   refreshing = false; emitRefresh({ running: false });
   if (fullAgain) { const w = fullAgain; fullAgain = queued = null; setTimeout(() => refresh(w), 500); }
   else if (queued) { const q = queued; queued = null; setTimeout(() => refresh('yeni varlık', q), 500); }
@@ -235,7 +235,8 @@ document.addEventListener('click', e => { const a = e.target.closest && e.target
     if (/\/\/ornek/.test(u) && testOk(u) && !(data && data.txns && Object.keys(data.txns).length)) { const r = await (window.CapacitorWebFetch || fetch)('/data/ornek-test.json'), demo = await r.json(); data = { ...(data || {}), assets: { ...((data && data.assets) || {}), ...demo.assets }, txns: demo.txns }; await write(); emitData(); setTimeout(() => refresh('örnek veri'), 1500); return; }
     const m = u.match(/\/\/git\/([a-z0-9-]+)/i); if (m) { location.hash = m[1]; setTimeout(() => scrollTo(0, 0), 300); }
     const an = u.match(/\/\/analiz\/([A-Za-z0-9.-]+)/); if (an && window.pusulaGo) window.pusulaGo(an[1].toUpperCase());
-    if (/\/\/guncelle/.test(u)) refresh('test');
+    if (/\/\/guncellehizli/.test(u) && testOk(u)) { for (let k = 0; k < 120 && refreshing; k++) await new Promise(r => setTimeout(r, 2000)); quickThenFull('test'); }
+    else if (/\/\/guncelle/.test(u)) refresh('test');
     // Test: uygulama kendini eski sürüm sanıp yayındaki APK'yı indirir ve kurulum ekranını açar
     if (/\/\/guncellemetest/.test(u) && testOk(u)) { await updateCheck(true, '0.0.1'); for (let k = 0; k < 60 && updateInfo && updateInfo.state !== 'ready'; k++) { if (updateInfo.state === 'ask' || updateInfo.state === 'available') updDownload(); await new Promise(r => setTimeout(r, 2000)); } console.log('GUNCELLEME_TEST ' + JSON.stringify(updateInfo)); if (updateInfo && updateInfo.state === 'ready') { const ok = await updateInstall(); console.log('GUNCELLEME_TEST kurulum açıldı ' + ok); } }
     if (/\/\/dropboxtest/.test(u) && testOk(u)) { try { await syncStore.set('dropbox-pkce', { v: 'testdogrulayici0123456789abcdefghijklmnopqrstuvwxyz', at: Date.now() }); const r = await syncer.connect('gecersizkod1234567890'); console.log('PUSULA_DBX ' + JSON.stringify(r)); } catch (e) { console.log('PUSULA_DBX hata ' + (e.message || e)); } }

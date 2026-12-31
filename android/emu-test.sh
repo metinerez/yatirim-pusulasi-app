@@ -48,5 +48,6 @@ adb shell input keyevent 4; sleep 1; adb shell am start -a android.intent.action
 adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://analiz/KUT" $P; sleep 8; adb exec-out screencap -p > emu/53-analiz-alt.png
 adb logcat -d -s Capacitor/Console:* Capacitor:* chromium:* AndroidRuntime:E > emu/logcat.txt
 adb logcat -d | grep -iE "FATAL|crash|Uncaught|TypeError|ReferenceError" | head -80 > emu/hatalar.txt
+adb shell am start -a android.intent.action.VIEW -d "yatirimpusulasi://guncellehizli?k=$TEST_TOKEN" $P; sleep 60
 adb logcat -d | grep -o 'PUSULA_[A-Z_]* .*' > emu/ozet.txt; adb logcat -d | grep -iE 'Console.*(error|hata|uncaught|exception)' | head -40 > emu/js-hatalar.txt
 true
