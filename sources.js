@@ -113,7 +113,9 @@ async function bistFind(sym) {
 // Günlük satırlar [tarih, açılış, yüksek, düşük, kapanış, adet]; ilk eklemede ~6 hafta, sonra yalnız eksik günler
 async function bistHist(code, have) {
   BIST_WANT.add(code); const last = have && have.length ? have[have.length - 1][0] : null, n = last ? Math.min(30, Math.ceil((Date.now() - Date.parse(last)) / 864e5) + 1) : 30, out = [];
-  for (const d of bizDaysBack(n)) { if (last && d <= last) continue; const r = await bistBulletin(d); const x = r && r.get(code); if (x && x[3] > 0) out.push([d, x[0] || x[3], x[1] || x[3], x[2] || x[3], x[3], x[4]]); }
+  const days = bizDaysBack(n).filter(d => !last || d > last); let k = 0;   // 4 bülten aynı anda indirilir (ilk eklemede 30 gün)
+  const worker = async () => { while (k < days.length) { const d = days[k++]; const r = await bistBulletin(d); const x = r && r.get(code); if (x && x[3] > 0) out.push([d, x[0] || x[3], x[1] || x[3], x[2] || x[3], x[3], x[4]]); } };
+  await Promise.all([worker(), worker(), worker(), worker()]);
   return out.sort((a, b) => a[0].localeCompare(b[0]));
 }
 
