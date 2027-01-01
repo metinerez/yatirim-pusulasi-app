@@ -182,11 +182,15 @@ async function refresh(why, only) {
   if (refreshing) { if (only && only.length) queued = [...new Set([...(queued || []), ...only])]; return { busy: true }; }
   refreshing = true; send('refresh-state', { running: true, msg: 'Veriler çekiliyor…' });
   let res;
-  try { res = await sources.refreshAll(JSON.parse(JSON.stringify(data)), msg => send('refresh-state', { running: true, msg }), only); }
-  catch (e) { res = { patches: {}, errors: [String(e && e.message || e)], updated: [] }; }
-  core.applyRefresh(data, res, why, only);
-  write(); send('data', data);
-  refreshing = false; send('refresh-state', { running: false });
+  // Güvence: bir kaynak takılsa ya da uygulama sırasında hata çıksa bile "güncelleniyor" durumu kilitli kalmaz (önceden program yeniden açılana dek güncelleme yapılmıyordu)
+  const LIM = only ? 5 * 60e3 : 20 * 60e3;
+  try {
+    try { res = await Promise.race([sources.refreshAll(JSON.parse(JSON.stringify(data)), msg => send('refresh-state', { running: true, msg }), only), new Promise((_, rj) => setTimeout(() => rj(new Error('güncelleme ' + LIM / 60e3 + ' dakikada bitmedi, yarıda kesildi')), LIM))]); }
+    catch (e) { res = { patches: {}, errors: [String(e && e.message || e)], updated: [] }; }
+    try { core.applyRefresh(data, res, why, only); } catch (e) { console.error('applyRefresh', e); (data.settings ||= {}).lastRefreshErr = { at: new Date().toISOString(), msg: String(e && e.message || e).slice(0, 300) }; }
+    try { write(); } catch (e) { console.error('write', e); }
+    send('data', data);
+  } finally { refreshing = false; send('refresh-state', { running: false }); }
   if (queued) { const q = queued; queued = null; setTimeout(() => refresh('yeni varlık', q), 500); }
   return { errors: res.errors, updated: res.updated };
 }

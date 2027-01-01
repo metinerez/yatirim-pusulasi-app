@@ -130,7 +130,13 @@ async function yahoo(symbol, range) {
     const c = q.close[i]; if (c == null) return;
     rows.push([isoUTC(new Date(t * 1000 + off)), q.open[i] ?? c, q.high[i] ?? c, q.low[i] ?? c, c, q.volume[i] || 0]);
   });
-  const out = dedupe(rows); out.currency = res.meta && res.meta.currency; out.name = res.meta && (res.meta.longName || res.meta.shortName); return out;
+  const out = dedupe(rows); out.currency = res.meta && res.meta.currency; out.name = res.meta && (res.meta.longName || res.meta.shortName); out.rmp = res.meta && res.meta.regularMarketPrice; return out;
+}
+// Yahoo bazı BIST araçlarında (ör. GMSTR.IS) günlük geçmişi donmuş veriyor: son günler aynı kapanış, sıfır hacim, anlık fiyattan çok farklı
+function yahooStale(rows) {
+  if (!rows || rows.length < 3 || !(rows.rmp > 0)) return false;
+  const t = rows.slice(-3), c = t[t.length - 1][4], flat = t.every(r => Math.abs(r[4] / c - 1) < 1e-6) || t.every(r => !(r[5] > 0));
+  return flat && Math.abs(c / rows.rmp - 1) > 0.15;
 }
 // Bedelsiz/bölünme ve temettü olayları (Yahoo; temettü tutarları sonraki bölünmelere göre düzeltilmiş gelir)
 async function corpEvents(symbol) {
@@ -1087,7 +1093,14 @@ async function refreshAll(data, progress, only) {
             if (a.mkt === 'US') { const r = await usStock(a.src || a.sym, rangeFor(a)); rows = r.rows; if (r.fx) patch.fx = r.fx; patch.cur = r.cur; if (!a.name && r.name) patch.name = r.name; }
             else if (a.bist) { rows = await bistHist(a.bist, a.px); if (!rows.length && !(a.px && a.px.length)) throw new Error('veri yok'); }   // Yahoo'da olmayan araç: Borsa İstanbul gün sonu bülteni
             else if (a.isy) { rows = await bistBackup(a.isy, a.px && a.px.length > 30 ? 100 : 1825); if (!rows.length) throw new Error('veri yok'); }   // Yahoo'da olmayan araç: İş Yatırım
-            else rows = await yahoo(a.src || `${a.sym}.IS`, rangeFor(a));
+            else {
+              rows = await yahoo(a.src || `${a.sym}.IS`, rangeFor(a));
+              if (yahooStale(rows)) {   // donmuş Yahoo verisi: Borsa İstanbul gün sonu bültenine geç, eski (yanlış) geçmişi at
+                const f = await bistFind(a.src ? a.src.replace(/\.IS$/, '') : a.sym).catch(() => null), r = f ? await bistHist(f.code, null) : [];
+                if (!r.length) throw new Error('Yahoo verisi donmuş (son kapanış ' + rows[rows.length - 1][4] + ', anlık ' + rows.rmp + '), bültende de bulunamadı');
+                rows = r; patch.bist = f.code; patch.src = null; patch.__replace = true; errors.push(`${a.sym}: Yahoo'nun günlük verisi donmuştu; fiyat artık Borsa İstanbul bülteninden`);
+              }
+            }
             if (a.noAuto) { patch.noAuto = false; }
           }
           catch (e) {
@@ -1095,7 +1108,7 @@ async function refreshAll(data, progress, only) {
             // Borsa İstanbul eki: BYF'ler ".F" (GMSTR.F → Yahoo GMSTR.IS), gayrimenkul sertifikaları ".E" (DMLKT.E). Kullanıcı "GMSTRF" ya da "GMSTR.F" yazmış olabilir.
             const base = String(a.sym).toUpperCase().replace(/\.(F|E|IS)$/, ''), alts = [...new Set([base, /^[A-Z]{4,5}[FE]$/.test(base) ? base.slice(0, -1) : null].filter(Boolean))];
             if (nf && a.mkt !== 'US' && !a.src && !a.isy && !a.bist) {
-              for (const c of alts) { if (rows) break; try { const r = await yahoo(c + '.IS', '5y'); if (r && r.length) { rows = r; patch.src = c + '.IS'; patch.noAuto = false; } } catch (x) { } }
+              for (const c of alts) { if (rows) break; try { const r = await yahoo(c + '.IS', '5y'); if (r && r.length && !yahooStale(r)) { rows = r; patch.src = c + '.IS'; patch.noAuto = false; } } catch (x) { } }
               if (!rows) { try { const f = await bistFind(a.sym); if (f) { const r = await bistHist(f.code, null); if (r.length) { rows = r; patch.bist = f.code; patch.noAuto = false; if (!a.name && f.name) patch.name = f.name; } } } catch (x) { } }
               for (const c of [...alts, ...alts.map(x => x + '.E'), ...alts.map(x => x + '.F')]) { if (rows) break; try { const r = await bistBackup(c, 1825); if (r && r.length) { rows = r; patch.isy = c; patch.noAuto = false; patch.pxYedek = { src: 'İş Yatırım', at: new Date().toISOString() }; } } catch (x) { } }
             }
@@ -1132,9 +1145,9 @@ async function refreshAll(data, progress, only) {
       }
       if (rows && rows.length && !patch.pxYedek && a.pxYedek) patch.pxYedek = null;
       if (rows && rows.length) {
-        const px = mergePx(a.px, rows), l = px[px.length - 1];
+        const px = patch.__replace ? mergePx([], rows) : mergePx(a.px, rows), l = px[px.length - 1]; delete patch.__replace;
         Object.assign(patch, { px, last: l[4], lastDate: l[0] }); updated.push(a.sym);
-      } else if (rows) errors.push(`${a.sym}: fiyat bulunamadı`);
+      } else if (rows && !(a.bist && a.px && a.px.length)) errors.push(`${a.sym}: fiyat bulunamadı`);   // bültende yeni gün yoksa (tatil, akşam yayımlanmadı) hata değil
     } catch (e) { errors.push(`${a.sym}: ${e.message || e}`); }
     // Hisse: mali tablolar — ilk eklemede geçmiş 12 çeyrek, sonra haftada bir yeni dönem kontrolü
     if (!fast && a.type === 'hisse' && (!a.noFin || want) && !(patch.noAuto || (a.noAuto && !want))) {

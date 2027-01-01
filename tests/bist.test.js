@@ -15,3 +15,12 @@ test('BIST bülteni: DMLKT gayrimenkul sertifikası bulunur ve fiyat satırları
     assert.deepEqual(await S.bistHist('DMLKT.G', [['2026-12-24', 0, 0, 0, 7.01]]), [h[1]], 'yalnız eksik günler');
   } finally { globalThis.fetch = of; global.Date = RD; delete require.cache[require.resolve('../sources.js')]; }
 });
+
+test('donmuş Yahoo verisi tanınır (GMSTR.IS: 47,85 sabit, anlık 439,2)', () => {
+  const src = require('fs').readFileSync(__dirname + '/../sources.js', 'utf8'), m = src.match(/function yahooStale\(rows\) \{[\s\S]*?\n\}/);
+  const yahooStale = new Function(m[0] + '; return yahooStale;')();
+  const mk = (cs, v, rmp) => { const r = cs.map((c, i) => ['2026-12-2' + i, c, c, c, c, v]); r.rmp = rmp; return r; };
+  assert.equal(yahooStale(mk([47.85, 47.85, 47.85, 47.85], 0, 439.2)), true);
+  assert.equal(yahooStale(mk([430, 427.7, 439.2], 900000, 439.2)), false, 'sağlıklı veri');
+  assert.equal(yahooStale(mk([100, 100, 100], 0, 101)), false, 'tatil/işlemsiz ama fiyat yakın');
+});

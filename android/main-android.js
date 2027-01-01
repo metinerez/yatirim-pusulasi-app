@@ -77,11 +77,11 @@ async function refresh(why, only, fast) {
   const clone = JSON.parse(JSON.stringify(data)), st = data.settings && data.settings.main || {};
   if (!only && st.liteMobile !== false && (await netType()) !== 'wifi') clone.__lite = true;
   if (fast) clone.__fast = true;   // mobil veride ağır indirmeler Wi-Fi'a ertelenir
-  try { res = await sources.refreshAll(clone, msg => emitRefresh({ running: true, msg }), only); }
+  const LIM = fast || only ? 5 * 60e3 : 20 * 60e3;   // takılan kaynak "güncelleniyor" durumunu kilitlemesin
+  try { res = await Promise.race([sources.refreshAll(clone, msg => emitRefresh({ running: true, msg }), only), new Promise((_, rj) => setTimeout(() => rj(new Error('güncelleme ' + LIM / 60e3 + ' dakikada bitmedi, yarıda kesildi')), LIM))]); }
   catch (e) { res = { patches: {}, errors: [String(e && e.message || e)], updated: [] }; }
-  core.applyRefresh(data, res, why, only);
-  if (fast) { data.settings.main = { ...(data.settings.main || {}), lastFast: new Date().toISOString() }; }
-  await write(); emitData();
+  try { core.applyRefresh(data, res, why, only); if (fast) { data.settings.main = { ...(data.settings.main || {}), lastFast: new Date().toISOString() }; } } catch (e) { console.error('applyRefresh', e); }
+  try { await write(); } catch (e) { console.error('write', e); } emitData();
   try { const A = data.assets || {}; console.log('PUSULA_OZET ' + JSON.stringify({ why, sn: Math.round((Date.now() - t0) / 1000), varlik: Object.keys(A).length, fiyatli: Object.values(A).filter(a => (a.px || []).length).length, icerikli: Object.values(A).filter(a => (a.hold || []).length).length, hata: (res.errors || []).slice(0, 15), guncellenen: (res.updated || []).length })); } catch (e) { }
   refreshing = false; emitRefresh({ running: false });
   if (fullAgain) { const w = fullAgain; fullAgain = queued = null; setTimeout(() => refresh(w), 500); }
