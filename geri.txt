@@ -1,0 +1,1 @@
+PUSULA_GERI geri false #analiz/AFT

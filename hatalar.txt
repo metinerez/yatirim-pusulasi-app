@@ -1,0 +1,80 @@
+01-01 19:50:33.607  1708  2229 V DynamiteModule: Dynamite loader version >= 2, using loadModule2NoCrashUtils
+01-01 19:50:36.056   518   571 W ActivityManager: Scheduling restart of crashed service com.google.android.gm/com.android.email.job.BootCompletedJob$BootCompletedJobService in 1000ms for connection
+01-01 19:50:36.056   518   571 W ActivityManager: Scheduling restart of crashed service com.google.android.gm/com.android.email.job.MigrateDaJob$MigrateDaJobService in 11000ms for connection
+01-01 19:50:36.063   518   571 W ActivityManager: Scheduling restart of crashed service com.google.android.gm/com.android.email.job.UpgradeJob$UpgradeJobService in 20993ms for connection
+01-01 19:50:38.177  4005  4058 I org.webrtc.Logging: CrashStartupListener: Checking conference crashes for 0 account(s).
+01-01 19:50:39.361  1708  2237 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:50:40.490  1708  3110 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:50:41.042  1708  2252 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:50:42.025  1708  2237 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:50:48.438  1590  2714 I AiAiEcho: Settings changed for uri: content://settings/secure/dropbox:data_app_crash
+01-01 19:50:49.564  1590  2714 I AiAiEcho: Settings changed for uri: content://settings/secure/dropbox:data_app_crash
+01-01 19:50:53.204  1708  2239 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:50:54.499  1708  2229 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:50:54.786  1708  2237 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:50:54.928  1708  2239 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:50:54.953   518   571 W ActivityManager: Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.PruneDatabaseJobService in 1000ms for connection
+01-01 19:50:54.954   518   571 W ActivityManager: Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.RoutinesJobIntentService in 11000ms for connection
+01-01 19:50:54.954   518   571 W ActivityManager: Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.appsearchindexing.impl.AppSearchIndexUpdateJobService in 21000ms for connection
+01-01 19:50:54.954   518   571 W ActivityManager: Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.ComputeNewInferencesJobService in 31000ms for connection
+01-01 19:50:55.053  1708  2229 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:50:55.419  1708  2252 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:50:55.817  1029  1062 E JavaBinder: *** Uncaught remote exception! Exceptions are not yet supported across processes. Client PID 4070 UID 10118.
+01-01 19:50:55.958  1708  2229 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:50:56.604  1708  2239 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:50:57.548  1708  2239 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:50:58.886  1708  2252 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:50:59.695  1708  2237 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:51:00.615  4286  5075 V DynamiteModule: Dynamite loader version >= 2, using loadModule2NoCrashUtils
+01-01 19:51:00.993  1708  2237 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:51:02.119  1708  2252 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:51:07.543  1708  2237 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:51:08.947  1708  2252 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:51:10.438  1708  2237 W A       : Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+01-01 19:51:13.719  1389  5297 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+01-01 19:51:13.723  1389  5326 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+01-01 19:51:14.592   518  1961 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.chimera.container.ExternalFileApkService in 1000ms for start-requested
+01-01 19:51:14.592   518  1961 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.nearby.exposurenotification.WakeUpService in 10999ms for connection
+01-01 19:51:14.594   518  1961 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.icing.service.AppIndexingService in 20998ms for connection
+01-01 19:51:14.594   518  1961 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.chimera.GmsBoundBrokerService in 30997ms for connection
+01-01 19:51:14.594   518  1961 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.chimera.GmsIntentOperationService in 40997ms for start-requested
+01-01 19:51:14.642   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.gcm.GcmService in 50949ms for start-requested
+01-01 19:51:14.642   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/com.google.android.location.internal.server.GoogleLocationService in 60949ms for start-requested
+01-01 19:51:14.642   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/com.google.android.location.internal.GoogleLocationManagerService in 70949ms for start-requested
+01-01 19:51:14.642   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.chimera.PersistentDirectBootAwareApiService in 80949ms for connection
+01-01 19:51:14.642   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.auth.setup.devicesignals.LockScreenService in 90949ms for start-requested
+01-01 19:51:14.642   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.clearcut.debug.ClearcutDebugDumpService in 100949ms for start-requested
+01-01 19:51:14.642   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/com.google.android.location.fused.FusedLocationService in 110949ms for connection
+01-01 19:51:14.642   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.location.geocode.GeocodeService in 120949ms for connection
+01-01 19:51:14.643   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.deviceconnection.service.DeviceConnectionWatcherService in 130949ms for start-requested
+01-01 19:51:14.643   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.auth.account.authenticator.GoogleAccountAuthenticatorService in 140949ms for connection
+01-01 19:51:14.643   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.nearby.exposurenotification.service.ExposureNotificationInternalService in 150948ms for start-requested
+01-01 19:51:14.643   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.nearby.sharing.ReceiveSurfaceService in 160948ms for start-requested
+01-01 19:51:14.643   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/com.google.android.location.internal.server.HardwareArProviderService in 170948ms for connection
+01-01 19:51:14.643   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.gcm.nts.SchedulerService in 180948ms for start-requested
+01-01 19:51:14.643   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/com.google.android.contextmanager.service.ContextManagerService in 190948ms for start-requested
+01-01 19:51:14.643   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.chimera.PersistentIntentOperationService in 200948ms for start-requested
+01-01 19:51:14.643   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/com.google.android.location.network.NetworkLocationService in 210948ms for connection
+01-01 19:51:14.643   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.geotimezone.GeoTimeZoneService in 220948ms for connection
+01-01 19:51:14.643   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.nearby.messages.service.NearbyMessagesService in 230948ms for start-requested
+01-01 19:51:14.643   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.chimera.PersistentBoundBrokerService in 240948ms for connection
+01-01 19:51:14.643   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.common.stats.GmsCoreStatsService in 250948ms for start-requested
+01-01 19:51:14.643   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.location.persistent.LocationPersistentService in 260948ms for start-requested
+01-01 19:51:14.643   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.nearby.exposurenotification.service.ExposureMatchingService in 270948ms for start-requested
+01-01 19:51:14.643   518  2708 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.thunderbird.EmergencyPersistentService in 280948ms for start-requested
+01-01 19:51:14.777   518   547 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.chimera.container.ExternalFileApkService in 814ms for other
+01-01 19:51:14.779   518   547 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.icing.service.AppIndexingService in 10814ms for other
+01-01 19:51:14.779   518   547 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.chimera.GmsBoundBrokerService in 20814ms for other
+01-01 19:51:14.779   518   547 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.chimera.GmsIntentOperationService in 30814ms for other
+01-01 19:51:16.268   518  1687 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.chimera.UiIntentOperationService in 1000ms for start-requested
+01-01 19:51:18.079  5345  5554 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+01-01 19:51:18.433  5345  5558 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+01-01 19:51:19.933  5422  5493 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+01-01 19:51:59.886  5345  5557 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+01-01 19:52:00.638  5345  5558 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+01-01 19:52:00.642  5345  5770 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+01-01 19:52:00.646  5345  5770 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+01-01 19:52:00.752  5345  5557 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+01-01 19:52:00.860  5345  5557 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+01-01 19:52:00.955  5345  5929 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.
+01-01 19:52:01.110  5345  5938 I NamespaceManager: Package com.google.android.crashrecovery name not found! Using module version.

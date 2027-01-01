@@ -1,0 +1,4 @@
+    topResumedActivity=ActivityRecord{832954f u0 com.metinerez.yatirimpusulasi/.MainActivity t8}
+  ResumedActivity: ActivityRecord{832954f u0 com.metinerez.yatirimpusulasi/.MainActivity t8}
+01-01 19:50:33.417  3210  3210 D Capacitor: Registering plugin instance: FileOpener
+01-01 20:06:12.947  3210  3210 I Capacitor/Console: File: https://localhost/pusula-android.js - Line 7102 - Msg: GUNCELLEME_TEST null
